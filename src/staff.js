@@ -6,7 +6,7 @@ import { staffLook, nextCast } from './looks.js';
 import { JOB_LABEL } from './jobs.js';
 import { servings } from './pantry.js';
 import { freeSlot, slotOfTicket, putBack } from './pastry.js';
-import { dishById, furnitureById, ingById, ingIcon, EXTRA_CAT, ROLES, UNIQUE_NAMES, SPEED, ENERGY, SKILL, skillLevel, ABILITIES, ABILITY_UNLOCK_LV, ABILITY, KITS, KIT_ACTIVES, CLUBS, TROUBLE } from './data.js';
+import { dishById, furnitureById, ingById, ingIcon, EXTRA_CAT, ROLES, UNIQUE_NAMES, SPEED, ENERGY, SKILL, skillLevel, ABILITIES, ABILITY_UNLOCK_LV, ABILITY, KITS, KIT_ACTIVES, CLUBS, TROUBLE, rolesOf } from './data.js';
 import { CASTS } from './kits.js';
 import { DOOR_Y } from './world.js';
 import { DIRS, dirFromDelta } from './iso.js';
@@ -79,7 +79,7 @@ export class Staff extends Agent {
     let m = this.auraMul * this.buffMul * this.game.sp.staffSpeed;
     const night = this.perk('night'), shy = this.perk('shy');
     if (night && this.game.day.hour >= night.from) m *= night.mul;
-    if (shy && shy.roles.includes(this.role)) m *= shy.mul;
+    if (shy && shy.roles.includes(this.workRole)) m *= shy.mul;
     return m;
   }
   /** …plus what only changes how fast they walk. */
@@ -210,18 +210,22 @@ export class Staff extends Agent {
   }
 
   // ---------------- skill ----------------
+  /** Their own role, plus any core role nobody on the team holds (data.js rolesOf): alone on the cart, they do it all. */
+  get roles() { return rolesOf(this.role, this.game.staff); }
+  /** The role of what they're doing now: their own, or one they're covering. */
+  get workRole() { return (this.job && this.job.role) || this.role; }
   xpIn(role = this.role) { return this.skills[role] || 0; }
   skillLv(role = this.role) { return skillLevel(this.xpIn(role)); }
-  get skillMul() { return SKILL.mul[this.skillLv() - 1]; }
+  get skillMul() { return SKILL.mul[this.skillLv(this.workRole) - 1]; }
   /** Scaled duration of a timed action (skilled staff work faster). */
   dur(sec) { return sec / this.workMul(); }
-  gainXp(n) {
-    const before = this.skillLv();
-    this.skills[this.role] = this.xpIn() + n;
-    const lv = this.skillLv();
+  gainXp(n, role = this.role) {
+    const before = this.skillLv(role);
+    this.skills[role] = this.xpIn(role) + n;
+    const lv = this.skillLv(role);
     if (lv > before) {
       const g = this.game;
-      const title = titledRole(SKILL.titles[lv - 1], this.roleName);
+      const title = titledRole(SKILL.titles[lv - 1], ROLES[role].name);
       g.toast(t(/^[AEIOU]/.test(title) ? '{name} is now an {title}! (+{n}% speed)' : '{name} is now a {title}! (+{n}% speed)', { name: this.name, title, n: Math.round((SKILL.mul[lv - 1] - 1) * 100) }), 'good');
       g.fx.sparkle(g.at(this.x, this.y, 60), 10, '#ffd86b');
       this.emote('emote_sparkle', 2);
@@ -259,22 +263,26 @@ export class Staff extends Agent {
       return { icon: ingIcon(ing), text: t('Out of {ing}', { ing: ingById[ing].name }) };
     };
     const bakeLv = furnitureById.oven_basic.level;
-    switch (this.role) {
-      case 'chef':
-        if (!w.byKind('stove').length) return { icon: 'emote_broken', text: t('Needs an Espresso Station') };
-        return pantry(menuOf(false));
-      case 'bartender': {
-        if (s.level < bakeLv) return { icon: 'emote_zzz', text: t('Bakes unlock at café Lv{n}', { n: bakeLv }) };
-        if (!w.byKind('oven').length) return { icon: 'emote_broken', text: t('Needs a Bread Oven') };
-        if (!w.byKind('bar').length) return { icon: 'emote_broken', text: t('Needs a Pastry Case') };
-        const bakes = menuOf(true);
-        if (!bakes.length) return { icon: 'emote_menu', text: t('No bakes on the menu') };
-        return pantry(bakes);
+    const blockerIn = (role) => {
+      switch (role) {
+        case 'chef':
+          if (!w.byKind('stove').length) return { icon: 'emote_broken', text: t('Needs an Espresso Station') };
+          return pantry(menuOf(false));
+        case 'bartender': {
+          if (s.level < bakeLv) return { icon: 'emote_zzz', text: t('Bakes unlock at café Lv{n}', { n: bakeLv }) };
+          if (!w.byKind('oven').length) return { icon: 'emote_broken', text: t('Needs a Bread Oven') };
+          if (!w.byKind('bar').length) return { icon: 'emote_broken', text: t('Needs a Pastry Case') };
+          const bakes = menuOf(true);
+          if (!bakes.length) return { icon: 'emote_menu', text: t('No bakes on the menu') };
+          return pantry(bakes);
+        }
+        case 'waiter':
+          if (!w.seats.length) return { icon: 'emote_broken', text: t('Needs tables & chairs') };
+          return null;
       }
-      case 'waiter':
-        if (!w.seats.length) return { icon: 'emote_broken', text: t('Needs tables & chairs') };
-        return null;
-    }
+      return null;
+    };
+    for (const r of this.roles) { const b = blockerIn(r); if (b) return b; }   // alone on the cart: whatever stops either job
     return null;
   }
   updateBlocker(dt) {
@@ -340,7 +348,7 @@ export class Staff extends Agent {
       const t = g.freeTileNear(h.x, h.y, true, (x, y) => manhattan(x, y, h.x, h.y) <= 3 && Math.random() < 0.6) || g.freeTileNear(this.tx, this.ty);
       if (t && (t.x !== this.tx || t.y !== this.ty)) this.walk(t.x, t.y, { onFail: () => {} });
     }
-    this.wait(rand(1.5, 4), null, { until: () => g.jobs.pending(this.role).some((j) => j.type !== 'cook' && j.type !== 'drink' || g.jobs.freeStation(j.type === 'cook' ? 'stove' : 'oven', this)) });
+    this.wait(rand(1.5, 4), null, { until: () => this.roles.some((r) => g.jobs.pending(r).some((j) => j.type !== 'cook' && j.type !== 'drink' || g.jobs.freeStation(j.type === 'cook' ? 'stove' : 'oven', this))) });
   }
 
   // ---------------- jobs ----------------
@@ -513,7 +521,7 @@ export class Staff extends Agent {
   finishJob() {
     const j = this.job;
     if (j) { this.game.jobs.finish(j); j.assignee = null; }
-    if (j && j.role === this.role) this.gainXp(SKILL.xp[j.type] || 1);
+    if (j && this.roles.includes(j.role)) this.gainXp(SKILL.xp[j.type] || 1, j.role);
     this.job = null;
     this.task = 'Idle';
     this.waitMode = null;

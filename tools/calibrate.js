@@ -46,6 +46,8 @@ window.calibrate = async (only) => {
 
   const cases = {
     default: { tables: 2, stoves: ['stove_basic'], staff: { waiter: 1, chef: 1 }, rating: 2.6 },
+    solo: { tables: 2, stoves: ['stove_basic'], staff: { waiter: 1 }, rating: 2.6 },   // the one-person cart: brews and serves (rolesOf)
+    soloChef: { tables: 2, stoves: ['stove_basic'], staff: { chef: 1 }, rating: 2.6 },
     waiter1: { tables: 12, stoves: ['stove_deluxe', 'stove_deluxe', 'stove_deluxe'], staff: { waiter: 1, chef: 3 } },
     chef1: { tables: 12, stoves: ['stove_basic'], staff: { waiter: 4, chef: 1 } },
     seats4: { tables: 2, stoves: ['stove_deluxe', 'stove_deluxe'], staff: { waiter: 4, chef: 2 } },

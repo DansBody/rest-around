@@ -10,10 +10,9 @@
 // them, the wet ground rings with it and a few flecks rise. Named only by their next line, they remember brewing coffee
 // somewhere and ask to stay; the player names and dresses them in the paper doll (over the café) and they start as the
 // partner (game.setStarter), standing where they stood.
-// Who it is is picked at random from the cast before anything is shown, leaving out the player's own species (the
-// puddle, prologue.js dressSelf, once that picks one). Skipped at any point, everything goes back where it belongs and
-// they start anyway, undressed and with their own name. This cup is the colourist's gift, not one of the free fan
-// pour-overs.
+// Who it is is picked at random from the whole cast before anything is shown. Skipped at any point, everything goes
+// back where it belongs and they start anyway, undressed and with their own name. This cup is the colourist's gift,
+// not one of the free fan pour-overs.
 import { h } from '../util.js';
 import { t } from '../i18n.js';
 import { audio } from '../audio.js';
@@ -34,11 +33,9 @@ const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 const SHADOW = new THREE.Color(0.012, 0.013, 0.017), WHITE = new THREE.Color(1, 1, 1);   // linear: 0.07 still showed a red shirt through
 const WALK = 1.9;   // tiles a second
 
-/** Who comes in out of the rain: anyone of the cast but the player's own species. */
-export function pickPasserBy(game) {
-  const own = game.state.self && game.state.self.model;   // TODO paper-doll self: set by the puddle (prologue.js dressSelf)
-  const pool = UNIQUE_MODELS.filter((m) => m !== own);
-  return pool[Math.floor(Math.random() * pool.length)];
+/** Who comes in out of the rain: anyone of the cast (the player has no species of their own: they are the hands). */
+export function pickPasserBy() {
+  return UNIQUE_MODELS[Math.floor(Math.random() * UNIQUE_MODELS.length)];
 }
 
 /** The one thing they say about the cup, by brew.js's verdict: never a complaint, at most "...but warm". */
@@ -145,7 +142,7 @@ export async function playOpening(ui) {
   const game = ui.game, r = game.renderer, w = game.world, cam = game.camera;
   // the café's things are put in the scene on the renderer's first frames: wait for the counters to be there
   for (let i = 0; i < 120 && ![...r.furn.values()].some((v) => v.f.kind === 'cashier'); i++) await new Promise((res) => requestAnimationFrame(res));
-  const model = pickPasserBy(game);
+  const model = pickPasserBy();
   const look0 = roleLook(starterRole(model), model);
   let name = '', coat = {};
   const span = cartSpan(w) || { x0: 5, x1: 6, y0: 0, y1: 0, back: 'n' };

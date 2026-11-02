@@ -350,7 +350,7 @@ class Tour {
     // nobody on it this moment: something is ready to carry (watch the servers), or still waiting its turn (the baristas)
     const tickets = c.tickets || [];
     const role = tickets.some((tk) => tk.state === 'ready') ? 'waiter' : tickets.some((tk) => tk.state !== 'served') ? (tickets.find((tk) => tk.state !== 'served').kind === 'drink' ? 'bartender' : 'chef') : null;
-    const crew = role ? g.staff.filter((a) => a.role === role) : [];
+    const crew = role ? g.staff.filter((a) => a.roles.includes(role)) : [];
     const who = crew.find((a) => a.look.model === g.state.partner) || crew[0];
     if (who) return { who, what: role === 'waiter' ? 'pickup' : 'queued' };
     return { who: c, what: 'waitFood' };

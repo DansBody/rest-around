@@ -15,11 +15,11 @@ import { Street } from './street.js';
 import { Troubles } from './trouble.js';
 import { audio } from './audio.js';
 import { specialMods } from './specials.js';
-import { DISHES, MAX_LEVEL, START_WALL_DECOR, DAY, UNIQUE_MODELS, furnitureById, OUTING, starterRole, roleFits } from './data.js';
+import { DISHES, MAX_LEVEL, START_WALL_DECOR, DAY, UNIQUE_MODELS, furnitureById, OUTING, starterRole } from './data.js';
 
 /** The table for two a café gets when the player never set one up: [type, x, y, dir]. */
 const STARTER_SEATS = [['table_oak', 3, 4, 1], ['chair_oak', 2, 4, 0], ['chair_oak', 4, 4, 2]];
-import { bus, choice } from './util.js';
+import { bus } from './util.js';
 
 /** Events drawn in the 3D scene (and the cut-in for them); the rest are for the HUD, panels and cards. */
 const SCENE_EVENTS = new Set(['ability', 'kitCast', 'abilityWindup']);
@@ -119,8 +119,7 @@ export class Game {
     w.addFurniture('stove_basic', 6, 0, 1);
     w.addFurniture('cashier', 5, 0, 1);
     this.state.wallDeco = [];
-    this.addStaff(makeStaff(this, 'waiter', 'mochalatte'), 2, 2);
-    this.addStaff(makeStaff(this, 'chef', 'bbaekko'), 6, 2);
+    this.addStaff(makeStaff(this, 'waiter', 'mochalatte'), 4, 2);   // the partner (setStarter), alone on the cart: brews and serves till a second hire
     this.state.vouchers = 2;   // enough for the tutorial's first study
     this.state.cart = true;    // a new café starts as a coffee cart on an empty lot (opening-premise)
     this.day.snap();   // onto the wall clock (and the day's goal)
@@ -146,22 +145,17 @@ export class Game {
   }
 
   /**
-   * The new player's pick: `model` becomes the partner and starts as the Server (the Barista when serving would
-   * hold them back, see starterRole); another character, picked at random from those the other job suits, takes
-   * it. Only for a brand-new café (the two starter staff swap who they are). `nick` and `coat` are the name and
-   * look the player gave the partner in the paper doll (colours, pattern, top, accessories: looks.js withDress) (the other one keeps its own until changed in the Staff panel).
+   * The new player's pick: `model` becomes the partner, alone on the cart. They start in the job that suits them
+   * (starterRole) and cover the other one too till a second hire (data.js rolesOf). Only for a brand-new café. `nick`
+   * and `coat` are the name and look the player gave them in the paper doll (colours, pattern, top, accessories: looks.js withDress).
    */
   setStarter(model, nick, coat) {
-    if (!UNIQUE_MODELS.includes(model)) return;
-    const waiter = this.staff.find((a) => a.role === 'waiter'), chef = this.staff.find((a) => a.role === 'chef');
-    const [mine, theirs] = starterRole(model) === 'waiter' ? [waiter, chef] : [chef, waiter];
-    const other = choice(UNIQUE_MODELS.filter((m) => m !== model && roleFits(m, theirs ? theirs.role : 'chef')));
-    for (const [a, m] of [[mine, model], [theirs, other]]) {
-      if (!a) continue;
-      a.look = withDress({ ...a.look, model: m }, { fur: null, light: null, shirt: null, pat: null, top: null, ...(m === model ? coat : {}) });
-      a.setNick(m === model ? nick : null);
-      this.refreshCharacter(a);
-    }
+    const a = this.staff[0];
+    if (!UNIQUE_MODELS.includes(model) || !a) return;
+    a.role = starterRole(model);
+    a.look = withDress({ ...a.look, model }, { fur: null, light: null, shirt: null, pat: null, top: null, ...coat });
+    a.setNick(nick);
+    this.refreshCharacter(a);
     this.state.partner = model;
     this.changed('staff');
   }

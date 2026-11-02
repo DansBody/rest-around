@@ -1,4 +1,4 @@
-// Job board: customers and the world post jobs; idle staff of the matching role claim them.
+// Job board: customers and the world post jobs; idle staff of the matching role (or covering it, data.js rolesOf) claim them.
 import { uid, manhattan, choice } from './util.js';
 import { dishById, furnitureById, EXTRA_CAT } from './data.js';
 import { stockIn, claim, freeSlot, shelvesUsed, PREBAKE_SLOTS } from './pastry.js';
@@ -83,7 +83,7 @@ export class Jobs {
   /** Choose the best job for a staff member; reserves the espresso station or oven it needs. */
   pick(staff) {
     const g = this.game;
-    const cands = this.pending(staff.role);
+    const cands = staff.roles.flatMap((r) => this.pending(r));
     if (!cands.length) return null;
     const pos = { x: staff.tx, y: staff.ty };
     const scored = [];
