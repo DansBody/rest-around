@@ -17,8 +17,8 @@ import { audio } from './audio.js';
 import { specialMods } from './specials.js';
 import { DISHES, MAX_LEVEL, START_WALL_DECOR, DAY, UNIQUE_MODELS, furnitureById, OUTING, starterRole } from './data.js';
 
-/** The table for two a café gets when the player never set one up: [type, x, y, dir]. */
-const STARTER_SEATS = [['table_oak', 3, 4, 1], ['chair_oak', 2, 4, 0], ['chair_oak', 4, 4, 2]];
+/** The standing table for two a café gets when the player never set one up: [type, x, y, dir]. */
+const STARTER_SEATS = [['table_stand', 3, 4, 1], ['spot_stand', 2, 4, 0], ['spot_stand', 4, 4, 2]];
 import { bus } from './util.js';
 
 /** Events drawn in the 3D scene (and the cut-in for them); the rest are for the HUD, panels and cards. */

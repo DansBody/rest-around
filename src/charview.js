@@ -4,11 +4,12 @@
 import { THREE, models, TILE } from './models.js';
 import { addEars } from './ears.js';
 import { shape, fitMatrix, wearBone, HAND_SLOTS } from './wear.js';
-import { WEAR_SLOTS, wearById, signaturesOf } from './data.js';
+import { WEAR_SLOTS, wearById, signaturesOf, furnitureById } from './data.js';
 import { applyOutfit, patchOutfit } from './outfit.js';
 
 export const DIR_YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI]; // +x, +y(+z), -x, -y
 export const SIT_FORWARD = 0.68;
+export const STAND_FORWARD = 0.45;   // a guest at a standing spot steps up to the table's edge
 export const SWING = 0.55;   // seconds of a bat swing (staff.swingT counts down from this)
 export const GLOW = new THREE.Color('#ffc531');   // setGlow: the UI's one accent (--yellow)
 
@@ -184,10 +185,11 @@ export class CharacterView {
       const ch = a.onTile;
       x = (ch.x + 0.5) * TILE; z = (ch.y + 0.5) * TILE;
       target = DIR_YAW[ch.dir];
+      const stand = furnitureById[ch.type] && furnitureById[ch.type].stand;   // a standing spot: up at the table, leaning in
       // the sit clip shifts the hips back; step forward so they land on the seat
-      const fwd = this.def.sitForward ?? SIT_FORWARD;
+      const fwd = stand ? STAND_FORWARD : this.def.sitForward ?? SIT_FORWARD;
       x += Math.sin(target) * fwd; z += Math.cos(target) * fwd;
-      anim = 'sit';
+      anim = stand ? 'idle' : 'sit';
     } else if (p.moving) anim = p.held && p.held.id === 'held_tray' ? 'carry' : 'walk';
     else if (p.mode && p.mode !== 'idle' && p.mode !== 'carry') anim = p.mode;
     if (p.hop > 0 && p.hop < 1) y += Math.sin(p.hop * Math.PI) * 0.35;
