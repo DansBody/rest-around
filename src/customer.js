@@ -126,7 +126,7 @@ export class Customer extends Agent {
     if (!this.game.world.furniture.includes(ch)) return this.giveUpSeat();
     this.onTile = ch;
     this.x = ch.x + 0.5; this.y = ch.y + 0.5;
-    this.lift = (models.def(furnitureById[ch.type].asset) || {}).seatHeight || 0.55;
+    this.lift = (models.def(furnitureById[ch.type].asset) || {}).seatHeight ?? 0.55;   // 0 on a standing spot
     this.dir = ch.dir;
     seat.customer = this; seat.reserved = null;
     this.state = 'waitOrder'; this.task = 'Waiting to order'; this.mood = 'Craving coffee';

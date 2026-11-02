@@ -8,8 +8,8 @@
 // bake measured (a palette swap), and its ears are small cards of their own behind the body, hung on the ear points
 // the bake measured in every frame.
 import { THREE, models, TILE } from './models.js';
-import { DIR_YAW, SIT_FORWARD, SWING, GLOW, contactShadow, makeBat, CharacterView } from './charview.js';
-import { signaturesOf, wearById } from './data.js';
+import { DIR_YAW, SIT_FORWARD, STAND_FORWARD, SWING, GLOW, contactShadow, makeBat, CharacterView } from './charview.js';
+import { signaturesOf, wearById, furnitureById } from './data.js';
 import { SPRITE_GLSL, spriteOutfit } from './outfit.js';
 
 const BASE = 'assets/';
@@ -315,9 +315,10 @@ export class SpriteView {
       const ch = a.onTile;
       x = (ch.x + 0.5) * TILE; z = (ch.y + 0.5) * TILE;
       target = DIR_YAW[ch.dir];
-      const fwd = this.def.sitForward ?? SIT_FORWARD;
+      const stand = furnitureById[ch.type] && furnitureById[ch.type].stand;   // a standing spot: up at the table, leaning in
+      const fwd = stand ? STAND_FORWARD : this.def.sitForward ?? SIT_FORWARD;
       x += Math.sin(target) * fwd; z += Math.cos(target) * fwd;
-      anim = 'sit';
+      anim = stand ? 'idle' : 'sit';
     } else if (p.moving) anim = p.held && p.held.id === 'held_tray' ? 'carry' : 'walk';
     else if (p.mode && p.mode !== 'idle' && p.mode !== 'carry') anim = p.mode;
     if (p.hop > 0 && p.hop < 1) y += Math.sin(p.hop * Math.PI) * 0.35;

@@ -1,6 +1,6 @@
 // The café room: square floor grid, walls with the street door, furniture occupancy, seats, trash.
 import { DIRS } from './iso.js';
-import { furnitureById, floorById, wallById } from './data.js';
+import { furnitureById, floorById, wallById, seatFits } from './data.js';
 import { models } from './models.js';
 import { uid, tileKey, randInt } from './util.js';
 
@@ -100,7 +100,7 @@ export class World {
       if (f.kind !== 'chair') continue;
       const d = DIRS[f.dir];
       const t = this.furnitureAt(f.x + d.dx, f.y + d.dy);
-      if (!t || t.kind !== 'table') { f.seat = null; continue; }
+      if (!t || t.kind !== 'table' || !seatFits(f.type, t.type)) { f.seat = null; continue; }
       const prev = old.get(f.uid);
       const seat = prev && prev.table === t ? prev : { chair: f, table: t, customer: null, reserved: null, food: null, drink: null, dirty: false };
       seat.table = t;

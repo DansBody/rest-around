@@ -8,6 +8,9 @@
 // here), `bar` is the pastry case (a baker bakes at an `oven`, then sets the bake out here),
 // `arcade` is the reading nook.
 export const FURNITURE = [
+  // the cart's: guests drink standing (a spot is the seat, on the floor beside the table; placing the table puts two down)
+  { id: 'table_stand', name: 'Standing Table', kind: 'table', asset: 'm_table_stand', price: 30, level: 1, decor: 1, cat: 'dining', stand: true },
+  { id: 'spot_stand', name: 'Standing Spot', kind: 'chair', asset: 'm_stand_spot', price: 5, level: 1, decor: 0, cat: 'dining', stand: true },
   { id: 'table_oak', name: 'Café Table', kind: 'table', asset: 'm_table_round', price: 40, level: 1, decor: 1, cat: 'dining' },
   { id: 'table_walnut', name: 'Wooden Table', kind: 'table', asset: 'm_table_square', price: 60, level: 2, decor: 2, cat: 'dining' },
   { id: 'table_mint', name: 'Mint Table', kind: 'table', asset: 'm_table_square', tint: '#a9dcc6', price: 80, level: 3, decor: 3, cat: 'dining' },
@@ -66,6 +69,8 @@ export const SELL_RATE = 0.5;
 /** Chairs one table can take (facing it from any side). */
 export const TABLE_SEATS = 2;
 export const furnitureById = Object.fromEntries(FURNITURE.map((f) => [f.id, f]));
+/** Does a chair of type `chair` seat a guest at a table of type `table`? Only of its own sort: a café chair at a café table, a standing spot at a standing table. */
+export const seatFits = (chair, table) => !!furnitureById[chair].stand === !!furnitureById[table].stand;
 export const floorById = Object.fromEntries(FLOORS.map((f) => [f.id, f]));
 export const wallById = Object.fromEntries(WALLS.map((f) => [f.id, f]));
 

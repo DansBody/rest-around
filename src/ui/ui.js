@@ -15,7 +15,7 @@ import { pixIcon } from './os.js';
 import { StreetUI } from './street.js';
 import { armFullscreen, homeScreenHint } from './fullscreen.js';
 import { wipeIn, wipeOut, bump, iris, slamFrom } from './transition.js';
-import { maybeLesson, startWatch } from './tutorial.js';
+import { maybeLesson, maybeHint, startWatch } from './tutorial.js';
 import { TILE } from '../models.js';
 import { glassFx } from './glass.js';
 import { specialsButton, updateSpecials } from './specials.js';
@@ -534,7 +534,7 @@ ${k.desc}
     this.acc = 0;
     if (this.tutorial) this.tutorial.update();
     this.pumpNotices();
-    if (!this.tutorial) maybeLesson(this);   // a kind of trouble just unlocked: the partner teaches it
+    if (!this.tutorial && !maybeLesson(this)) maybeHint(this);   // a kind of trouble just unlocked, or a panel opened for the first time: the partner says what to know
     const g = this.game, s = g.state;
     this.el.coins.textContent = fmt(s.coins);
     const lp = g.levelProgress();

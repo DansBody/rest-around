@@ -31,44 +31,32 @@ import { t } from '../i18n.js';
  * `scene` lets taps on the scene through (the view can always be dragged).
  */
 const STEPS = [
-  { id: 'hello', center: true, next: true, text: () => t("Let's open up, right here. I'll show you, one thing at a time.") },
-  { id: 'look', text: () => t('Drag to look around. Pinch or scroll to zoom, twist with two fingers to turn.'), done: (g, ui, tu) => tu.moved },
-  // the room starts bare: a table for two first (the guest needs somewhere to sit)
+  // the street: the eight grey lots round the cart are the palette's eight wells (and the view, dragged and zoomed)
+  { id: 'street', enter: (tu) => tu.showStreet(), done: (g, ui, tu) => tu.moved,
+    text: () => t("This street is still grey. The palette's eight wells are the eight lots round us. Drag to look around; pinch or scroll to zoom, twist with two fingers to turn.") },
+  // somewhere to drink: on a cart, a standing table (its two standing spots come with it, build.js standSpots)
   // build mode opens by itself on the tables tab; the floor takes taps, and so do the buttons round the piece in hand
-  { id: 'seats', panel: null, scene: (g) => g.build.placing(), enter: (tu) => { tu.openBuild(); tu.guideChairs(); }, dim: (ui, tu) => tu.seatStage() === 'hammer' || tu.seatStage() === 'done',
-    target: (ui, tu) => ({ hammer: () => ui.toolBtns.build, table: () => tu.buildTarget('f:table_oak'), chairs: () => tu.buildTarget('f:chair_oak'), done: () => tu.buildTarget('done') })[tu.seatStage()](),
+  { id: 'seats', panel: null, scene: (g) => g.build.placing(), enter: (tu) => { tu.openBuild(); tu.guideTable(); }, dim: (ui, tu) => tu.seatStage() === 'hammer' || tu.seatStage() === 'done',
+    target: (ui, tu) => ({ hammer: () => ui.toolBtns.build, table: () => tu.buildTarget('f:table_stand'), done: () => tu.buildTarget('done') })[tu.seatStage()](),
     allow: (ui) => [ui.game.build.placing() ? ui.el.ghostctl : null],
     text: (g, tu) => ({
-      hammer: t("Guests need somewhere to sit. Tap the hammer and let's set up a table."),
-      table: g.build.locked ? t('Tap the check mark to put it down (the arrow turns it).')
-        : g.build.tool ? t('Now tap the floor where it should go.')
-        : t('Guests need somewhere to sit. Pick the {name}, then tap the floor to put it down.', { name: furnitureById.table_oak.name }),
-      chairs: g.build.locked && g.build.ghost && g.build.ghost.reason === CHAIR_RULE() ? t('Not there: a chair has to be right beside the table to face it. Tap a spot next to the table.')
+      hammer: t("Guests need somewhere to drink. Tap the hammer and let's put out a standing table."),
+      table: g.build.locked && g.build.ghost && g.build.ghost.reason === SPOT_RULE() ? t('Not there: its two standing spots need the floor on two sides. Tap a freer spot.')
         : g.build.locked ? t('Tap the check mark to put it down (the arrow turns it).')
-        : g.world.seats.length ? t('One more {name}!', { name: furnitureById.chair_oak.name })
-        : t('Now two {name}s facing the table, any side you like. A table seats two.', { name: furnitureById.chair_oak.name }),
-      done: t('A table for two! Tap Done to open up.'),
+        : g.build.tool ? t('Now tap the floor where it should go.')
+        : t('Pick the {name}, then tap the floor to put it down. Its two standing spots come with it.', { name: furnitureById.table_stand.name }),
+      done: t('On a cart, everyone drinks standing. Tap Done to open up.'),
     })[tu.seatStage()],
-    done: (g) => !g.build.active && g.world.seats.length >= 2 },
-  // the player takes the order and carries it over (boss.js), the team brews it
+    done: (g) => !g.build.active && g.world.seats.length > 0 },
+  // the partner takes the order and brews it; the cup is the player's to hand over (boss.js), as the first one was
   { id: 'guest', panel: null, ready: (g) => g.day.isOpen && g.world.seats.length > 0, enter: (tu) => tu.callGuest(), focus: (tu) => tu.watched().who,
-    scene: (g, tu) => ['tapOrder', 'tapServe'].includes(tu.watched().what),
+    scene: (g, tu) => tu.watched().what === 'tapServe',
     text: (g, tu) => tu.guestText(),
     done: (g, ui, tu) => !!(tu.guest && tu.guest.served) },   // the guest the tour called, not whoever else was in
-  { id: 'staff', dim: true, panel: 'staff',
-    target: (ui) => (ui.panel !== 'staff' ? ui.toolBtns.staff : ui.el.panelBody.querySelector(`[data-staff="${partnerId(ui.game)}"] .scard-status`)),
-    text: (g, tu, ui) => (ui.panel !== 'staff' ? t('Tap Staff to meet the team.') : t('This bar is my energy. When it runs out I nap; a snack perks me right up.')),
-    next: (g, ui) => ui.panel === 'staff' },
-  { id: 'today', dim: true, panel: 'today', target: (ui) => (ui.panel === 'today' ? ui.el.panelBody.querySelector('.today-gift .btn.primary') : ui.el.questBtn),
-    text: (g, tu, ui) => (ui.panel === 'today' ? t('A gift every day, and three goals that pay study vouchers. Open your gift!') : t('This checklist is Today. Tap it!')),
-    done: (g) => !g.eco.giftAvailable() },
-  { id: 'study', dim: true, panel: 'menu', target: (ui) => (ui.panel === 'menu' ? ui.el.panelBody.querySelector('[data-study="espresso"]') : ui.toolBtns.menu),
-    text: (g, tu, ui) => (ui.panel === 'menu' ? t('Study the Espresso: it uses the beans and a voucher, and sells for more at Lv2.') : t('Now the Menu: this is where drinks level up.')),
-    done: (g) => Object.values(g.state.dishes).some((d) => d.lv >= 2) },
   { id: 'bye', center: true, next: true, panel: null, ready: (g, tu) => STEPS.every((x) => x.id === 'bye' || tu.done.includes(x.id)), enter: (tu) => tu.g.camera.fit(tu.g.world.size),
     text: (g) => (g.day.hour >= DAY.lastCallHour
-      ? t("That's the basics! Your next goals are in Today, the checklist up top. It's late, but tonight we stay open while you settle in.")
-      : t("That's the basics! Your next goals are in Today, the checklist up top. We keep serving while you're away, so come back and see how we did.")) },
+      ? t("That's the basics! Bring a lot beside the cart back to colour and the cart grows into a shop: Today, the checklist up top, says what's next. It's late, but tonight we stay open while you settle in.")
+      : t("That's the basics! Bring a lot beside the cart back to colour and the cart grows into a shop: Today, the checklist up top, says what's next. We keep serving while you're away.")) },
 ];
 // what the tour's guard watches: a tap is a pointerdown and then a click, and both must stop at a blocked control
 const GUARDED = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu'];
@@ -76,7 +64,7 @@ const PRAISE = ['Nice!', "That's it!", 'Perfect!', 'Great job!'];
 const FOCUS_UP = 90;   // px above the middle of the view where the camera keeps a focus (the card waits below it)
 const FOCUS_DIST = 28;   // and it zooms in to at most this distance, so a far-off view still shows who it is about
 const partnerName = (g) => { const a = g.staff.find((s) => s.look.model === g.state.partner); return a ? a.name : defaultName(g.state.partner); };
-const CHAIR_RULE = () => t('Right beside the table, facing it');
+const SPOT_RULE = () => t('Leave the floor free on two sides for its standing spots');
 const partnerId = (g) => { const a = g.staff.find((x) => x.look.model === g.state.partner); return a ? a.id : ''; };
 
 // ---------------- lessons: trouble, taught as it unlocks ----------------
@@ -129,6 +117,27 @@ export function maybeLesson(ui) {
     return true;
   }
   return false;
+}
+
+// ---------------- hints: the first time a panel opens, the partner says the one thing to know there ----------------
+// One card each, ringing what it is about, over as soon as it is done or Got it is tapped ('H-…' in state.tutorial).
+const HINTS = [
+  { id: 'H-staff', panel: 'staff', target: (ui) => ui.el.panelBody.querySelector(`[data-staff="${partnerId(ui.game)}"] .scard-status`),
+    text: () => t('This bar is my energy. When it runs out I nap; a snack perks me right up. For now I brew and serve on my own: hire someone and we split the work.') },
+  { id: 'H-today', panel: 'today', when: (g) => g.eco.giftAvailable(), target: (ui) => ui.el.panelBody.querySelector('.today-gift .btn.primary'),
+    text: () => t('A gift every day, and three goals that pay study vouchers. Open your gift!'), done: (g) => !g.eco.giftAvailable() },
+  { id: 'H-study', panel: 'menu', when: (g) => g.state.vouchers > 0, target: (ui) => ui.el.panelBody.querySelector('[data-study="espresso"]'),
+    text: () => t('Study the Espresso: it uses the beans and a voucher, and sells for more at Lv2.'), done: (g) => Object.values(g.state.dishes).some((d) => d.lv >= 2) },
+];
+/** A hint for the panel just opened, if it has one not yet given, started; true if one was. */
+export function maybeHint(ui) {
+  const g = ui.game, s = g.state;
+  if (ui.tutorial || !s.tutorialSeen || g.visit || !ui.panel || ui.modalOpen) return false;
+  const x = HINTS.find((hn) => hn.panel === ui.panel && !s.tutorial.includes(hn.id) && (!hn.when || hn.when(g)));
+  if (!x) return false;
+  const step = { id: x.id.toLowerCase(), panel: x.panel, dim: true, target: x.target, text: x.text, done: x.done, next: true, doneLabel: () => t('Got it') };
+  ui.tutorial = new Tour(ui, [step], { id: x.id });
+  return true;
 }
 
 /**
@@ -249,14 +258,21 @@ class Tour {
     const off = { x: 0, y: vh / 2 - (Math.max(0, top) + Math.min(vh, bar > top ? bar : vh)) / 2 };
     g.camera.follow(() => (on() ? { x: (table.x + 0.5) * TILE, z: (table.y + 0.5) * TILE } : null), () => off, null, true);
   }
-  /** While the table for two is set up, a chair goes only right beside a table, facing it: no stray chair to pay for. */
-  guideChairs() {
-    const g = this.g;
+  /** While the standing table goes in, only where both its standing spots fit beside it: no table that seats nobody. */
+  guideTable() {
+    const g = this.g, w = g.world;
     g.build.guide = (p) => {
-      if (this.ui.tutorial !== this || this.stepId !== 'seats' || p.kind !== 'chair') return '';
-      const d = DIRS[p.dir], front = g.world.furnitureAt(p.x + d.dx, p.y + d.dy);
-      return front && front.kind === 'table' ? '' : CHAIR_RULE();
+      if (this.ui.tutorial !== this || this.stepId !== 'seats' || p.type !== 'table_stand') return '';
+      const free = DIRS.filter((d) => { const x = p.x + d.dx, y = p.y + d.dy; return w.inBounds(x, y) && !w.furnitureAt(x, y) && !w.isEntry(x, y) && !g.agentTiles.has(x, y); });
+      return free.length >= 2 ? '' : SPOT_RULE();
     };
+  }
+  /** The street step: the camera pulls back over the eight lots round the cart. */
+  showStreet() {
+    const g = this.g, c = g.camera, n = g.world.size * TILE;
+    c.flyTo(n / 2, n / 2, { dist: c.fitDist(g.world.size * 3) });
+    this.cam = this.camKey();   // the fly-out isn't the player looking around
+    this.moved = false;
   }
   /**
    * What to tap next in the build tray to get `want` (an item key, or 'done'): the ✓ beside the piece in hand once
@@ -274,13 +290,11 @@ class Tour {
     if (fold) return fold.querySelector(want === 'done' ? '.done' : '.btn.primary');
     return bar.querySelector(want === 'done' ? '.done' : `[data-item="${want}"]`);
   }
-  /** Where the table-for-two step stands: out of build mode, no table yet, chairs to add, or ready to finish. */
+  /** Where the standing-table step stands: out of build mode, no table yet, or ready to finish. */
   seatStage() {
-    const g = this.g, w = g.world;
+    const g = this.g;
     if (!g.build.active) return 'hammer';
-    const tables = w.byKind('table');
-    if (!tables.length) return 'table';
-    return tables.some((f) => (f.seats || []).length >= 2) ? 'done' : 'chairs';
+    return g.world.seats.length ? 'done' : 'table';
   }
   camKey() { const c = this.g.camera; return [c.tx, c.tz, c.yawTarget, c.distTarget].map((v) => v.toFixed(1)).join(); }
   /** The step to show: the first one not done whose time has come (the guest waits for the doors to open). */
@@ -304,7 +318,7 @@ class Tour {
     }
     for (const type of GUARDED) document.removeEventListener(type, this.guard, true);
     if (this.g.build.guide) this.g.build.guide = null;
-    if (this.guest) this.guest.held = false;   // skipped halfway: the team takes over
+    if (this.guest) this.guest.forOwner = null;   // skipped halfway: the team takes over
     this.card.remove(); this.spot.remove();
     this.mark(null);
     this.g.focus = null;
@@ -321,7 +335,7 @@ class Tour {
     if (this.guestAt && now - this.guestAt < 15000) return;
     const c = this.guest = this.g.spawnCustomer(true, this.g.world.entry.y - 3);   // a few steps up the street, in sight
     c.patient = true;   // never walks out: no free seat or a slow kitchen just means a longer wait
-    c.held = true;      // the player takes their order and carries it over (jobs.pending leaves those to them)
+    c.forOwner = ['deliver'];   // the player hands the cup over (jobs.pending leaves it to them); the partner does the rest
     this.guestAt = now;
     // the camera keeps whoever is busy with them in view (see watched()), a little above the middle so the card
     // below doesn't cover them; after a drag it comes back
@@ -339,8 +353,7 @@ class Tour {
     if (c.state === 'toSeat') return { who: c, what: 'seat' };
     if (c.state === 'queue') return { who: c, what: 'queue' };
     if (c.state === 'eating') return { who: c, what: 'enjoy' };
-    if (c.held && c.state === 'waitOrder') return { who: c, what: 'tapOrder' };
-    if (c.held && c.state === 'waitFood' && (c.tickets || []).some((tk) => tk.state === 'ready' && tk.station)) return { who: c, what: 'tapServe' };
+    if (c.forOwner && c.state === 'waitFood' && (c.tickets || []).some((tk) => tk.state === 'ready' && tk.station)) return { who: c, what: 'tapServe' };
     // whoever has picked up a job for this guest: taking the order, brewing, baking or carrying it over
     const busy = g.jobs.list.filter((j) => j.customer === c && j.assignee && !j.done && !j.canceled);
     const pick = (type) => busy.find((j) => j.type === type);
@@ -361,18 +374,17 @@ class Tour {
     const me = who && who.look && who.look.model === g.state.partner, name = who ? who.name : '';
     switch (what) {
       case 'arrive': return t('Here comes a guest! Watch the door.');
-      case 'seat': return t('They pick a free seat.');
-      case 'queue': return t('Every seat is taken, so they wait for a table to free up.');
-      case 'wantOrder': return t('Seated! Someone will be over to take the order.');
-      case 'tapOrder': return t("Seated and ready to order. You're the owner: tap them and take it yourself!");
-      case 'tapServe': return t("It's ready! Tap the guest to carry it over yourself.");
+      case 'seat': return t('They pick a free spot.');
+      case 'queue': return t('Every spot is taken, so they wait for one to free up.');
+      case 'wantOrder': return t("All set! I'll be over to take the order.");
+      case 'tapServe': return t("It's ready! Tap the guest and hand it over yourself.");
       case 'order': return me ? t("I'm off to take their order.") : t('{name} is taking their order.', { name });
       case 'cook': return me ? t("I'm brewing their coffee.") : t('{name} is brewing their coffee at the espresso machine.', { name });
       case 'drink': return me ? t("I'm baking their treat.") : t('{name} is baking their treat.', { name });
       case 'deliver': return me ? t("Ready! I'm bringing it over.") : t('Ready! {name} is bringing it over.', { name });
       case 'queued': return me ? t('A few orders ahead of theirs: theirs is next.') : t('{name} has a few orders ahead of theirs: theirs is next.', { name });
       case 'pickup': return me ? t("It's ready on the counter: I'll grab it.") : t("It's ready on the counter: {name} will grab it.", { name });
-      case 'waitFood': return t('Order in! The kitchen gets on it.');
+      case 'waitFood': return t('Order in! I get on it.');
       case 'enjoy': return t('Enjoy! They pay when they finish.');
       default: return t('Here comes a guest! Watch the door.');
     }
@@ -381,7 +393,8 @@ class Tour {
   panelOpening() {
     const ui = this.ui;
     if (!ui.panel || !ui.el.panel) return false;
-    return ui.el.panel.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity);
+    // (not CSS transitions: a working partner's energy bar eases to a new width every moment)
+    return ui.el.panel.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && !(typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) && a.effect && a.effect.getComputedTiming().endTime !== Infinity);
   }
   /** Called with the UI's update (10 times a second). */
   update() {

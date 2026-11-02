@@ -6,7 +6,7 @@
 import { World, DOOR_Y } from './world.js';
 import { DIRS } from './iso.js';
 import { isCart } from './cart.js';
-import { furnitureById, floorById, wallById, EXPANSIONS, SELL_RATE, wallDecorById, wallLayout, wallDoorSpan, WALL_GAP, TABLE_SEATS, seatCap, stationCap, STATION_KINDS } from './data.js';
+import { furnitureById, floorById, wallById, EXPANSIONS, SELL_RATE, wallDecorById, wallLayout, wallDoorSpan, WALL_GAP, TABLE_SEATS, seatCap, stationCap, STATION_KINDS, seatFits } from './data.js';
 import { tileKey, bus } from './util.js';
 import { t } from './i18n.js';
 
@@ -105,16 +105,17 @@ export class Build {
     if (probe.kind === 'chair') {
       const d = DIRS[dir];
       const front = w.furnitureAt(x + d.dx, y + d.dy);
-      if (front && front.kind === 'table' && (front.seats || []).length >= TABLE_SEATS) { res.reason = t('This table already has two chairs'); return res; }
-      if (!front || front.kind !== 'table') res.hint = g.touchMode ? t('Tip: chairs must face a table to seat guests (the arrow turns it)') : t('Tip: chairs must face a table to seat guests (R to rotate)');
+      if (front && front.kind === 'table' && seatFits(type, front.type) && (front.seats || []).length >= TABLE_SEATS) { res.reason = t('This table already has two chairs'); return res; }
+      if (front && front.kind === 'table' && !seatFits(type, front.type)) res.hint = furnitureById[type].stand ? t('Tip: a standing spot only seats guests at a standing table') : t('Tip: chairs seat guests at café tables; a standing table takes standing spots');
+      else if (!front || front.kind !== 'table') res.hint = g.touchMode ? t('Tip: chairs must face a table to seat guests (the arrow turns it)') : t('Tip: chairs must face a table to seat guests (R to rotate)');
     }
     let newSeats = 0;
     if (probe.kind === 'chair') {
       const d = DIRS[dir], front = w.furnitureAt(x + d.dx, y + d.dy);
-      if (front && front.kind === 'table') newSeats = 1;
+      if (front && front.kind === 'table' && seatFits(type, front.type)) newSeats = 1;
     }
     if (probe.kind === 'table') {
-      const facing = w.furniture.filter((c) => c.kind === 'chair' && blocked.has(tileKey(c.x + DIRS[c.dir].dx, c.y + DIRS[c.dir].dy)));
+      const facing = w.furniture.filter((c) => c.kind === 'chair' && seatFits(c.type, type) && blocked.has(tileKey(c.x + DIRS[c.dir].dx, c.y + DIRS[c.dir].dy)));
       if (facing.length > TABLE_SEATS) { res.reason = t('Too many chairs around: a table seats two'); return res; }
       newSeats = facing.length;
     }
@@ -147,9 +148,9 @@ export class Build {
   /** Hanging a wall piece (a new one, or one being moved). */
   wallMode() { return !!(this.movingWall || (this.tool && this.tool.mode === 'wall')); }
 
-  bestChairDir(x, y) {
+  bestChairDir(x, y, type = this.tool && this.tool.type || (this.moving && this.moving.f.type)) {
     const w = this.game.world;
-    const ok = (d) => { const v = DIRS[d]; const t = w.furnitureAt(x + v.dx, y + v.dy); return t && t.kind === 'table'; };
+    const ok = (d) => { const v = DIRS[d]; const t = w.furnitureAt(x + v.dx, y + v.dy); return t && t.kind === 'table' && (!type || seatFits(type, t.type)); };
     if (ok(this.dir)) return this.dir;
     for (let d = 0; d < 4; d++) if (ok(d)) return d;
     return this.dir;
@@ -308,10 +309,26 @@ export class Build {
     const f = g.world.addFurniture(type, x, y, this.dir);
     f.bounce = 1;
     g.sfx('place');
+    if (cat.stand && cat.kind === 'table') this.standSpots(f);
     // bought: done with it, back to the shop (tap it again to rotate / move / sell it)
     this.tool = null; this.ghost = null; this.locked = false;
     this.say(v.hint || t('Placed {name} (−{n})', { name: cat.name, n: cat.price }), v.hint ? 'warn' : 'good');
     g.changed('build');
+  }
+
+  /** A standing table comes with its two standing spots: put down (and paid for) on two free sides, across from each other where they fit. */
+  standSpots(table) {
+    const g = this.game, spot = furnitureById.spot_stand;
+    const sides = [(table.dir + 1) % 4, (table.dir + 3) % 4, table.dir, (table.dir + 2) % 4];
+    let n = 0;
+    for (const s of sides) {
+      if (n >= TABLE_SEATS) break;
+      const x = table.x + DIRS[s].dx, y = table.y + DIRS[s].dy, dir = (s + 2) % 4;   // on that side, facing the table
+      if (!this.validate(spot.id, x, y, dir).valid || !g.eco.spend(spot.price, spot.name)) continue;
+      g.world.addFurniture(spot.id, x, y, dir).bounce = 1;
+      n++;
+    }
+    return n;
   }
 
   paint(x, y) {
