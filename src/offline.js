@@ -14,6 +14,7 @@
 import { CASHIER,
   DAY, OFFLINE, ENERGY, SKILL, skillLevel, KITS, ROLES, DISHES, dishById, furnitureById, floorById, wallById, wallDecorById,
   EXTRA_CAT, LEVEL_POINTS, MAX_LEVEL, snackById, SNACKS, staffWage, rentFor, dishPrice, dishPoints, COSTS, SEEDS, ROUND_SCALE, DAILY, awayHours, arrivalsPerHour, STARTER,
+  CORE_ROLES, rolesOf,
 } from './data.js';
 import { RATING_WEIGHTS } from './rating.js';
 import { roundAt, clockAt, localDay, wallSec } from './clock.js';
@@ -39,6 +40,7 @@ export const MODEL = {
   queueK: 5.8,             // how sharply guests start going unserved as they near what the team can do (lower: earlier)
   lostWeight: 0.07,        // how much a guest the team could not get to weighs on the service rating (many just see a full house)
   maxDuty: 0.95,
+  coverGain: 1.3,         // alone in two jobs, one trip does for both (the walk to the station is the walk to the table)
 };
 /**
  * The fastest a team can go, for the server's ceiling on what an upload may claim (authority.js): the times of a
@@ -85,17 +87,28 @@ const smoothMin = (a, b, k = 14) => (a <= 0 || b <= 0 ? 0 : Math.pow(Math.pow(a,
 export function capacity(team, furn, seats, menu, phase, duty, M = MODEL) {
   const foods = menu.filter((id) => dishById[id].cat !== EXTRA_CAT), bakes = menu.filter((id) => dishById[id].cat === EXTRA_CAT);
   const mean = (ids) => (ids.length ? sum(ids, (id) => dishById[id].cook) / ids.length : 0);
+  const speeds = (kind) => furn.filter((f) => furnitureById[f.type].kind === kind && !f.broken).map((f) => furnitureById[f.type].speed || 1).sort((a, b) => b - a);
+  // the share of their hours someone spends in a role: all of it in their own, but a core role nobody holds is covered
+  // by the rest (data.js rolesOf). Alone on the cart, the partner splits their hours between brewing and serving in
+  // proportion to the time a guest takes in each.
+  const share = (s, role) => {
+    const rs = rolesOf(s.role, team).filter((r) => CORE_ROLES.includes(r));
+    if (!rs.includes(role)) return s.role === role ? 1 : 0;
+    if (rs.length < 2) return 1;
+    const sec = (r) => (r === 'waiter' ? M.waiterSecPerGuest : mean(foods) / (speeds('stove')[0] || 1) + M.stationWalk) / workMul(s, r, phase, team);
+    return (M.coverGain * sec(role)) / sum(rs, sec);
+  };
   const line = (role, kind, ids) => {
-    const crew = team.filter((s) => s.role === role).map((s) => workMul(s, role, phase, team)).sort((a, b) => b - a);
-    const st = furn.filter((f) => furnitureById[f.type].kind === kind && !f.broken).map((f) => furnitureById[f.type].speed || 1).sort((a, b) => b - a);
+    const crew = team.map((s) => ({ m: workMul(s, role, phase, team), part: share(s, role) })).filter((c) => c.part > 0).sort((a, b) => b.m - a.m);
+    const st = speeds(kind);
     let rate = 0;
     for (let i = 0; i < Math.min(crew.length, st.length); i++) {
-      const c = mean(ids) / (st[i] * crew[i]);   // brewing time on this station by this barista
-      rate += Math.min(1 / (c + M.stationOverhead), duty / (c + M.stationWalk));   // the station, or the barista's hours, whichever runs out first
+      const c = mean(ids) / (st[i] * crew[i].m);   // brewing time on this station by this barista
+      rate += Math.min(1 / (c + M.stationOverhead), (duty * crew[i].part) / (c + M.stationWalk));   // the station, or the barista's hours, whichever runs out first
     }
     return ids.length ? rate : 0;
   };
-  const waiters = sum(team.filter((s) => s.role === 'waiter'), (s) => workMul(s, 'waiter', phase, team));
+  const waiters = sum(team, (s) => share(s, 'waiter') * workMul(s, 'waiter', phase, team));
   return {
     drinks: line('chef', 'stove', foods),
     bakes: furn.some((f) => furnitureById[f.type].kind === 'bar' && !f.broken) ? line('bartender', 'oven', bakes) : 0,   // baked in the oven, set out in the case
@@ -161,7 +174,7 @@ export function settleOffline(data, elapsedSec, now = Date.now(), opts = {}) {
     served: 0, lost: 0, noSeat: 0, soldOut: 0, sales: 0, tips: 0, fees: 0, wages: 0, rent: 0, restock: 0, net: 0, points: 0,
     ratingFrom: st.rating, ratingTo: st.rating, levelFrom: w.level, levelTo: w.level,
     goalsDone: 0, dishes: {}, phases: Object.fromEntries(DAY.phases.map((p) => [p.id, 0])), ranOut: [], broke: [], snacksUsed: 0, readyCrops: 0,
-    unpaid: false, restockOff: !restockOn, noStaff: !team.some((s) => s.role === 'waiter') || !team.some((s) => s.role === 'chef'),
+    unpaid: false, restockOff: !restockOn, noStaff: !team.length,   // anyone at all can open: a core role nobody holds is covered (rolesOf)
   };
   const ranOut = new Set();
   const serviceLog = [];
@@ -261,8 +274,8 @@ export function settleOffline(data, elapsedSec, now = Date.now(), opts = {}) {
     const cleanCap = sum(cleaners, (c) => workMul(c, 'cleaner', phases[1], team)) * duty * MODEL_DAY * f / MODEL.cleanSecPerTrash;
     trash = Math.min(maxTrash, seats * 1.25, Math.max(0, trash + trashMade - cleanCap));   // litter lands on the few tiles beside the chairs, so it piles up only so far
     rep.lost += lostDay + soldDay; rep.soldOut += soldDay; rep.noSeat += seatLost;
-    // the day's experience, shared by everyone in the role: a new team gets quicker over a long stretch, as it does live
-    const give = (role, xp) => { const c = team.filter((s) => s.role === role); for (const s of c) s.skills[role] = (s.skills[role] || 0) + xp / c.length; };
+    // the day's experience, shared by everyone in the role (or covering it): a new team gets quicker over a long stretch, as it does live
+    const give = (role, xp) => { const c = team.filter((s) => rolesOf(s.role, team).includes(role)); for (const s of c) s.skills[role] = (s.skills[role] || 0) + xp / c.length; };
     give('waiter', servedDay * (SKILL.xp.order + SKILL.xp.deliver + SKILL.xp.clear));
     give('chef', servedDay * SKILL.xp.cook);
     give('bartender', bakesDay * SKILL.xp.drink);

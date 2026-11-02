@@ -769,7 +769,7 @@ ${k.desc}
     const top = Object.entries(r.dishes).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const warn = (...kids) => h('div.away-note.warn', ...kids);
     const warns = [], quiet = [];
-    if (r.noStaff) warns.push(warn(t('Without both a Server and a Barista nobody could serve guests — hire them so the café earns while you are away.')));
+    if (r.noStaff) warns.push(warn(t('With nobody on the staff nobody could serve guests — hire someone so the café earns while you are away.')));
     if (r.ranOut.length) warns.push(warn(t('Ran out of:'), ' ', ...r.ranOut.map((i) => h('span.ing', assets.iconEl('ing_' + i, 18), ingById[i].name)), ' ', t('— {n} guest(s) left empty-handed.', { n: r.soldOut })));
     if (r.ranOut.length && r.restockOff) warns.push(warn(t('Auto-restock is off, so nothing was bought while you were away — turn it on in the Market to keep the café going.')));
     if (r.broke.length) warns.push(warn(t('Out of order:'), ' ' + [...new Set(r.broke)].map((x) => furnitureById[x].name).join(', ') + '. ' + t('A Cleaner can fix it.')));

@@ -213,7 +213,7 @@ export const OFFLINE = { capHours: 12, efficiency: 0.6, hoursPerDay: 4, minSecon
 
 // Bump whenever a number here, offline.js or authority.js changes what a save earns. The server and the
 // game must run the same balance (see ONLINE.md): deploy the server first, then the game.
-export const BALANCE_VERSION = 13;
+export const BALANCE_VERSION = 14;   // 14: a core role nobody holds is covered (rolesOf): the one-person cart
 
 /** Guests an hour at this rating, seat count and phase multiplier. Past 4 seats more seats draw more guests (up to 24);
  *  under 4 the street sends fewer, so a room with one table for two isn't swamped by guests it can't seat. */
@@ -465,6 +465,10 @@ export const KIT_TEXT = Object.values(KITS).flatMap((k) => [...k.perks, k.active
 export const roleFits = (model, role) => !(KITS[model] && KITS[model].perks.some((p) => p.bad && p.roles && p.roles.includes(role)));
 /** The job a new player's partner starts in: Server, unless that would hold them back, then Barista. */
 export const starterRole = (model) => (roleFits(model, 'waiter') ? 'waiter' : 'chef');
+/** The jobs no café runs without. One nobody on the team holds is covered by everyone (the one-person cart: the partner brews and serves till a second hire). */
+export const CORE_ROLES = ['waiter', 'chef'];
+/** The roles a staff member in `role` works on a `team` (anything with a `.role`): their own, plus any core role nobody holds. */
+export const rolesOf = (role, team) => [role, ...CORE_ROLES.filter((r) => r !== role && !team.some((s) => s.role === r))];
 
 // ---------------- trouble & training ----------------
 // Now and then a guest makes trouble: a rude guest storms in and shoves the staff around, or a guest eats

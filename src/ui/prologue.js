@@ -1,7 +1,8 @@
 // The prologue (opening-premise, design/prologue/OPENING_PLAN.md): a newcomer steps off the last bus into a city with no
 // colour. Under the street lamp stands an old cart under a canvas sheet, and beside it a figure (the city's first
 // colourist, never named here) who brewed the last cup of colour on it. Drinking it brings the street's colour back,
-// faded; a puddle shows the newcomer to themselves; the colourist says "Refill it." and leaves a palette: a centre
+// faded; in a puddle the newcomer sees only a blur of colour the rain keeps breaking up (they are never shown: the
+// player is the hands, design/prologue/OPENING_PLAN.md); the colourist says "Refill it." and leaves a palette: a centre
 // well with a little colour left and eight empty wells, one per street lot (street.js, palette.js). It pulls the sheet
 // off the cart (bare: its things are scattered round the lot, opening.js), leaves a note with the recipe and fades
 // into the rain; a paintbrush takes the centre well's last colour to the cart, brushes the awning and the body blue
@@ -35,14 +36,6 @@ export function noteSticker() {
     h('p', t('Bloom first: a splash of water, wait for the bubbles to settle, then pour the rest in slow circles.')),
     h('p.pr-note-sign', t('Brew it for whoever comes in out of the rain.'))));
 }
-
-/**
- * The newcomer, seen for the first time in the puddle: pick who they are and how they look.
- * TODO paper-doll: open the paper-doll screen here (it replaces panels.js coatPicker) and resolve with the look
- * picked, so the reflection can show it. Until it exists nothing is picked and the reflection stays a blur of colour.
- * @returns {Promise<object|null>} the look picked, or null
- */
-async function dressSelf(game) { void game; return null; }
 
 /**
  * The collage stage the prologue is played on, and the opening's lines over the café (opening.js, '.over3d'): a full-screen #prologue over the café
@@ -148,7 +141,7 @@ export function playPrologue(game) {
   // the cup's steam: a real wisp of steam (a see-through halftone piece), a few copies rising in turn behind the arm
   const hand = h('div.pr-hand', h('div.pr-steam', [0, 1, 2].map((i) => h('i', { style: { '--i': i } }))), h('i.pr-arm'));
   // looking down: a shot of its own, nothing but the puddle; in it, rain rings, the lamp's shimmer and a blur of colour
-  // that is you (the paper doll gives it a shape later)
+  // that is you, never any clearer
   const self = h('i.pr-self');
   const puddle = h('div.pr-puddle', self, h('i.pr-sheen'), [0, 1, 2, 3, 4].map((i) => h('i.pr-ripple', { style: { '--i': i } })));
   const pal = h('div.pr-palette', h('i.pr-glow'));
@@ -156,7 +149,7 @@ export function playPrologue(game) {
   const note = noteSticker();
   const title = h('div.pr-title');
   const stage = collageStage(game, [street, rain, cart, figure, tarp, hand, pal, note, title, brush, puddle], '.bw');   // black and white till the cup
-  const { root, guard, wait, anim, done, at, say } = stage;
+  const { root, wait, anim, done, at, say } = stage;
   audio.prefetch('night');   // the rainy set, decoded while the screen comes up
   audio.setScene('night', true);
 
@@ -204,8 +197,6 @@ export function playPrologue(game) {
     await done(anim(puddle, [{ opacity: 0, transform: 'scale(1.14) translateY(-4%)' }, { opacity: 1, transform: 'none' }], { duration: 700 }));
     self.classList.add('on');
     await say(t('You look down. In a puddle at your feet, someone looks back at you: you, in colour.'));
-    const look = await guard(dressSelf(game));   // TODO paper-doll: the reflection shows `look` once there is one
-    if (look) self.classList.add('dressed');
     // and back up to the street, as it was (set back behind the puddle, so the cut is clean)
     anim(street, [{ transform: 'scale(1.16) translateX(-6%)' }, { transform: 'scale(1.16) translateX(-6%)' }], { duration: 1 });
     await done(anim(puddle, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.06) translateY(3%)' }], { duration: 600, easing: IN }));
