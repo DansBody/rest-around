@@ -42,7 +42,7 @@ export function wipeIn(win, body, kind = 'paper') {
 // missing; main.js fetches and decodes them all behind the loading bar instead.
 const PICTURES = ['bean', 'bread', 'coffee', 'ink_coral', 'kettle', 'latte', 'paper_denim', 'steam']
   .map((n) => `assets/ui/collage/${n}.webp`);
-const FACES = ['Refillit Pixel', 'Refillit LCD', 'Refillit Type', 'Refillit Display'];
+const FACES = ['Refillit Pixel', 'Refillit LCD', 'Refillit Type'];
 const kept = [];   // decoded images held on to, so the browser keeps them ready
 /** Fetch and decode everything the openings use. Never fails: a piece that will not load just loads later, as before. */
 export function preloadTransitions() {

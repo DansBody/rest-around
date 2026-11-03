@@ -8,7 +8,7 @@ import { h, fmt, shuffle } from '../util.js';
 import { assets } from '../assets.js';
 import { portrait } from '../portrait.js';
 import { CLUBS, TROUBLE } from '../data.js';
-import { DISPLAY_FONT } from '../placeholder.js';
+import { OS, pixFont, plate } from '../oscanvas.js';
 import { audio } from '../audio.js';
 import { BattingStage, SprintStage } from '../tryout3d.js';
 import { glyph } from './icons.js';
@@ -127,7 +127,6 @@ function keys(canvas, fn) {
   window.addEventListener('keydown', on);
   return () => window.removeEventListener('keydown', on);
 }
-function rr(ctx, x, y, w, hh, r) { ctx.beginPath(); ctx.roundRect(x, y, w, hh, r); }
 /** A big word that pops in and fades (Hit!, Strike!, GO!). */
 function popText(ctx, msg, x, y, size = 34) {
   if (!msg || msg.t > 1) return;
@@ -135,17 +134,17 @@ function popText(ctx, msg, x, y, size = 34) {
   ctx.save();
   ctx.globalAlpha = msg.t > 0.75 ? 1 - (msg.t - 0.75) / 0.25 : 1;
   ctx.translate(x, y); ctx.scale(pop, pop);
-  ctx.font = `800 ${size}px ${DISPLAY_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(msg.text, 0, 0);
+  ctx.font = pixFont(size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'miter';
+  ctx.lineWidth = 8; ctx.strokeStyle = OS.ink; ctx.strokeText(msg.text, 0, 0);
   ctx.fillStyle = msg.color; ctx.fillText(msg.text, 0, 0);
   ctx.restore();
 }
-/** A label on a soft white pill (the score, the time). */
+/** A label on a small white plate (the score, the time). */
 function pillText(ctx, text, x, y, align) {
-  ctx.font = `800 14px ${DISPLAY_FONT}`; ctx.textBaseline = 'middle';
-  const w = ctx.measureText(text).width + 18, x0 = align === 'right' ? x - w : x;
-  rr(ctx, x0, y - 12, w, 24, 12); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill();
-  ctx.fillStyle = '#1d1d1f'; ctx.textAlign = 'left'; ctx.fillText(text, x0 + 9, y + 0.5);
+  ctx.font = pixFont(12); ctx.textBaseline = 'middle';
+  const w = Math.ceil(ctx.measureText(text).width) + 16, x0 = align === 'right' ? x - w - 2 : x + 2;
+  plate(ctx, x0, y - 10, w, 20);
+  ctx.fillStyle = OS.ink; ctx.textAlign = 'left'; ctx.fillText(text, Math.round(x0 + 8), Math.round(y) + 1);
 }
 
 /** The mini-game's header: what it is, and a way out (giving up costs nothing). */
@@ -177,13 +176,13 @@ function batting(ui, a, card, done, quit) {
       const perfect = Math.abs(off) <= BAT.perfect;
       st.hits++; st.results.push(true);
       stage.hit(perfect);
-      say(perfect ? t('Home run!') : t('Hit!'), perfect ? '#ffd23f' : '#ffffff');
+      say(perfect ? t('Home run!') : t('Hit!'), perfect ? OS.ice : '#ffffff');
       audio.play('bat');
       if (perfect) audio.play('levelup');
     } else {
       st.results.push(false);
       stage.clearBall();
-      say(off < 0 ? t('Too early!') : t('Too late!'), '#ffb3b8');
+      say(off < 0 ? t('Too early!') : t('Too late!'), OS.coral2);
       audio.play('error');
     }
     st.phase = 'after'; st.t = 0;
@@ -204,7 +203,7 @@ function batting(ui, a, card, done, quit) {
     } else if (st.phase === 'pitch') {
       st.u = st.t / speeds[st.i];
       stage.pitch(st.u);
-      if (st.u > BAT.past) { st.results.push(false); say(t('Strike!'), '#ffb3b8'); audio.play('error'); stage.clearBall(); st.phase = 'after'; st.t = 0; }
+      if (st.u > BAT.past) { st.results.push(false); say(t('Strike!'), OS.coral2); audio.play('error'); stage.clearBall(); st.phase = 'after'; st.t = 0; }
     } else if (st.phase === 'after' && st.t > BAT.after) {
       st.i++;
       const decided = st.hits >= BAT.need || st.hits + (BAT.pitches - st.i) < BAT.need;
@@ -225,9 +224,7 @@ function batting(ui, a, card, done, quit) {
     // one pip per pitch, and the hits so far
     for (let i = 0; i < BAT.pitches; i++) {
       const x = 20 + i * 21, y = 20, r = st.results[i];
-      ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2);
-      ctx.fillStyle = r === true ? '#1f9d55' : r === false ? '#e5484d' : 'rgba(255,255,255,.9)'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.stroke();
+      plate(ctx, x - 7, y - 7, 14, 14, { fill: r === true ? OS.denim : r === false ? OS.coral : OS.field, drop: 2 });
     }
     pillText(ctx, t('Hits {n}/{m}', { n: st.hits, m: BAT.need }), W - 10, 20, 'right');
     popText(ctx, st.msg, W / 2, 150);
@@ -249,10 +246,10 @@ function sprint(ui, a, card, done, quit) {
   function press(foot, el) {
     if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
     if (st.phase !== 'run' || st.stumble > 0) return;
-    if (foot === st.last) { st.stumble = RUN.stumble; audio.play('error'); say(t('Stumble!'), '#ffb3b8'); return; }
+    if (foot === st.last) { st.stumble = RUN.stumble; audio.play('error'); say(t('Stumble!'), OS.coral2); return; }
     st.last = foot; st.steps++; st.taps.push(st.t);
     audio.play('step');
-    if (st.steps >= RUN.steps) { st.phase = 'won'; st.t = 0; say(t('Finish!'), '#ffd23f'); audio.play('levelup'); }
+    if (st.steps >= RUN.steps) { st.phase = 'won'; st.t = 0; say(t('Finish!'), OS.ice); audio.play('levelup'); }
   }
   const bL = h('button.btn.tryout-foot', { onpointerdown: (e) => { e.preventDefault(); press('L', bL); } }, glyph('back', 18), t('Left'));
   const bR = h('button.btn.tryout-foot', { onpointerdown: (e) => { e.preventDefault(); press('R', bR); } }, t('Right'), glyph('forward', 18));
@@ -269,10 +266,10 @@ function sprint(ui, a, card, done, quit) {
     st.stumble = Math.max(0, st.stumble - dt);
     if (st.phase === 'count' && st.t > RUN.count) {
       st.t = 0; st.n--;
-      if (st.n > 0) { say(String(st.n), '#ffffff'); audio.play('tap'); } else { st.phase = 'run'; say(t('GO!'), '#ffd23f'); audio.play('ding'); }
+      if (st.n > 0) { say(String(st.n), '#ffffff'); audio.play('tap'); } else { st.phase = 'run'; say(t('GO!'), OS.ice); audio.play('ding'); }
     } else if (st.phase === 'run') {
       st.left -= dt;
-      if (st.left <= 0) { st.left = 0; st.phase = 'lost'; st.t = 0; say(t("Time's up!"), '#ffb3b8'); audio.play('error'); }
+      if (st.left <= 0) { st.left = 0; st.phase = 'lost'; st.t = 0; say(t("Time's up!"), OS.coral2); audio.play('error'); }
     } else if ((st.phase === 'won' || st.phase === 'lost') && st.t > 1.3) {
       cleanup();
       return done(st.phase === 'won', st.phase === 'won'
@@ -291,8 +288,8 @@ function sprint(ui, a, card, done, quit) {
   function draw() {
     ctx.clearRect(0, 0, W, H);
     const frac = st.left / RUN.time;
-    rr(ctx, 12, 12, W - 24, 12, 6); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fill();
-    rr(ctx, 12, 12, Math.max(12, (W - 24) * frac), 12, 6); ctx.fillStyle = st.left < 2 ? '#e5484d' : '#1f9d55'; ctx.fill();
+    plate(ctx, 14, 14, W - 28, 10, { drop: 2 });
+    ctx.fillStyle = st.left < 2 ? OS.coral : OS.denim; ctx.fillRect(14, 14, Math.round((W - 28) * frac), 10);
     pillText(ctx, t('{n} s', { n: st.left.toFixed(1) }), 12, 42, 'left');
     pillText(ctx, t('Steps {n}/{m}', { n: st.steps, m: RUN.steps }), W - 12, 42, 'right');
     popText(ctx, st.msg, W / 2, 110, st.phase === 'count' ? 46 : 32);

@@ -12,7 +12,7 @@
 //   pattern      PATTERNS on the fur (outfit.js) and the colour they are drawn in;
 //   clothes      TOPS over the clothes region (outfit.js), each in the clothes colour or its own;
 //   accessories  the wardrobe's (WEAR): those bought in the Market with a copy no teammate is wearing. Tapping one that
-//                is on opens the old wardrobe's fine-tuning (ui/wardrobe.js): up/down/left/right, toward the face or
+//                is on opens the fine-tuning (holdBtn / nudgeWear from ui/wardrobe.js): up/down/left/right, toward the face or
 //                the back, tilt, lean and size, stored the same way in look.wear[slot] ({ id, p, r, s }).
 // openPaperDoll resolves with the new look and name; nothing is changed until the caller applies it (dressStaff does
 // that for someone on the team).
@@ -211,6 +211,7 @@ function patPic(p, fur, ink) {
  * @param opts.title    the window's title (default 紙娃娃)
  * @param opts.closable false: no close box (a look has to be saved, e.g. the prologue's reflection)
  * @param opts.clear    true: no denim backdrop of its own, the scene behind shows through (the first cup's street)
+ * @param opts.slot     open on the accessories, fine-tuning what is worn there (the outfit page's rows)
  * @param opts.onSave   called with the result just before the promise resolves
  * @returns Promise of { model, look, name } (name: the cleaned nickname, '' for the default one), or null if closed
  */
@@ -477,6 +478,7 @@ export function openPaperDoll(game, opts = {}) {
             slider(t('Lean'), r()[0], -L.r, L.r, 1, (v) => { e.r = [v, r()[1], r()[2]]; }),
             slider(t('Size'), e.s ?? 1, L.s[0], L.s[1], 0.01, (v) => { e.s = v; }))));
     }
+    if (opts.slot) { state.tab = 'acc'; select(opts.slot); }
     render();
   });
 }

@@ -11,7 +11,7 @@ export const DIR_YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI]; // +x, +y(+z), -
 export const SIT_FORWARD = 0.68;
 export const STAND_FORWARD = 0.45;   // a guest at a standing spot steps up to the table's edge
 export const SWING = 0.55;   // seconds of a bat swing (staff.swingT counts down from this)
-export const GLOW = new THREE.Color('#ffc531');   // setGlow: the UI's one accent (--yellow)
+export const GLOW = new THREE.Color('#B8CBF0');   // setGlow: Refillit OS's ice blue (the start screen's accent)
 
 /** Strength of the warm rim light on characters; the renderer turns it down in the evening and at night. */
 export const RIM = { value: 0.42 };

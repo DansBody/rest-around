@@ -143,7 +143,7 @@
 
 /* the first card: who we are (a slanted denim plate) */
 .pr-title { left: 6%; top: calc(14% + env(safe-area-inset-top)); max-width: 88%; padding: 10px 20px 12px; opacity: 1; transform: translate(-130%, 0);
-  background: var(--os-denim); color: #fff; font: 30px/1.15 'Refillit Display', var(--os-font); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--os-ink), 6px 7px 0 5px rgba(31, 42, 74, .45); }
+  background: var(--os-denim); color: #fff; font: 30px/1.15 var(--os-font); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--os-ink), 6px 7px 0 5px rgba(31, 42, 74, .45); }
 .pr-title:empty { display: none; }
 
 /* the line box: an OS window at the foot; who speaks on a plate breaking out of its top */

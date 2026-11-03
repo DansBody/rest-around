@@ -2,7 +2,7 @@
 // to a world position ({gx, gy, h}) and projected onto the 2D overlay every frame, so it stays
 // glued to the scene while the camera pans, zooms and rotates. Runs on real time.
 import { assets } from './assets.js';
-import { DISPLAY_FONT } from './placeholder.js';
+import { OS, pixFont } from './oscanvas.js';
 
 export class FX {
   constructor() { this.items = []; }
@@ -69,13 +69,15 @@ export class FX {
         const rise = 30 * Math.min(1, k * 1.5);
         ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
         ctx.translate(q.x, q.y - rise * s); ctx.scale(pop * s, pop * s);
-        ctx.font = `800 30px ${DISPLAY_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.shadowColor = p.color; ctx.shadowBlur = 18;
-        ctx.lineWidth = 8; ctx.strokeStyle = p.color; ctx.strokeText(p.text, 0, 0);
-        ctx.shadowBlur = 0;
-        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.strokeText(p.text, 0, 0);
-        ctx.fillStyle = '#ffffff'; ctx.fillText(p.text, 0, 0);
+        // a slanted plate in the ability's colour, the name typed on it in white, a hard ink shadow (the HUD's tags)
+        ctx.font = pixFont(24); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const tw = Math.ceil(ctx.measureText(p.text).width), w = tw + 24, hh = 34;
+        ctx.transform(1, 0, -0.18, 1, 0, 0);
+        ctx.fillStyle = OS.ink; ctx.fillRect(-w / 2 + 4, -hh / 2 + 4, w, hh); ctx.fillRect(-w / 2 - 2, -hh / 2 - 2, w + 4, hh + 4);
+        ctx.fillStyle = p.color; ctx.fillRect(-w / 2, -hh / 2, w, hh);
+        ctx.transform(1, 0, 0.18, 1, 0, 0);
+        ctx.lineJoin = 'miter'; ctx.lineWidth = 4; ctx.strokeStyle = OS.ink; ctx.strokeText(p.text, 0, 1);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(p.text, 0, 1);
       } else if (p.type === 'gather') {
         const e = k * k;
         ctx.globalAlpha = Math.min(1, k * 3) * 0.9;
@@ -86,10 +88,10 @@ export class FX {
         const rise = 55 * (1 - Math.pow(1 - Math.min(1, k), 3));
         ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
         ctx.translate(q.x, q.y - (rise + p.stack) * s); ctx.scale(pop * s, pop * s);
-        ctx.font = `600 24px ${DISPLAY_FONT}`; ctx.textBaseline = 'middle';
-        const tw = ctx.measureText(p.text).width, iw = p.icon ? 24 : 0, x0 = -(tw + iw) / 2;
-        if (p.icon) assets.drawIcon(ctx, p.icon, x0 + 10, 0, 24);
-        ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#5b3a28';
+        ctx.font = pixFont(24); ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(p.text).width, iw = p.icon ? 26 : 0, x0 = Math.round(-(tw + iw) / 2);
+        if (p.icon) assets.drawIcon(ctx, p.icon, x0 + 10, 0, 22);
+        ctx.lineJoin = 'miter'; ctx.lineWidth = 6; ctx.strokeStyle = OS.ink;
         ctx.strokeText(p.text, x0 + iw, 1); ctx.fillStyle = p.color; ctx.fillText(p.text, x0 + iw, 1);
       } else {
         const x = q.x + p.dx * s, y = q.y + p.dy * s;

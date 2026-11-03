@@ -2,6 +2,7 @@
 // exact size/anchor declared in the manifest. Shapes follow the same isometric angle and top-left
 // lighting as the real art so the game is fully playable with placeholders only.
 import { shade } from './util.js';
+import { PIXEL_FONT } from './oscanvas.js';
 
 const OUT = '#6b4b3a';
 const NEUTRAL = '#f3eee7'; // tintable placeholders are drawn light and neutral (tint = multiply)
@@ -541,8 +542,7 @@ const SHAPES = {
   icon(ctx, def, dir, ph) { drawGlyph(ctx, ph.glyph, def.size[0], def.size[1]); },
 };
 
-export const FONT = "'RA Body','Nunito','Varela Round','Trebuchet MS','Segoe UI','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif";
-export const DISPLAY_FONT = "'RA Display','Fredoka','Baloo 2','RA Body','Nunito','Trebuchet MS','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif";
+const FONT = PIXEL_FONT;
 
 function star(ctx, cx, cy, r1, r2, n = 5) {
   ctx.beginPath();
@@ -563,7 +563,7 @@ function drawGlyph(ctx, g, w, h) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   switch (g) {
     case 'coin': circle(ctx, 0, 0, 17); fillStroke(ctx, '#f7c948', '#9a6b17', 2.5); circle(ctx, 0, 0, 11.5); ctx.strokeStyle = '#d99a1e'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.font = `900 15px ${FONT}`; ctx.fillStyle = '#b07a12'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('R', 0, 1); break;
+      ctx.font = `15px ${FONT}`; ctx.fillStyle = '#b07a12'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('R', 0, 1); break;
     case 'points': ellipse(ctx, 0, 10, 13, 5); fillStroke(ctx, '#fbe7a1', '#9a6b17', 2);
       for (const [x, y, r] of [[-8, -4, 8], [8, -4, 8], [0, -10, 10]]) { circle(ctx, x, y, r); fillStroke(ctx, '#ffd86b', '#9a6b17', 2); }
       ctx.fillStyle = '#ffd86b'; ctx.fillRect(-11, -4, 22, 12); ctx.strokeStyle = '#9a6b17'; ctx.lineWidth = 2; ctx.strokeRect(-11, 2, 22, 7); break;
@@ -597,7 +597,7 @@ function drawGlyph(ctx, g, w, h) {
     case 'angry': ctx.strokeStyle = '#e0453a'; ctx.lineWidth = 5;
       for (let i = 0; i < 4; i++) { ctx.save(); ctx.rotate(i * Math.PI / 2 + Math.PI / 4); ctx.beginPath(); ctx.moveTo(-4, -14); ctx.quadraticCurveTo(0, -5, 4, -14); ctx.stroke(); ctx.restore(); } break;
     case 'sad': ctx.beginPath(); ctx.moveTo(0, -16); ctx.bezierCurveTo(10, -2, 12, 14, 0, 14); ctx.bezierCurveTo(-12, 14, -10, -2, 0, -16); fillStroke(ctx, '#8fc3ea', '#3f6f96', 2.5); break;
-    case 'zzz': ctx.font = `900 16px ${FONT}`; ctx.fillStyle = '#5b86b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Z', -8, 8); ctx.font = `900 13px ${FONT}`; ctx.fillText('z', 3, 0); ctx.font = `900 10px ${FONT}`; ctx.fillText('z', 11, -8); break;
+    case 'zzz': ctx.font = `16px ${FONT}`; ctx.fillStyle = '#5b86b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Z', -8, 8); ctx.font = `13px ${FONT}`; ctx.fillText('z', 3, 0); ctx.font = `10px ${FONT}`; ctx.fillText('z', 11, -8); break;
     case 'wait': poly(ctx, [[-10, -15], [10, -15], [0, 0]]); fillStroke(ctx, '#f7df8c', '#8a6420', 2); poly(ctx, [[-10, 15], [10, 15], [0, 0]]); fillStroke(ctx, '#f7df8c', '#8a6420', 2);
       ctx.fillStyle = '#8a6420'; ctx.fillRect(-12, -17, 24, 3); ctx.fillRect(-12, 14, 24, 3); break;
     case 'sparkle': star(ctx, -4, 2, 13, 4, 4); fillStroke(ctx, '#ffd86b', '#b0801a', 2); star(ctx, 10, -9, 7, 2, 4); fillStroke(ctx, '#ffe9a6', '#b0801a', 1.5); break;
@@ -606,7 +606,7 @@ function drawGlyph(ctx, g, w, h) {
       ctx.strokeStyle = '#e0453a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-3, -18); ctx.lineTo(3, -6); ctx.lineTo(-2, 2); ctx.lineTo(4, 16); ctx.stroke(); break;
     default: // unknown glyph: soft circle with initial
       circle(ctx, 0, 0, 16); fillStroke(ctx, '#f6e3c3');
-      ctx.font = `900 16px ${FONT}`; ctx.fillStyle = OUT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText((g || '?')[0].toUpperCase(), 0, 1);
+      ctx.font = `16px ${FONT}`; ctx.fillStyle = OUT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText((g || '?')[0].toUpperCase(), 0, 1);
   }
   ctx.restore();
 }

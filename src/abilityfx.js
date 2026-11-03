@@ -4,6 +4,7 @@
 // additive blending, so no lights are added (adding lights would recompile every shader).
 import { THREE, TILE } from './models.js';
 import { bus } from './util.js';
+import { OS, pixFont } from './oscanvas.js';
 
 function canvasTex(w, h, paint) {
   const c = document.createElement('canvas');
@@ -213,9 +214,9 @@ export class AbilityFx {
         if (q) {
           const k = 1 - a.kitT / a.kit.active.dur, r = 14 * z, y = q.y - 30 * z;
           ctx.save();
-          ctx.shadowColor = a.kit.active.color; ctx.shadowBlur = 12;
-          ctx.beginPath(); ctx.arc(q.x, y, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
-          ctx.shadowBlur = 0; ctx.strokeStyle = a.kit.active.color; ctx.lineWidth = 3 * z; ctx.stroke();
+          ctx.beginPath(); ctx.arc(q.x, y, r, 0, Math.PI * 2); ctx.fillStyle = OS.field; ctx.fill();
+          ctx.strokeStyle = OS.ink; ctx.lineWidth = 2 + 3 * z; ctx.stroke();
+          ctx.strokeStyle = a.kit.active.color; ctx.lineWidth = 3 * z; ctx.stroke();
           ctx.lineCap = 'round'; ctx.lineWidth = 2.4 * z;
           const ang = -Math.PI / 2 + k * Math.PI * 2;
           ctx.beginPath(); ctx.moveTo(q.x, y); ctx.lineTo(q.x + Math.cos(ang) * r * 0.72, y + Math.sin(ang) * r * 0.72); ctx.stroke();
@@ -232,12 +233,11 @@ export class AbilityFx {
       const r = 13 * z * (1 + 0.15 * Math.sin(k * Math.PI * 6));
       const y = q.y - 30 * z;
       ctx.save();
-      ctx.shadowColor = a.ability.color; ctx.shadowBlur = 12 + 10 * k;
-      ctx.beginPath(); ctx.arc(q.x, y, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
-      ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(q.x, y, r, 0, Math.PI * 2); ctx.fillStyle = OS.field; ctx.fill();
+      ctx.strokeStyle = OS.ink; ctx.lineWidth = 2; ctx.stroke();
       ctx.beginPath(); ctx.arc(q.x, y, r, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
       ctx.strokeStyle = a.ability.color; ctx.lineWidth = 3.5 * z; ctx.lineCap = 'round'; ctx.stroke();
-      ctx.fillStyle = a.ability.color; ctx.font = `900 ${Math.round(17 * z)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = a.ability.color; ctx.font = pixFont(18 * z); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('!', q.x, y + 1);
       ctx.restore();
     }

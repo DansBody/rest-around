@@ -306,8 +306,10 @@ export const CREDITS = [
   { what: 'Bow Tie', by: 'Peakz', url: 'https://sketchfab.com/3d-models/bow-tie-9e1b78768e4447f4befbcc2211bfe1d0', license: 'CC BY 4.0', note: 'modified' },
   { what: 'A Backpack For An Adventure', by: 'Thomas Lean', url: 'https://sketchfab.com/3d-models/a-backpack-for-an-adventure-2ad86321197a49feb54b7726743d7fd0', license: 'CC BY 4.0', note: 'modified' },
   { what: 'Restaurant Bits, Furniture Bits', by: 'Kay Lousberg', url: 'https://kaylousberg.com', license: 'CC0' },
+  { what: 'Cubic 11 (俐方體11號)', by: 'ACh-K', url: 'https://github.com/ACh-K/Cubic-11', license: 'SIL OFL 1.1' },
+  { what: 'VT323', by: 'Peter Hull', url: 'https://fonts.google.com/specimen/VT323', license: 'SIL OFL 1.1' },
+  { what: 'Courier Prime', by: 'Quote-Unquote Apps', url: 'https://github.com/quoteunquoteapps/CourierPrime', license: 'SIL OFL 1.1' },
   { what: 'Archivo', by: 'Omnibus-Type', url: 'https://github.com/Omnibus-Type/Archivo', license: 'SIL OFL 1.1' },
-  { what: 'Fredoka, Nunito', by: 'Google Fonts', url: 'https://fonts.google.com', license: 'SIL OFL 1.1' },
   { what: 'Phosphor Icons', by: 'Phosphor', url: 'https://phosphoricons.com', license: 'MIT' },
 ];
 

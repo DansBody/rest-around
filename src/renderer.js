@@ -13,7 +13,7 @@ import { DOOR_Y, World } from './world.js';
 import { isCart, cartSpan, buildCart, paving } from './cart.js';
 import { furnitureById, dishById, wallDecorById, wallLayout } from './data.js';
 import { clamp, easeOutBack, lerp, fmtLeft } from './util.js';
-import { FONT, DISPLAY_FONT } from './placeholder.js';
+import { OS, PIXEL_FONT, pixFont, plate, tail } from './oscanvas.js';
 import { t } from './i18n.js';
 import { PPU, INK, TOON_RAMP, toonize, pixelLook } from './pixelview.js';
 
@@ -23,7 +23,7 @@ const tmpV = new THREE.Vector3();
 const tmpHead = new THREE.Vector3();
 const tmpSize = new THREE.Vector2();
 const tmpColor = new THREE.Color();
-const FOCUS_COLOR = '#ffc531';   // the UI's one accent (--yellow)
+const FOCUS_COLOR = OS.denim2;   // Refillit OS's lighter denim (the bars' stripe)
 // pixel-art mode (design/art-direction/PLAN.md, steps 1 and 3): the scene is drawn at PPU pixels per world unit where
 // the camera looks (the baked sprites' grid, so their pixels and the scene's are one size) and blown up with nearest
 // sampling, with a 1-px INK outline round everything (PPU, INK and the toon light are shared with the paper doll and
@@ -366,11 +366,13 @@ export class Renderer {
     this.decoLights = [];
 
     // OPEN plaque, hanging on the inside of the door
-    const openTex = signTexture(256, 144, (ctx, w, h) => {
-      ctx.fillStyle = '#2f7d6b'; roundRect(ctx, 6, 6, w - 12, h - 12, 26); ctx.fill();
-      ctx.lineWidth = 8; ctx.strokeStyle = '#f7ecd8'; ctx.stroke();
-      ctx.fillStyle = '#f7ecd8'; ctx.font = `800 70px ${DISPLAY_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OPEN', w / 2, h / 2 + 4);
-    });
+    const openSign = (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      plate(ctx, 14, 14, w - 34, h - 34, { fill: OS.paper, lw: 8, drop: 6 });
+      ctx.fillStyle = OS.denim; ctx.font = `72px ${PIXEL_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OPEN', w / 2 - 3, h / 2);
+    };
+    const openTex = signTexture(256, 144, openSign);
+    if (document.fonts) document.fonts.load(`72px ${PIXEL_FONT}`).then(() => { const c = openTex.image; openSign(c.getContext('2d'), c.width, c.height); openTex.needsUpdate = true; }).catch(() => {});
     const open = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.26), new THREE.MeshBasicMaterial({ map: openTex, transparent: true }));
     open.rotation.y = Math.PI; open.position.set(0.62, 1.55, -0.33);
     this.door.add(open);
@@ -1058,7 +1060,7 @@ export class Renderer {
       const top = (def.surfaceHeight || 1.2) + 1.1;
       const q = this.project(f.x + f.fp[0] / 2, f.y + f.fp[1] / 2, top);
       if (!q) continue;
-      if (f.cooking && f.cookTotal > 0 && !f.ready) this.bar(q.x, q.y, 56 * z, clamp(f.cookT / f.cookTotal, 0, 1), '#8fd18a', 8 * z);
+      if (f.cooking && f.cookTotal > 0 && !f.ready) this.bar(q.x, q.y, 56 * z, clamp(f.cookT / f.cookTotal, 0, 1), OS.denim, 8 * z);
       if (f.ready || (f.slots && f.slots.some((s) => s && s.ticket))) this.bubble(q.x, q.y, 'emote_sparkle', 0.7 * z);
       if (f.broken) this.bubble(q.x, q.y - 4, 'emote_broken', 0.8 * z);
     }
@@ -1071,15 +1073,15 @@ export class Renderer {
       const q = this.projectV(cv.headTop(head));
       if (!q) continue;
       let y = q.y;
-      if (a.kind === 'staff' && a.x >= 0) { this.nameTag(q.x, y, a.name, z); y -= 16 * z; }
+      if (a.kind === 'staff' && a.x >= 0) y -= this.nameTag(q.x, y, a.name, z);
       if (a.showPatience && a.patience != null) {
         const v = clamp(a.patience, 0, 1);
-        this.bar(q.x, y - 2, 40 * z, v, game.timeStopT > 0 ? '#7fb5ff' : v > 0.5 ? '#34c759' : v > 0.25 ? '#ffb31f' : '#ff4d4f', 6 * z);
-        y -= 10 * z;
+        this.bar(q.x, y - 2, 40 * z, v, game.timeStopT > 0 ? OS.ice : v > 0.5 ? OS.denim : v > 0.25 ? OS.denim2 : OS.coral, 6 * z);
+        y -= 12 * z;
       }
       if (a.kind === 'staff' && a.energy != null && (a.energy < 25 || game.selected === a)) {
-        this.bar(q.x, y - 2, 40 * z, a.energy / 100, a.energy < 25 ? '#ff8a3d' : '#2f9bff', 6 * z);
-        y -= 10 * z;
+        this.bar(q.x, y - 2, 40 * z, a.energy / 100, a.energy < 25 ? OS.coral : OS.denim2, 6 * z);
+        y -= 12 * z;
       }
       const tr = a.trouble && !a.trouble.over ? a.trouble : null;
       if (tr) {   // a troublemaker: a red tag, until someone trained is on it
@@ -1091,12 +1093,16 @@ export class Renderer {
       } else if (a.blocker) this.hint(q.x, y - 4 * z, a.blocker.icon, a.blocker.text, z);   // what this staff member is waiting on
       if (game.selected === a) {
         const f = this.project(a.x, a.y, 0);
-        if (f) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.ellipse(f.x, f.y, 26 * z, 12 * z, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+        if (f) {   // the chosen one: a denim dashed ring on a white one, as the windows' selection
+          ctx.save(); ctx.beginPath(); ctx.ellipse(Math.round(f.x), Math.round(f.y), 26 * z, 12 * z, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
+          ctx.strokeStyle = OS.denim; ctx.lineWidth = 2; ctx.lineCap = 'butt'; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.restore();
+        }
       }
       if (game.debug.labels) {
         const f = this.project(a.x, a.y, 0);
         if (f) {
-          ctx.save(); ctx.font = `800 12px ${FONT}`; ctx.textAlign = 'center';
+          ctx.save(); ctx.font = pixFont(12); ctx.textAlign = 'center';
           const txt = `${a.name}: ${a.stateLabel()}`, tw = ctx.measureText(txt).width;
           ctx.fillStyle = 'rgba(40,30,25,0.75)'; ctx.fillRect(f.x - tw / 2 - 4, f.y + 8, tw + 8, 17);
           ctx.fillStyle = '#fff'; ctx.fillText(txt, f.x, f.y + 21); ctx.restore();
@@ -1108,84 +1114,81 @@ export class Renderer {
     if (game.debug.assets) this.drawAssetOverlay();
   }
 
-  /** Amber pill over a head: an icon and a short "what's missing" line, gently bobbing (`alert`: red and pulsing). */
+  /** A tag over a head: an icon and a short "what's missing" line on a Refillit OS plate with a pixel tail, gently
+   *  bobbing (`alert`: a coral plate whose shadow blinks). */
   hint(x, y, icon, text, z = 1, alert = false) {
     const ctx = this.ctx;
-    const k = clamp(z, 0.85, 1.3) * (alert ? 1.08 + Math.sin(this.time * 9) * 0.06 : 1), bob = Math.sin(this.time * 3) * 1.5;
-    const [bg, line, ink] = alert ? ['#e5484d', '#ffffff', '#ffffff'] : ['#fff4dc', '#f0a43a', '#6b3d0c'];
+    const k = clamp(z, 0.85, 1.3), bob = Math.round(Math.sin(this.time * 3) * 1.5);
+    const [fill, ink] = alert ? [OS.coral, '#ffffff'] : [OS.field, OS.ink];
     ctx.save();
-    ctx.font = `700 ${Math.round(12 * k)}px ${DISPLAY_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const ic = 20 * k, pad = 8 * k, ph = 26 * k, tw = ctx.measureText(text).width, w = pad + ic + 5 * k + tw + pad * 1.2;
-    const x0 = x - w / 2, y0 = y - ph + bob;
-    ctx.shadowColor = 'rgba(16,24,40,0.28)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-    rr(ctx, x0, y0, w, ph, ph / 2); ctx.fillStyle = bg; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.lineWidth = 2; ctx.strokeStyle = line; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - 5 * k, y0 + ph - 1); ctx.lineTo(x, y0 + ph + 5 * k); ctx.lineTo(x + 5 * k, y0 + ph - 1); ctx.closePath();
-    ctx.fillStyle = bg; ctx.fill();
+    ctx.font = pixFont(12 * k); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const ic = Math.round(18 * k), pad = 6, ph = ic + 6, tw = Math.ceil(ctx.measureText(text).width), w = pad + ic + 4 + tw + pad;
+    const x0 = Math.round(x - w / 2), y0 = Math.round(y - ph - 10 + bob);
+    plate(ctx, x0, y0, w, ph, { fill, dropColor: alert && Math.sin(this.time * 9) > 0 ? OS.ink : OS.drop });
+    tail(ctx, x, y0 + ph, 3, fill);
     assets.drawIcon(ctx, icon, x0 + pad + ic / 2, y0 + ph / 2, ic);
-    ctx.fillStyle = ink; ctx.fillText(text, x0 + pad + ic + 5 * k, y0 + ph / 2 + 0.5);
+    ctx.fillStyle = ink; ctx.fillText(text, x0 + pad + ic + 4, y0 + Math.round(ph / 2) + 1);
     ctx.restore();
   }
 
+  /** A progress bar as the windows draw theirs: an ink-outlined white track filled flat, cut off by an ink edge. */
   bar(x, y, w, v, color, h = 8) {
     const ctx = this.ctx;
+    w = Math.round(w); h = Math.max(4, Math.round(h));
+    const x0 = Math.round(x - w / 2), fw = Math.round(w * clamp(v, 0, 1));
     ctx.save();
-    ctx.shadowColor = 'rgba(16,24,40,0.25)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
-    rr(ctx, x - w / 2 - 2, y - 2, w + 4, h + 4, (h + 4) / 2); ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    if (v > 0) {
-      rr(ctx, x - w / 2, y, Math.max(h, w * v), h, h / 2); ctx.fillStyle = color; ctx.fill();
-      rr(ctx, x - w / 2 + 1, y + 1, Math.max(h, w * v) - 2, h * 0.4, h * 0.2); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill();
+    plate(ctx, x0, y, w, h, { drop: 2 });
+    if (fw > 0) {
+      ctx.fillStyle = color; ctx.fillRect(x0, Math.round(y), fw, h);
+      if (fw < w) { ctx.fillStyle = OS.ink; ctx.fillRect(x0 + fw, Math.round(y), 2, h); }
     }
     ctx.restore();
   }
 
-  /** The construction sign: a yellow pill with the new size and the time left. */
+  /** The construction sign: a denim plate with the new size and the time left. */
   siteSign(x, y, size, left, z = 1) {
     const ctx = this.ctx, k = clamp(z, 0.85, 1.3);
     ctx.save();
-    ctx.font = `750 ${Math.round(13 * k)}px ${DISPLAY_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const text = `${size} · ${left}`, tw = ctx.measureText(text).width, ph = 26 * k;
-    ctx.shadowColor = 'rgba(16,24,40,0.28)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
-    rr(ctx, x - tw / 2 - 12 * k, y - ph / 2, tw + 24 * k, ph, ph / 2); ctx.fillStyle = '#ffc531'; ctx.fill();
-    ctx.shadowColor = 'transparent'; ctx.lineWidth = 1.5; ctx.strokeStyle = '#17171a'; ctx.stroke();
-    ctx.fillStyle = '#17171a'; ctx.fillText(text, x, y + 0.5);
+    ctx.font = pixFont(12 * k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const text = `${size} · ${left}`, tw = Math.ceil(ctx.measureText(text).width), ph = Math.round(20 * k), w = tw + 20;
+    plate(ctx, x - w / 2, y - ph / 2, w, ph, { fill: OS.denim, drop: 4 });
+    ctx.fillStyle = '#ffffff'; ctx.fillText(text, Math.round(x), Math.round(y) + 1);
     ctx.restore();
   }
 
+  /** A staff member's name on a small white plate; returns the height it takes. */
   nameTag(x, y, name, z = 1) {
     const ctx = this.ctx;
     const k = clamp(z, 0.8, 1.3);
     ctx.save();
-    ctx.font = `700 ${Math.round(11.5 * k)}px ${DISPLAY_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText(name).width, ph = 17 * k;
-    ctx.shadowColor = 'rgba(16,24,40,0.25)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 1;
-    rr(ctx, x - tw / 2 - 7 * k, y - ph / 2, tw + 14 * k, ph, ph / 2); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = '#1d1d1f'; ctx.fillText(name, x, y + 0.5);
+    ctx.font = pixFont(12 * k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = Math.ceil(ctx.measureText(name).width), ph = Math.round(14 * k), w = tw + 10;
+    plate(ctx, x - w / 2, y - ph / 2, w, ph, { drop: 2 });
+    ctx.fillStyle = OS.ink; ctx.fillText(name, Math.round(x), Math.round(y) + 1);
     ctx.restore();
+    return ph + 6;
   }
 
+  /** A speech bubble over a head: a white plate with a pixel tail ending at (x, y), one or two icons inside. Drawn at
+   *  `s` by sizing (not scaling), so its edges stay on whole pixels. */
   bubble(x, y, icon, s, icon2) {
-    if (s <= 0.01) return;
+    if (s <= 0.05) return;
     const ctx = this.ctx;
-    const bob = Math.sin(this.time * 3) * 1.5;
+    const bob = Math.round(Math.sin(this.time * 3) * 1.5);
+    const w = Math.round((icon2 ? 54 : 42) * s), hh = Math.round(36 * s), n = Math.max(1, Math.round(3 * s));
+    const x0 = Math.round(x - w / 2), y0 = Math.round(y + bob - n * 2 - 2 - hh), cy = y0 + hh / 2;
     ctx.save();
-    ctx.translate(x, y + bob);
-    ctx.scale(s, s);
-    const bsp = assets.sprite('ui_bubble', 'any');
-    assets.draw(ctx, 'ui_bubble', 'any', 0, 0);
-    const cy = -bsp.ay + (bsp.h - 14) / 2 + 1;
-    if (icon2) { assets.drawIcon(ctx, icon, -10, cy, 30); assets.drawIcon(ctx, icon2, 13, cy + 4, 22); }
-    else assets.drawIcon(ctx, icon, 0, cy, icon.startsWith('dish') || icon.startsWith('drink') ? 38 : 32);
+    plate(ctx, x0, y0, w, hh, { drop: 3 });
+    tail(ctx, x, y0 + hh, n, OS.field);
+    if (icon2) { assets.drawIcon(ctx, icon, x - 10 * s, cy, 26 * s); assets.drawIcon(ctx, icon2, x + 13 * s, cy + 3 * s, 18 * s); }
+    else assets.drawIcon(ctx, icon, x, cy, (icon.startsWith('dish') || icon.startsWith('drink') ? 32 : 26) * s);
     ctx.restore();
   }
 
   drawAssetOverlay() {
     const { ctx, game } = this;
     ctx.save();
-    ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'center';
+    ctx.font = pixFont(12); ctx.textAlign = 'center';
     const tag = (q, text) => {
       if (!q) return;
       const tw = ctx.measureText(text).width;

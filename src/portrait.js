@@ -5,6 +5,7 @@ import { CharacterView } from './charview.js';
 import { PPU, pixelLook, toonize, bakeLights, InkPass } from './pixelview.js';
 import { assets } from './assets.js';
 import { ICON_GLYPHS, glyphDataURL } from './ui/icons.js';
+import { PIX_ICONS, pixCanvas } from './ui/os.js';
 
 const cache = new Map();
 function copy(c, w, h) {
@@ -118,6 +119,8 @@ export async function bakeGlyphIcons() {
   await Promise.all(Object.entries(ICON_GLYPHS).map(([id, name]) => new Promise((resolve) => {
     const def = assets.def(id);
     if (!def || !assets.isPlaceholder(id)) return resolve();
+    // canvases draw Refillit OS's pixel icons where there is one (ui/os.js); the DOM keeps its glyph
+    if (PIX_ICONS[id]) { assets.override(id, pixCanvas(PIX_ICONS[id][0], 8, PIX_ICONS[id][1]), true); return resolve(); }
     const img = new Image();
     img.onload = () => {
       const c = document.createElement('canvas'); c.width = c.height = 128;

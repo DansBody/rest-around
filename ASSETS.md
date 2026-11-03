@@ -20,8 +20,9 @@ plain CSS in `src/ui/style.css`, so it needs no images.
 | [KayKit Furniture Bits](https://kaylousberg.itch.io/furniture-bits) by Kay Lousberg | CC0 | square table, wooden chair, armchair |
 | Refillit's own props, food, drinks and icons | made with Meshy for this game | everything else in the café (see below) |
 | Wardrobe accessories from Sketchfab (11 models, listed in `CREDITS` in `src/data.js`) | CC BY 4.0, modified | hats, glasses, bow tie, backpack in `models/wear/`; credited in-game under Settings → Credits |
-| Fredoka, Nunito (Google Fonts) | SIL OFL 1.1 | start-screen fonts (`assets/fonts`, licences alongside) |
-| [Archivo](https://github.com/Omnibus-Type/Archivo) by Omnibus-Type, via Fontsource | SIL OFL 1.1 | in-game UI font, variable weight and width (`assets/fonts/archivo.woff2`) |
+| [Cubic 11](https://github.com/ACh-K/Cubic-11) by ACh-K | SIL OFL 1.1 | the game's pixel type, UI and overlay alike (`assets/fonts/pixel.woff2`, a subset of the game's own text) |
+| VT323, [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) | SIL OFL 1.1 | LCD digits (`lcd.woff2`) and typed notes (`mono.woff2`) |
+| [Archivo](https://github.com/Omnibus-Type/Archivo) by Omnibus-Type, via Fontsource | SIL OFL 1.1 | the start screen's REFILLIT and the privacy page (`assets/fonts/archivo.woff2`) |
 | [Phosphor Icons](https://phosphoricons.com) (bold) | MIT | one-colour UI glyphs, inlined in `src/ui/icons.js` |
 
 Each character is saved as `.gltf` + `.bin` + an external texture, with its own rig and clips.

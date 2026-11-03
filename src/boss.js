@@ -54,7 +54,7 @@ function takeOrder(g, c) {
   c.takeOrder(null);
   c.emote('emote_heart', 1.6);
   g.fx.sparkle(g.at(c.x, c.y, 90), 8, '#ffe27a');
-  g.floatText(c.x, c.y, t('Owner took the order!'), null, '#ffe27a', 130);
+  g.floatText(c.x, c.y, t('Owner took the order!'), null, '#F2B7A8', 130);
   g.sfx('order');
 }
 
@@ -71,7 +71,7 @@ function serve(g, c, tickets) {
   }
   c.emote('emote_heart', 1.6);
   g.fx.sparkle(g.at(c.x, c.y, 90), 8, '#ffe27a');
-  g.floatText(c.x, c.y, t('Served by the owner!'), null, '#ffe27a', 130);
+  g.floatText(c.x, c.y, t('Served by the owner!'), null, '#F2B7A8', 130);
 }
 
 function clearTable(g, seat) {

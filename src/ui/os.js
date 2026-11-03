@@ -20,6 +20,17 @@ const BITMAPS = {
   share: ['.....#......', '....#o#.....', '...#ooo#....', '..#.#o#.#...', '....#o#.....', '.##.#o#.##..', '.#..#o#..#..', '.#...#...#..', '.#.......#..', '.#.......#..', '.#########..', '............'],
   map: ['............', '.##########.', '.#oo#oo#oo#.', '.#oo#oo#oo#.', '.##########.', '.#oo#..#oo#.', '.#oo#..#oo#.', '.##########.', '.#oo#oo#oo#.', '.#oo#oo#oo#.', '.##########.', '............'],
   fast: ['........', '#..#....', '##.##...', '#o##o#..', '#oo#oo#.', '#o##o#..', '##.##...', '#..#....'],
+  // the overlay's bubbles and floating numbers (PIX_ICONS below)
+  heart: ['............', '..##....##..', '.#oo#..#oo#.', '#oooo##oooo#', '#oooooooooo#', '#oooooooooo#', '.#oooooooo#.', '..#oooooo#..', '...#oooo#...', '....#oo#....', '.....##.....', '............'],
+  angry: ['............', '.###....###.', '.#oo#..#oo#.', '.##o#..#o##.', '...##..##...', '............', '............', '...##..##...', '.##o#..#o##.', '.#oo#..#oo#.', '.###....###.', '............'],
+  drop: ['.....##.....', '.....##.....', '....#oo#....', '....#oo#....', '...#oooo#...', '..#oooooo#..', '..#oooooo#..', '..#oooooo#..', '..#oooooo#..', '...#oooo#...', '....####....', '............'],
+  zzz: ['.......oooo.', '.........o..', '........o...', '.......oooo.', '............', '.#####......', '....#.......', '...#........', '..#.........', '.#####......', '............', '............'],
+  note: ['....#######.', '....#ooooo#.', '....#######.', '....#.....#.', '....#.....#.', '....#.....#.', '..###...###.', '.#oo#..#oo#.', '.#oo#..#oo#.', '..##....##..', '............', '............'],
+  menucard: ['..########..', '..#oooooo#..', '..########..', '..#......#..', '..#.####.#..', '..#......#..', '..#.####.#..', '..#......#..', '..#.###..#..', '..#......#..', '..########..', '............'],
+  hourglass: ['.##########.', '..#oooooo#..', '..#oooooo#..', '...#oooo#...', '....#oo#....', '.....##.....', '.....##.....', '....#..#....', '...#....#...', '..#..oo..#..', '..#oooooo#..', '.##########.'],
+  diamond: ['.....##.....', '....#oo#....', '...#oooo#...', '..#oooooo#..', '.#oooooooo#.', '#oooooooooo#', '.#oooooooo#.', '..#oooooo#..', '...#oooo#...', '....#oo#....', '.....##.....', '............'],
+  bolt: ['.....####...', '....#ooo#...', '....#oo#....', '...#oo#.....', '...#ooo###..', '..#oooooo#..', '..###oo#....', '....#o#.....', '....#o#.....', '...#o#......', '...##.......', '............'],
+  gift: ['............', '..##....##..', '.#oo#..#oo#.', '..#oo##oo#..', '############', '#oooo##oooo#', '############', '.#ooo##ooo#.', '.#ooo##ooo#.', '.#ooo##ooo#.', '.##########.', '............'],
 };
 
 /** A pixel icon `px` screen pixels per bitmap pixel. Each row's runs of one colour become one rect. */
@@ -47,4 +58,30 @@ export function pixIcon(name, px = 2, cls = '') {
     }
   });
   return svg;
+}
+
+const INK = '#1F2A4A', DENIM = '#3F5DAA', DENIM_2 = '#6A84C8', CORAL = '#E5664A';
+/** Manifest icon ids drawn on canvases (the overlay's bubbles, floating numbers, tags) as pixel icons: [bitmap, fill]. */
+export const PIX_ICONS = {
+  emote_heart: ['heart', CORAL], emote_angry: ['angry', CORAL], emote_sad: ['drop', DENIM_2], emote_zzz: ['zzz', DENIM],
+  emote_sparkle: ['skills', DENIM_2], emote_note: ['note', DENIM], emote_broken: ['alert', CORAL], emote_menu: ['menucard', DENIM],
+  emote_wait: ['hourglass', DENIM_2], icon_patience: ['hourglass', DENIM_2], icon_coin: ['coin', CORAL], icon_points: ['diamond', DENIM],
+  icon_energy: ['bolt', DENIM_2], icon_gift: ['gift', CORAL], icon_star: ['star', DENIM], icon_clock: ['clock', DENIM],
+};
+
+/** A pixel icon on a canvas, `px` canvas pixels per bitmap pixel, centred on a square; marked `pixel` so it is drawn
+ *  without smoothing (assets.drawIcon). */
+export function pixCanvas(name, px, fill = DENIM, ink = INK) {
+  const rows = BITMAPS[name] || BITMAPS.cup;
+  const w = rows[0].length, ht = rows.length, n = Math.max(w, ht);
+  const c = document.createElement('canvas');
+  c.width = c.height = n * px;
+  const ctx = c.getContext('2d'), ox = Math.floor((n - w) / 2), oy = Math.floor((n - ht) / 2);
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    ctx.fillStyle = ch === '#' ? ink : fill;
+    ctx.fillRect((ox + x) * px, (oy + y) * px, px, px);
+  }));
+  c.pixel = true;
+  return c;
 }

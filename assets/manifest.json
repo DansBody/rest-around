@@ -25,16 +25,6 @@
     "emote": "#ffffff",
     "ui": "#f6e3c3"
   },
-  "fonts": {
-    "ui": {
-      "family": "Refillit Grotesk",
-      "fallback": "'Refillit Grotesk','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif"
-    },
-    "display": {
-      "family": "Refillit Grotesk",
-      "fallback": "'Refillit Grotesk','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif"
-    }
-  },
   "models": [
     {"category":"furniture","footprint":[1,1],"id":"m_table_round","file":"models/restaurant/table_round_A_small.gltf","surfaceHeight":1,"tintable":true,"tintStrength":0.5,"desc":"Round café table (KayKit Restaurant Bits)."},
     {"category":"furniture","footprint":[1,1],"id":"m_table_square","file":"models/furniture/table_medium.gltf","surfaceHeight":1,"tintable":true,"tintStrength":0.55,"desc":"Square wooden table (KayKit Furniture Bits)."},

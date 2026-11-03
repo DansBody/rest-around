@@ -5,7 +5,7 @@ import { portrait, thumb } from '../portrait.js';
 import { roleLook, withDress } from '../looks.js';
 import { models } from '../models.js';
 import { defaultName, cleanNick, NICK_MAX } from '../staff.js';
-import { openWardrobe, SLOT_NAME } from './wardrobe.js';
+import { SLOT_NAME } from './wardrobe.js';
 import { openPaperDoll, dressStaff } from './paperdoll.js';
 import {
   ROLES, SNACKS, snackById, DISHES, DISH_CATS, EXTRA_CAT, WALL_DECOR, wallDecorById, dishPrice, dishPoints, MAX_DISH_LEVEL, dishCap, menuSlots, staffSlots,
@@ -283,7 +283,7 @@ function renderOutfit(ui, body, a) {
     h('div.section-title', t('Fine-tune accessories')),
     ...WEAR_SLOTS.map((slot) => {
       const item = look.wear && look.wear[slot] && wearById(look.wear[slot].id);
-      return h('button.orow.wear-row', { onclick: () => openWardrobe(ui, a, slot) },
+      return h('button.orow.wear-row', { onclick: () => dressStaff(ui.game, a, { slot }).then((r) => { if (r) ui.renderPanel(); }) },
         h('span', t(SLOT_NAME[slot])), h('span.wear-cur' + (item ? '' : '.muted'), item ? item.name : t('Nothing')), glyph('forward', 14));
     }),
     h('div.muted', t('Accessories are bought in the Market. Each one dresses one character at a time.')));

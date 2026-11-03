@@ -176,7 +176,7 @@ async function cleanUp(ui, near) {
     const by = near || g.world.trash[0], d = (p) => Math.hypot(p.x - by.x, p.y - by.y);
     const pile = [...g.world.trash].sort((a, b) => d(a) - d(b)).slice(0, FRIENDS.cleanPerVisit);
     for (const p of pile) { g.fx.puff(g.at(p.x + 0.5, p.y + 0.5, 20), '#ffffff', 4); g.fx.sparkle(g.at(p.x + 0.5, p.y + 0.5, 30), 6); g.world.removeTrash(p); }
-    g.floatText(by.x + 0.5, by.y + 0.5, t('Sparkling!'), 'emote_sparkle', '#ffe27a', 70);
+    g.floatText(by.x + 0.5, by.y + 0.5, t('Sparkling!'), 'emote_sparkle', '#B8CBF0', 70);
     g.sfx('sweep');
   });
 }
@@ -219,7 +219,7 @@ function snackCard(ui, preset) {
         sendBtn(ui, who && sn ? t('Give {name} a {snack}', { name: who.name, snack: sn.name }) : t('Feed'), !!(who && sn), () =>
           send(ui, { kind: 'snack', snack: sn.id, staff: who.look.model }, () => {
             who.feed(sn);
-            g.floatText(who.x, who.y, '+' + sn.energy, 'icon_energy', '#8fd18a', 110);
+            g.floatText(who.x, who.y, '+' + sn.energy, 'icon_energy', '#B8CBF0', 110);
             g.sfx('eat');
           }))));
   };
@@ -260,7 +260,7 @@ function giftCard(ui) {
           return send(ui, { kind: 'gift', items: sent }, () => {
             for (const [id, k] of Object.entries(sent)) g.state.inv[id] = (g.state.inv[id] || 0) + k;
             const e = g.world.entry;
-            g.floatText(e.x + 0.5, e.y + 0.5, t('+{n} ingredients', { n: Object.values(sent).reduce((a, b) => a + b, 0) }), 'icon_gift', '#ffd86b', 90);
+            g.floatText(e.x + 0.5, e.y + 0.5, t('+{n} ingredients', { n: Object.values(sent).reduce((a, b) => a + b, 0) }), 'icon_gift', '#F2B7A8', 90);
             g.fx.sparkle(g.at(e.x + 0.5, e.y + 0.5, 40), 14);
             g.sfx('pop');
           });

@@ -5,9 +5,12 @@
 //                  member at the plate with a bat, the pitch, the swing and where the ball goes.
 //   SprintStage  — a running track seen from behind the runner, the camera following them to the line.
 // Only meshes made here are disposed; character models share the model cache's geometry.
+// With the pixel look on (pixelview.js) a stage is drawn as the café is: toon light, a low-res frame blown up with
+// nearest sampling and a 1-px ink outline, so the staff member looks the same here as on the floor.
 import { THREE } from './models.js';
 import { assets } from './assets.js';
 import { CharacterView, makeBat } from './charview.js';
+import { pixelLook, toonOf, toonize, InkPass } from './pixelview.js';
 import { randomLook } from './looks.js';
 
 const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o });
@@ -16,9 +19,15 @@ const easeOut = (k) => 1 - (1 - k) * (1 - k);
 export class Stage {
   constructor(canvas, sky) {
     this.canvas = canvas;
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.pixel = pixelLook.on;
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: !this.pixel });
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
-    this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.gl.setPixelRatio(this.pixel ? 1 : Math.min(2, window.devicePixelRatio || 1));
+    if (this.pixel) {
+      this.gl.toneMapping = THREE.NeutralToneMapping;   // as the sprite bake
+      this.ink = new InkPass(this.gl);
+      canvas.style.imageRendering = 'pixelated';
+    }
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(sky);
     this.scene.fog = new THREE.Fog(sky, 30, 70);
@@ -32,11 +41,21 @@ export class Stage {
   }
   /** A mesh whose geometry and material belong to this stage. */
   mesh(geo, mat, x = 0, y = 0, z = 0) {
-    const m = new THREE.Mesh(geo, mat);
+    const m = new THREE.Mesh(geo, this.own(mat));
     m.position.set(x, y, z);
     this.made.push(geo, mat);
     this.scene.add(m);
     return m;
+  }
+  /** A material made here, in toon light when the pixel look is on (its toon twin is disposed with the stage too). */
+  own(mat) {
+    const tm = this.pixel ? toonOf(mat) : mat;
+    if (tm !== mat) this.made.push(tm);
+    return tm;
+  }
+  /** Meshes made outside the stage (the bat) that belong to it from now on. */
+  adopt(root) {
+    root.traverse((o) => { if (o.isMesh) { this.made.push(o.geometry, o.material); o.material = this.own(o.material); } });
   }
   /** A flat patch on the ground. */
   ground(w, d, color, x = 0, z = 0, y = 0) {
@@ -46,6 +65,7 @@ export class Stage {
   }
   character(look, x, z, yaw) {
     const cv = new CharacterView(this.scene, { look, x: 0, y: 0, dir: 1, pose: {} });
+    if (this.pixel) toonize(cv.root);
     cv.root.position.set(x, 0, z);
     cv.root.rotation.y = yaw;
     cv.play('idle', 0);
@@ -54,10 +74,20 @@ export class Stage {
   }
   render() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    if (w && h && (w !== this.w || h !== this.h)) { this.w = w; this.h = h; this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
-    this.gl.render(this.scene, this.cam);
+    if (w && h && (w !== this.w || h !== this.h)) {
+      this.w = w; this.h = h;
+      if (this.pixel) {   // a whole number of device pixels to an art pixel, about as chunky as the café's
+        const dpr = window.devicePixelRatio || 1, k = Math.max(2, Math.round(2.4 * dpr));
+        this.px = [Math.max(1, Math.round((w * dpr) / k)), Math.max(1, Math.round((h * dpr) / k))];
+        this.gl.setSize(this.px[0], this.px[1], false);
+      } else this.gl.setSize(w, h, false);
+      this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    }
+    if (this.ink && this.px) this.ink.render(this.scene, this.cam, this.px[0], this.px[1]);
+    else this.gl.render(this.scene, this.cam);
   }
   dispose() {
+    if (this.ink) this.ink.dispose();
     for (const cv of this.chars) cv.dispose(this.scene);
     for (const x of this.made) x.dispose();
     this.gl.dispose();
@@ -89,7 +119,7 @@ export class BattingStage extends Stage {
     // the bat swings from the grip out in front: held up at rest, out level through the ball in the swing
     this.bat = new THREE.Group();
     const bat = makeBat();
-    bat.traverse((o) => { if (o.isMesh) this.made.push(o.geometry, o.material); });
+    this.adopt(bat);
     this.bat.add(bat);
     this.bat.position.set(...this.batter.batGrip());   // in the hands out front, clear of the body
     this.bat.scale.setScalar(1.5);   // a big cartoon bat reads at this size
@@ -149,7 +179,7 @@ export class BattingStage extends Stage {
     }
     this.shadow.visible = this.ball.visible;
     if (this.ball.visible) this.shadow.position.set(this.ball.position.x, 0.03, this.ball.position.z);
-    this.ring.material.color.set(near ? '#ffd23f' : '#ffffff');
+    this.ring.material.color.set(near ? '#E5664A' : '#ffffff');
     this.ring.scale.setScalar(near ? 1.15 : 1);
     for (const cv of this.chars) if (cv.inst.mixer) cv.inst.mixer.update(dt);
     this.render();

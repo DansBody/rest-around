@@ -4,6 +4,7 @@
 //   phone — Unread Pings: an old smartphone standing on its edge, a cracked glowing screen with × eyes and a stack of
 //           notification cards, a "99+" badge on the corner, and little notification cards floating round it.
 import { THREE } from '../models.js';
+import { PIXEL_FONT } from '../oscanvas.js';
 
 /** A canvas texture drawn by `paint(ctx, w, h)`. */
 function canvasTex(w, h, paint) {
@@ -101,7 +102,7 @@ export function makePhone() {
   const badgeTex = canvasTex(128, 128, (ctx, w, h) => {
     ctx.beginPath(); ctx.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2); ctx.fillStyle = '#E5664A'; ctx.fill();
     ctx.lineWidth = 8; ctx.strokeStyle = '#1F2A4A'; ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'; ctx.font = `48px ${PIXEL_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('99+', w / 2, h / 2 + 2);
   });
   const badge = new THREE.Mesh(new THREE.CircleGeometry(0.13, 24), new THREE.MeshLambertMaterial({ map: badgeTex, transparent: true, alphaTest: 0.5 }));

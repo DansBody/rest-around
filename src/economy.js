@@ -45,8 +45,8 @@ export class Economy {
   // ---------------- money & points ----------------
   earn(coins, points, tx, ty, lift = 110) {
     const g = this.game, s = this.s;
-    if (coins > 0) { this.questProgress('coins', coins); s.coins += coins; s.stats.coins += coins; s.totals.coins += coins; g.floatText(tx, ty, '+' + coins, 'icon_coin', '#ffe27a', lift); g.sfx('coin'); }
-    if (points > 0) { g.floatText(tx, ty, '+' + points, 'icon_points', '#bfe6ff', lift - 30); this.addPoints(points); }
+    if (coins > 0) { this.questProgress('coins', coins); s.coins += coins; s.stats.coins += coins; s.totals.coins += coins; g.floatText(tx, ty, '+' + coins, 'icon_coin', '#F2B7A8', lift); g.sfx('coin'); }
+    if (points > 0) { g.floatText(tx, ty, '+' + points, 'icon_points', '#B8CBF0', lift - 30); this.addPoints(points); }
     g.changed('coins');
   }
   canAfford(n) { return this.s.coins >= n; }

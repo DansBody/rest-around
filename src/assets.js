@@ -152,6 +152,7 @@ class AssetStore {
     const s = size / Math.max(sp.w, sp.h);
     ctx.save();
     if (o.alpha != null) ctx.globalAlpha *= o.alpha;
+    if (sp.img.pixel) { ctx.imageSmoothingEnabled = false; x = Math.round(x); y = Math.round(y); }   // a pixel icon (ui/os.js)
     ctx.translate(x, y);
     ctx.scale(s, s);
     ctx.drawImage(o.tint ? this.tinted(sp, o.tint) : sp.img, -sp.w / 2, -sp.h / 2, sp.w, sp.h);

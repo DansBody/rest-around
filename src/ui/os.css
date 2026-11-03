@@ -226,6 +226,7 @@
 #ui .info-head h3 { padding-right: 0; }
 #ui #cutin { border-radius: 0; border: var(--os-b) solid var(--os-ink); border-left: 0; background: var(--os-frame); box-shadow: var(--os-bevel), 4px 4px 0 var(--os-denim), inset 6px 0 0 var(--c, var(--os-denim)); }
 #ui #cutin .ci-portrait { border-radius: 0; }
+#ui .tryout-stage { border-radius: 0; border: var(--os-b) solid var(--os-ink); box-shadow: 3px 3px 0 rgba(31, 42, 74, .26); }
 #ui #cutin .ci-text b { font-size: 24px; line-height: 1.1; }
 
 /* ---------- system dialogs: toasts, trouble alerts, modals ---------- */

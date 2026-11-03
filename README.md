@@ -239,7 +239,7 @@ asset tables (`node tools/assets-table.mjs` refreshes them; optional, the game n
 * A few 3D models: **Kay Lousberg** — KayKit Restaurant Bits, Furniture Bits (CC0). www.kaylousberg.com
 * Wardrobe accessories: 11 Sketchfab models (CC BY 4.0, modified); authors and links in `CREDITS` (`src/data.js`),
   shown in-game under Settings → Credits.
-* Fonts: Archivo, Fredoka and Nunito (SIL Open Font License).
+* Fonts: Cubic 11, VT323, Courier Prime and Archivo (SIL Open Font License).
 * UI icons: Phosphor Icons (MIT).
 * three.js (MIT).
 
@@ -286,7 +286,7 @@ index.html              page shell
 assets/manifest.json    3D models (file, scale, footprint, heights, tints, accessories) + 2D images
 assets/models/          glTF models: cafe/ (our own props, drinks, bakes), characters/, plus a few KayKit (CC0) pieces
 assets/textures|food|ui PNG drop-in folders (surface textures, food icons, UI icons)
-assets/fonts/           bundled OFL fonts (Archivo, Nunito, Fredoka)
+assets/fonts/           bundled OFL fonts (Cubic 11, VT323, Courier Prime, Archivo)
 vendor/three/           three.js r169 + GLTFLoader/SkeletonUtils (MIT), loaded via an import map
 ASSETS.md               asset guide + generated tables
 tools/assets-table.mjs  optional: regenerate the ASSETS.md tables from the manifest
