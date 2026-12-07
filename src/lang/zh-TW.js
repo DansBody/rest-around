@@ -77,6 +77,10 @@ export const ZH_TW = {
   'Sign in': '登入', 'Open the café saved in your account.': '打開存在你帳號裡的咖啡廳。',
   'The café on this device is not linked and will be left behind.': '這台裝置上的咖啡廳沒有綁定帳號，登入後會被放棄。',
   'Continue with Google': '使用 Google 登入', 'Sign in with email': '用 Email 登入', 'Forgot password?': '忘記密碼？',
+  'Continue with Apple': '使用 Apple 登入', 'Link with Apple': '用 Apple 綁定', 'This Apple ID already has a café of its own.': '這個 Apple ID 已經有自己的咖啡廳了。',
+  'Delete account': '刪除帳號', 'Delete for good': '永久刪除', 'Tap again to delete': '再按一次刪除', 'Keep my café': '保留我的咖啡廳',
+  'This deletes your account, your café, your friends and everything they sent you. It cannot be undone.': '這會刪除你的帳號、咖啡廳、好友，以及好友送給你的所有東西，而且無法復原。',
+  'This deletes the guest account on this device and its café, friends and everything they sent you. It cannot be undone.': '這會刪除這台裝置上的訪客帳號，連同它的咖啡廳、好友和好友送你的所有東西，而且無法復原。',
   // the start screen (ui/welcome.js)
   'Open my café': '開始經營我的咖啡廳', 'Already have a café?': '已經有咖啡廳了？', 'Opening Google…': '正在前往 Google…',
   'Enter your email first.': '請先輸入 Email。',

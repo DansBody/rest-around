@@ -777,6 +777,9 @@ kbd { background: var(--surface); border-radius: 6px; padding: 1px 6px; box-shad
   box-shadow: inset 2px 2px 0 var(--os-denim-2), inset -2px -2px 0 var(--os-denim-deep), 0 0 0 2px var(--os-frame), 0 0 0 4px var(--os-ink); }
 .start-pane .btn.primary:hover { background: var(--os-denim-deep); }
 .start-guest { font-size: 16px !important; }
+/* Sign in with Apple: black with white type (Apple's button guidelines) */
+.start-pane .btn.start-apple, .btn.apple { color: #fff !important; background: #000 !important; box-shadow: none !important; gap: 8px; }
+.start-pane .btn.start-apple:hover, .btn.apple:hover { background: #1d1d1f !important; }
 .start-or { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; color: #4A5677; font-size: 13px; }
 .start-or::before, .start-or::after { content: ''; flex: 1; height: 2px; background: var(--os-stripe-b); }
 .start-note { font-size: 12.5px; line-height: 1.6; color: #4A5677; text-align: center; margin-top: 2px; }

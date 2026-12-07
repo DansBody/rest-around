@@ -11,6 +11,9 @@
 //                                               earnings ceiling (authority.js), merges the inbox, stores it.
 //   { op: 'reset', version, session, save }    "Reset game": replaces the save with a brand-new café.
 //        → { rev }
+//   { op: 'delete_account', version }          deletes the player (the App Store asks for it in the app):
+//        → { ok }                               every table hangs off auth.users with on delete cascade
+//                                               (help sent to others keeps, unsigned: from_user set null).
 //
 // Friends (linked accounts only for adding and helping; see social.js):
 //   { op: 'friends' }                          → { me, linked, friends, incoming, outgoing }
@@ -287,6 +290,13 @@ async function help(me: Me, body: any) {
   return reply(200, { rev, save: plan.data, points, hearts: h, left: leftFor(h, used) });
 }
 
+// ---------------------------------------------------------------- the account
+async function deleteAccount(user: string): Promise<Response> {
+  const { error } = await db.auth.admin.deleteUser(user);
+  if (error) throw error;
+  return reply(200, { ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return reply(405, { error: 'method' });
@@ -301,6 +311,7 @@ Deno.serve(async (req) => {
       case 'login': return await login(me.id, body);
       case 'beat': return await beat(me.id, body);
       case 'reset': return await reset(me.id, body);
+      case 'delete_account': return await deleteAccount(me.id);
       case 'friends': return await friends(me);
       case 'profile_set': return await profileSet(me, body);
       case 'friend_add': return await friendAdd(me, body);

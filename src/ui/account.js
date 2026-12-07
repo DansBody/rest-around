@@ -9,6 +9,7 @@ import { h, bus } from '../util.js';
 import { cloud } from '../cloud.js';
 import { t } from '../i18n.js';
 import { confirmBtn } from './panels.js';
+import { appleMark } from './welcome.js';
 
 const PROMPTED = 'refillit.linkPrompted';
 const MIN_PASSWORD = 8;
@@ -54,11 +55,13 @@ function linkEmailCard(ui) {
 
 /** That Google account / email already belongs to another player: offer to open that café instead. */
 function takenCard(ui, kind, email = '') {
-  const text = kind === 'google' ? t('This Google account already has a café of its own.') : t('{email} already has a café of its own.', { email });
+  const text = kind === 'google' ? t('This Google account already has a café of its own.')
+    : kind === 'apple' ? t('This Apple ID already has a café of its own.')
+    : t('{email} already has a café of its own.', { email });
   return card(t('Already in use'), text,
     h('div.away-note.warn', t('You can sign in to it instead, but the café on this device is not linked and will be left behind.')),
     h('div.account-links',
-      h('button.btn.primary', { onclick: () => { ui.closeModal(); if (kind === 'google') cloud.signInGoogle(ui.game).catch((e) => ui.toast(errText(e), 'bad')); else ui.queueModal(() => signInCard(ui, email)); } }, t('Sign in to that account')),
+      h('button.btn.primary', { onclick: () => { ui.closeModal(); if (kind === 'google') cloud.signInGoogle(ui.game).catch((e) => ui.toast(errText(e), 'bad')); else if (kind === 'apple') signInApple(ui); else ui.queueModal(() => signInCard(ui, email)); } }, t('Sign in to that account')),
       h('button.btn', { onclick: () => ui.closeModal() }, t('Keep this café'))));
 }
 
@@ -67,7 +70,9 @@ function signInCard(ui, prefill = '') {
   pw.autocomplete = 'current-password';
   return card(t('Sign in'), t('Open the café saved in your account.'),
     !cloud.linked ? h('div.away-note.warn', t('The café on this device is not linked and will be left behind.')) : null,
-    h('div.account-links', h('button.btn', { onclick: () => cloud.signInGoogle(ui.game).catch((e) => ui.toast(errText(e), 'bad')) }, t('Continue with Google'))),
+    h('div.account-links',
+      cloud.appleOffered ? h('button.btn.apple', { onclick: () => signInApple(ui) }, appleMark(), t('Continue with Apple')) : null,
+      h('button.btn', { onclick: () => cloud.signInGoogle(ui.game).catch((e) => ui.toast(errText(e), 'bad')) }, t('Continue with Google'))),
     form([email, pw], t('Sign in with email'), async () => { await cloud.signInEmail(ui.game, email.value.trim(), pw.value); }),
     h('button.linkish', { onclick: () => { ui.closeModal(); ui.queueModal(() => forgotCard(ui, email.value.trim())); } }, t('Forgot password?')),
     h('button.linkish', { onclick: () => ui.closeModal() }, t('Cancel')));
@@ -106,8 +111,26 @@ function linkPromptCard(ui) {
     h('button.linkish', { onclick: () => ui.closeModal() }, t('Later')));
 }
 
+/** Apple: in the app the native sheet answers on the spot; on the web the page leaves and comes back. */
+function signInApple(ui) {
+  cloud.apple('switch', ui.game).catch((e) => { if (!cancelled(e)) ui.toast(errText(e), 'bad'); });
+}
+async function linkApple(ui) {
+  try {
+    await cloud.apple('link', ui.game);
+    if (cloud.hasProvider('apple')) ui.toast(t('Linked! Your café is safe in your account.'), 'good');
+  } catch (e) {
+    if (cancelled(e)) return;
+    if (e && (e.code === 'identity_already_exists' || /already (linked|exists|in use|been)/i.test(e.message || ''))) ui.queueModal(() => takenCard(ui, 'apple'));
+    else ui.toast(errText(e), 'bad');
+  }
+}
+/** The player closed the Apple sheet: nothing to say. */
+const cancelled = (e) => /cancel|1001/i.test((e && (e.message || e.code)) || '');
+
 export function linkButtons(ui, inModal = false) {
   return h('div.account-links',
+    cloud.appleOffered ? h('button.btn.apple', { onclick: () => { if (inModal) ui.closeModal(); linkApple(ui); } }, appleMark(), t('Link with Apple')) : null,
     h('button.btn.primary', { onclick: () => { if (inModal) ui.closeModal(); cloud.linkGoogle(ui.game).catch((e) => ui.toast(errText(e), 'bad')); } }, t('Link with Google')),
     h('button.btn', { onclick: () => { if (inModal) ui.closeModal(); ui.queueModal(() => linkEmailCard(ui)); } }, t('Link with email')));
 }
@@ -120,20 +143,41 @@ export function accountSection(ui) {
     return out;
   }
   if (cloud.linked) {
-    const via = [cloud.email, cloud.hasProvider('google') ? 'Google' : ''].filter(Boolean).join(' · ');
+    const via = [cloud.email, cloud.hasProvider('apple') ? 'Apple' : '', cloud.hasProvider('google') ? 'Google' : ''].filter(Boolean).join(' · ');
     out.push(h('div.away-note', t('Linked: {via}', { via })));
     const row = h('div.btnrow');
     if (cloud.needsPassword) row.append(h('button.btn.small', { onclick: () => ui.queueModal(() => passwordCard(ui, 'set')) }, t('Choose a password')));
+    if (cloud.appleOffered && !cloud.hasProvider('apple')) row.append(h('button.btn.small', { onclick: () => linkApple(ui) }, t('Link with Apple')));
     if (!cloud.hasProvider('google')) row.append(h('button.btn.small', { onclick: () => cloud.linkGoogle(ui.game).catch((e) => ui.toast(errText(e), 'bad')) }, t('Link with Google')));
     row.append(confirmBtn('button.btn.small', t('Sign out'), t('Tap again to sign out'), () => cloud.signOut(ui.game)));
     out.push(row);
+    out.push(deleteRow(ui));
     return out;
   }
   if (cloud.pendingEmail) out.push(h('div.away-note', t('A link was sent to {email}: open it to finish linking.', { email: cloud.pendingEmail })));
   out.push(h('div.away-note.warn', t('This café is not linked to an account yet: clearing the browser data or changing devices would lose it.')));
   out.push(linkButtons(ui));
   out.push(h('button.linkish', { onclick: () => ui.queueModal(() => signInCard(ui)) }, t('Already have an account? Sign in')));
+  out.push(deleteRow(ui));
   return out;
+}
+
+/** Delete the account (the App Store asks for it in the app): a card says what goes, then it is gone. */
+function deleteRow(ui) {
+  return h('div.btnrow', h('button.btn.small.danger', { onclick: () => ui.queueModal(() => deleteCard(ui)) }, t('Delete account')));
+}
+function deleteCard(ui) {
+  const err = h('div.err');
+  const go = confirmBtn('button.btn.danger', t('Delete for good'), t('Tap again to delete'), async () => {
+    err.textContent = ''; go.disabled = true;
+    try { await cloud.deleteAccount(ui.game); }
+    catch (e) { console.warn(e); err.textContent = t('Could not reach the server, try again.'); go.disabled = false; }
+  });
+  return card(t('Delete account'),
+    cloud.linked ? t('This deletes your account, your café, your friends and everything they sent you. It cannot be undone.')
+      : t('This deletes the guest account on this device and its café, friends and everything they sent you. It cannot be undone.'),
+    err,
+    h('div.account-links', go, h('button.btn', { onclick: () => ui.closeModal() }, t('Keep my café'))));
 }
 
 // ---------------- after boot ----------------

@@ -10,10 +10,14 @@
 // Accounts: every player starts anonymous. Linking Google or an email + password to that same account
 // (same user id, so the save stays put) lets them carry on on another device; signing in to an account
 // that already has a café leaves this device's anonymous one behind. Google and email confirmation both
-// leave the page and come back: what happened is read from the URL on the way back (`returned`).
-import { SUPABASE_URL, SUPABASE_KEY, GAME_FN } from './cloud_config.js';
+// leave the page and come back: what happened is read from the URL on the way back (`returned`). Apple works
+// like Google, except inside the iOS app, where the native Apple sheet hands back a token and the page stays.
+// Inside the app every trip out goes through the system browser and comes back by the app's URL scheme
+// (native.js), which reloads the page with the same URL a browser would have.
+import { SUPABASE_URL, SUPABASE_KEY, GAME_FN, APPLE_ON_WEB } from './cloud_config.js';
 import { BALANCE_VERSION } from './data.js';
 import { serialize, apply, readLocal, writeLocal, clearSave } from './save.js';
+import { isNative, returnUrl, openAuthPage, appleIdToken, syncStorage } from './native.js';
 
 export const HEARTBEAT = 45;   // seconds between uploads while playing
 
@@ -186,6 +190,8 @@ class Cloud {
 
   // ---------------- accounts ----------------
   get linked() { return !!this.user && !this.user.is_anonymous; }
+  /** Sign in with Apple is offered: always in the iOS app (the App Store asks for it next to Google), on the web once set up. */
+  get appleOffered() { return isNative() || APPLE_ON_WEB; }
   get email() { return (this.user && this.user.email) || ''; }
   get pendingEmail() { return (this.user && this.user.new_email) || ''; }
   hasProvider(p) { return !!this.user && (this.user.identities || []).some((i) => i.provider === p); }
@@ -195,12 +201,11 @@ class Cloud {
   /** Link a Google account to this player (leaves the page; `returned` tells how it went). */
   async linkGoogle(game) {
     await this.beat(game);
-    const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: here() } });
-    if (error) throw error;
+    await this.oauth('link', 'google');
   }
   /** Link an email: a confirmation link is sent there. @returns 'sent' | 'taken' */
   async linkEmail(email) {
-    const { error } = await this.sb.auth.updateUser({ email }, { emailRedirectTo: here() });
+    const { error } = await this.sb.auth.updateUser({ email }, { emailRedirectTo: returnUrl() });
     if (error && (error.code === 'email_exists' || /already/i.test(error.message))) return 'taken';
     if (error) throw error;
     return 'sent';
@@ -212,8 +217,7 @@ class Cloud {
   /** Open the café of another account: this device's anonymous one is left behind. */
   async signInGoogle(game) {
     await this.beat(game);
-    const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } });
-    if (error) throw error;
+    await this.oauth('signin', 'google');
   }
   async signInEmail(game, email, password) {
     await this.beat(game);
@@ -222,16 +226,43 @@ class Cloud {
     location.reload();
   }
   /** From the start screen (nothing to leave behind yet): sign in to an existing account. */
-  async startGoogle() {
-    const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } });
+  async startGoogle() { await this.oauth('signin', 'google'); }
+
+  /**
+   * Sign in with Apple. `mode`: 'start' (the start screen), 'switch' (open another account's café: reloads)
+   * or 'link' (add Apple to this player). Inside the iOS app the native sheet answers on the spot, so this
+   * resolves signed in (or linked); elsewhere Apple's page is opened and the player comes back to the game.
+   */
+  async apple(mode, game) {
+    if (game) await this.beat(game);
+    const id = await appleIdToken();
+    if (!id) { await this.oauth(mode === 'link' ? 'link' : 'signin', 'apple'); return; }
+    const creds = { provider: 'apple', token: id.token, nonce: id.nonce };
+    const { error } = mode === 'link' ? await this.sb.auth.linkIdentity(creds) : await this.sb.auth.signInWithIdToken(creds);
     if (error) throw error;
+    if (mode === 'switch') { await syncStorage(); location.reload(); }
+    if (mode === 'link') { await this.refreshUser(); }
+  }
+  async refreshUser() {
+    const { data } = await this.sb.auth.getUser();
+    if (data && data.user) this.user = data.user;
+    if (this.onAccount) this.onAccount();
+  }
+
+  /** Leave for a provider's sign-in page ('signin') or to link it ('link'): the same tab, or the app's browser sheet. */
+  async oauth(kind, provider) {
+    const native = isNative();
+    const options = { redirectTo: returnUrl(), skipBrowserRedirect: native };
+    const { data, error } = kind === 'link' ? await this.sb.auth.linkIdentity({ provider, options }) : await this.sb.auth.signInWithOAuth({ provider, options });
+    if (error) throw error;
+    if (native && data && data.url) await openAuthPage(data.url);
   }
   async startEmail(email, password) {
     const { error } = await this.sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
   }
   async sendPasswordReset(email) {
-    const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: here() });
+    const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: returnUrl() });
     if (error) throw error;
   }
   /** Sign out of a linked account: this browser forgets the café (it is safe in the account). */
@@ -240,6 +271,26 @@ class Cloud {
     game.resetting = true;
     await this.sb.auth.signOut();
     clearSave();
+    await syncStorage();   // the app's copy forgets it too (native.js)
+    location.reload();
+  }
+
+  /**
+   * Delete this player for good (the App Store asks for it in the app): the server removes the account, and
+   * with it the café, the profile, the friendships and the help sent and received. Then this device forgets
+   * it all and the game starts over as a new guest. Throws when the server cannot be reached.
+   */
+  async deleteAccount(game) {
+    if (!this.user) throw new Error('offline');
+    game.resetting = true;
+    try {
+      const r = await this.call({ op: 'delete_account', session: this.session });
+      if (r.status !== 200) throw new Error(`delete ${r.status} ${r.body.error || ''}`);
+    } catch (e) { game.resetting = false; throw e; }
+    this.online = false;
+    await this.sb.auth.signOut({ scope: 'local' }).catch(() => { /* the account is gone already */ });
+    try { localStorage.clear(); } catch { /* storage unavailable */ }
+    await syncStorage();
     location.reload();
   }
 
@@ -249,9 +300,6 @@ class Cloud {
     if (this.onStop) this.onStop(reason);
   }
 }
-
-/** Where Google and the confirmation emails send the player back to: this page, without any old query. */
-const here = () => location.origin + location.pathname;
 
 /** What a trip to Google or an email link left in the URL: { type, error, errorCode, came }. */
 function readReturn() {

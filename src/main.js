@@ -26,6 +26,7 @@ import { openBattleRt } from './ui/battlert.js';
 import { openBrew } from './ui/brew.js';
 import { openBrew3d } from './ui/brew3d.js';
 import { isDev, startScene, setupDev } from './ui/devmode.js';
+import { restoreStorage, syncStorage, listenForReturn } from './native.js';
 
 const loading = document.getElementById('loading');
 const bar = loading.querySelector('.load-bar i');
@@ -40,6 +41,8 @@ function setLoad(pct) {
 }
 
 async function boot() {
+  await restoreStorage();   // inside the iOS app: put the café back if iOS cleared the web view's storage (native.js)
+  listenForReturn();         // and come back from a sign-in page through the app's URL scheme
   localizeData();
   msg.textContent = t('Warming up the espresso machine…');
   const openings = preloadTransitions();   // the menus' opening pictures and faces, fetched alongside the models
@@ -121,7 +124,7 @@ async function boot() {
   cloud.onIncoming = (list) => { if (list.length) ui.queueModal(() => helpedCard(ui, list)); };
 
   // Online, the server counts the time away from the last heartbeat; the browser's copy is only a cache.
-  const persist = (force) => { if (!game.resetting && (force || !document.hidden)) save(game); };
+  const persist = (force) => { if (!game.resetting && (force || !document.hidden)) save(game); syncStorage(); };
   setInterval(() => persist(false), 10000);
   setInterval(() => { if (!document.hidden) cloud.beat(game); }, HEARTBEAT * 1000);
   window.addEventListener('beforeunload', () => persist(false));

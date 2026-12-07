@@ -16,6 +16,7 @@ import { clearSave, serialize } from '../save.js';
 import { CASE_SLOTS } from '../pastry.js';
 import { cloud } from '../cloud.js';
 import { accountSection } from './account.js';
+import { syncStorage } from '../native.js';
 import { canFullscreen, setFullscreen } from './fullscreen.js';
 import { renderFriends } from './friends.js';
 import { renderTraining } from './training.js';
@@ -429,7 +430,7 @@ function renderSettings(ui, body) {
           g.newGame();
           try { await cloud.reset(serialize(g)); } catch (e) { console.warn(e); g.toast(t('Could not reach the server, try again.'), 'bad'); g.resetting = false; location.reload(); return; }
         }
-        clearSave(); forgetPrologue(); location.reload();
+        clearSave(); forgetPrologue(); syncStorage().finally(() => location.reload());   // the iOS app's copy too
       })),
     h('div.muted', { style: { marginTop: '6px' } }, t('Progress autosaves every 10 seconds and when you close the tab. The café keeps trading while you are away (up to {n} hours) and tells you how it went when you come back.', { n: awayHours(s.level) })),
     ...accountSection(ui),
