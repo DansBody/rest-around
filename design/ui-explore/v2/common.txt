@@ -1,0 +1,14 @@
+Original mobile game UI concept mockup, portrait phone screen, for "Refillit", a stylish drink-shop management game set in a clean near-future city run by a caring AI called Order. The player hand-makes Korean-style drinks (iced matcha latte, strawberry milk, einspanner) in a small rebel drink stand.
+
+UI LANGUAGE (mix, make it our own, do not copy any existing game's logos, characters or layouts):
+- From the attached fashion-card refs: gooey merged rounded cards (black slab + light card fused with inverse rounded corners), one huge ultra-condensed display word against tiny data labels (S-384x / Available 158 style), pill buttons, a character breaking out of the card frame, data-as-decoration.
+- Retro-futurist street-magazine energy (like the attached magazine page refs): thick black outlines, bold condensed type, halftone dots, CRT scanline panels, sticker-bombed labels, hazard tape strips, printed receipt strips, numbers as big graphic elements.
+- Splatoon-like street-fashion attitude: irregular, tilted, asymmetric panels, cut corners, hand-drawn doodle marks (arrows, circles, stars scribbled in marker), brand-tag-like logos. NO ink splats.
+- Our own twist: irregular shapes come from DRINKS: panel edges that drip like milk, foam-blob bubbles, a matcha whisk brush stroke as highlight, cup-sleeve bands, POS order stickers like real Korean cafe cup labels.
+- Two layers: the player's world is warm paper and colour; anything from the AI "Order" is a cold grey-blue CRT terminal panel with scanlines and monospace text.
+
+PALETTE (strict): espresso near-black #17120F, oat #ECE7DE, foam white #FAF8F3, roast grey #8C847A, ONE accent matcha latte green #A8BC72 (used boldly on few things), coral #FF6B4A only for money and alerts, Order panels in cold slate blue-grey. No purple, no neon pink, no lime.
+
+CHARACTERS: chibi-ish stylish humans about 3.5 heads tall, designer-vinyl-toy look, big chunky sculpted hair with matcha-green tips, streetwear (bomber, half-apron, clear earbuds, clear jelly-sole sneakers), clean flat toon colours, as in the attached character ref.
+
+Text: short English words only, crisp and legible; Chinese small subtitles optional. Clean, high-end, readable on a phone, not cluttered: big clear tap targets, icon-only bottom nav. Flat graphic UI render, no device frame, no photo.

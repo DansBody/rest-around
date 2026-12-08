@@ -1,0 +1,11 @@
+<!doctype html><html><body style="margin:0;overflow:hidden">
+<iframe id="f" src="/proto/matcha/index.html?skip&px=0&dof=0" style="border:0;width:100vw;height:100vh"></iframe>
+<script>
+const st = new URLSearchParams(location.search).get('step');
+f.onload = () => {
+  const d = f.contentDocument, s = d.createElement('style');
+  s.textContent = '.ui{display:none!important}'; d.head.appendChild(s);
+  const go = () => { const m = f.contentWindow.__mt; if (!m) return setTimeout(go, 200); if (st) m.goStep(+st); };
+  setTimeout(go, 500);
+};
+</script></body></html>

@@ -1,0 +1,282 @@
+<!doctype html>
+<!-- UI v2 topic 5: tokens, fonts, icons. One board, 1600 wide. ?sec=fonts|scale|color|shape|icons shows one section.
+  Fonts: everything here can ship (OFL). Archivo + Cubic 11 + VT323 are already in assets/fonts; the rest load from Google Fonts for the comparison only. -->
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>Refillit UI v2 — tokens, fonts, icons</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;800&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Iansui&family=Patrick+Hand&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=block" rel="stylesheet">
+<style>
+@font-face{font-family:Bahn;src:url(fonts/bahnschrift.ttf);font-weight:300 700;font-stretch:75% 100%}
+@font-face{font-family:Ink;src:url(fonts/Inkfree.ttf)}
+@font-face{font-family:Ocr;src:url(fonts/OCRAEXT.TTF)}
+@font-face{font-family:Archivo;src:url(/assets/fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:Cubic;src:url(fonts/Cubic_11.ttf)}   /* full Cubic 11 (the game ships a subset) */
+@font-face{font-family:VT;src:url(/assets/fonts/lcd.woff2) format("woff2")}
+:root{--ink:#17120F;--foam:#FAF8F3;--oat:#ECE7DE;--roast:#8C847A;--night:#0E0B09;--matcha:#A8BC72;--matcha-d:#7E9450;--coral:#FF6B4A;
+  --order:#5E6B78;--order-d:#2B333C;--order-deep:#1E252C;--order-glow:#BFD3E6;--zh:"Microsoft JhengHei UI","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;width:1600px;background:var(--oat);color:var(--ink);font-family:"Noto Sans TC",sans-serif;
+  background-image:linear-gradient(rgba(23,18,15,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(23,18,15,.06) 1px,transparent 1px);background-size:26px 26px}
+section{padding:36px 44px 44px;border-bottom:4px solid var(--ink)}
+h1{margin:0 0 4px;font-family:Archivo;font-stretch:62%;font-weight:900;font-size:84px;line-height:.85;letter-spacing:-.01em}
+h1 small{font-family:"Noto Sans TC";font-weight:900;font-size:26px;letter-spacing:0;margin-left:14px;background:var(--ink);color:var(--foam);padding:2px 10px;vertical-align:14px}
+.lead{font-weight:700;font-size:17px;margin:10px 0 22px;max-width:1200px}
+.lead b{background:var(--matcha);padding:0 4px}
+.tag{display:inline-block;font-family:Archivo;font-stretch:75%;font-weight:800;font-size:12px;letter-spacing:.12em;background:var(--ink);color:var(--foam);padding:3px 8px}
+.tag.rec{background:var(--matcha);color:var(--ink)}
+.tag.now{background:var(--roast)}
+.tag.no{background:var(--coral);color:var(--ink)}
+/* fonts */
+.role{display:grid;grid-template-columns:200px 1fr;gap:16px;margin-bottom:22px;align-items:start}
+.role .name{font-weight:900;font-size:22px;line-height:1.2}
+.role .name span{display:block;font-weight:700;font-size:13px;color:var(--roast);margin-top:4px}
+.cands{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.cand{min-width:0;overflow:hidden;background:var(--foam);border:3px solid var(--ink);padding:12px 14px 14px;box-shadow:4px 4px 0 var(--ink);min-height:150px;position:relative}
+.cand.pick{outline:5px solid var(--matcha);outline-offset:3px}
+.cand .fn{display:flex;justify-content:space-between;align-items:center;font-family:Archivo;font-stretch:80%;font-weight:700;font-size:13px;margin-bottom:8px;gap:6px}
+.cand .s1{font-size:44px;line-height:1}
+.cand .s2{font-size:20px;margin-top:6px;line-height:1.3}
+.cand .s3{font-size:14px;margin-top:4px;color:#4A423B}
+.cand.crt{background:var(--order-deep);color:var(--order-glow)}
+.cand.crt .s3{color:#9FB3C6}
+.cand.crt .fn{color:var(--foam)}
+.note{font-size:12px;font-weight:700;color:var(--roast);margin-top:8px}
+/* scale */
+.scale{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.step{display:grid;grid-template-columns:110px 70px 1fr;align-items:baseline;gap:12px;border-bottom:2px dashed rgba(23,18,15,.25);padding:8px 0}
+.step .k{font-family:Archivo;font-stretch:75%;font-weight:800;font-size:15px;letter-spacing:.06em}
+.step .px{font-family:VT;font-size:22px;color:var(--roast)}
+.phone{width:430px;height:600px;background:var(--foam);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);position:relative;overflow:hidden;padding:22px}
+/* colour */
+.sw{display:grid;grid-template-columns:repeat(8,1fr);gap:12px}
+.chip{border:3px solid var(--ink);background:var(--foam);box-shadow:4px 4px 0 var(--ink)}
+.chip .c{height:92px;border-bottom:3px solid var(--ink);position:relative}
+.chip .c b{position:absolute;left:8px;bottom:6px;font-family:Archivo;font-stretch:70%;font-weight:900;font-size:30px;line-height:1}
+.chip .t{padding:7px 9px 9px;font-size:12px;font-weight:700;line-height:1.35}
+.chip .t code{font-family:VT;font-size:18px;display:block}
+.grp{font-weight:900;font-size:20px;margin:22px 0 10px;display:flex;gap:12px;align-items:center}
+.pairs{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin-top:8px}
+.pair{border:3px solid var(--ink);padding:14px 12px;font-weight:900;font-size:22px;position:relative}
+.pair small{display:block;font-family:Archivo;font-stretch:75%;font-weight:800;font-size:13px;margin-top:6px;letter-spacing:.04em}
+/* shapes */
+.shapes{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.box{background:var(--foam);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:14px;min-height:200px;position:relative}
+.box h3{margin:0 0 10px;font-size:18px;font-weight:900}
+.box .row{display:flex;gap:14px;align-items:center;margin-bottom:10px;font-size:13px;font-weight:700}
+table.mt{border-collapse:collapse;width:100%;font-size:14px;font-weight:700;background:var(--foam);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
+table.mt td,table.mt th{border-bottom:2px solid rgba(23,18,15,.2);padding:8px 10px;text-align:left}
+table.mt th{background:var(--ink);color:var(--foam);font-family:Archivo;font-stretch:75%;font-weight:800;letter-spacing:.06em;font-size:14px}
+table.mt td.v{font-family:VT;font-size:20px}
+/* icons */
+.icons{display:grid;grid-template-columns:repeat(7,1fr);gap:14px}
+.ic{background:var(--foam);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:10px 10px 8px;text-align:center}
+.ic .v{display:flex;justify-content:space-around;align-items:center;height:62px}
+.ic svg{width:30px;height:30px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.ic .on{width:52px;height:52px;display:grid;place-items:center;background:var(--matcha);border:2.5px solid var(--ink);transform:skewX(-10deg)}
+.ic .on svg{transform:skewX(10deg)}
+.ic .inv{width:52px;height:52px;display:grid;place-items:center;background:var(--ink)}
+.ic .inv svg{stroke:var(--foam)}
+.ic .st{width:56px;height:56px;display:grid;place-items:center;background:var(--foam);border-radius:50%;filter:drop-shadow(0 0 0 #fff) drop-shadow(2px 3px 0 rgba(0,0,0,.35));border:2.5px solid var(--ink);transform:rotate(-6deg)}
+.ic .st svg{width:34px;height:34px}
+.ic .nm{font-weight:900;font-size:14px;margin-top:6px}
+.ic .en{font-family:Archivo;font-stretch:75%;font-weight:800;font-size:11px;letter-spacing:.1em;color:var(--roast)}
+.ic.ord .on{background:var(--order-d)} .ic.ord .on svg{stroke:var(--order-glow)}
+.ic.mon .on{background:var(--coral)}
+body.one section{display:none} body.one section.show{display:block}
+</style></head>
+<body>
+
+<!-- ====================== FONTS ====================== -->
+<section id="fonts">
+  <h1>TYPE<small>字體：要能放進 App 的</small></h1>
+  <p class="lead">現在的四套字（Bahnschrift、Ink Free、OCR-A、微軟正黑）都是 Windows 內建字，<b>授權不能打包進 iOS App</b>，正式版一定要換。下面每一列是一個角色，第一格是現在用的，其他都是 OFL 開源可商用。綠框是我的推薦。</p>
+  <div id="roles"></div>
+</section>
+
+<!-- ====================== SCALE ====================== -->
+<section id="scale">
+  <h1>SCALE<small>字級：從 36 種收成 9 種</small></h1>
+  <p class="lead">現在幾個畫面加起來用了 <b>36 種字級</b>（7.5px 到 250px）。收成 9 階，每階有固定用途；英文大字用 Archivo 窄體，中文一律跟著 Noto Sans TC。</p>
+  <div class="scale"><div id="steps"></div>
+    <div class="phone" id="demo"></div></div>
+</section>
+
+<!-- ====================== COLOUR ====================== -->
+<section id="color">
+  <h1>COLOR<small>顏色：每個顏色有它的工作</small></h1>
+  <p class="lead">規則照第一題：<b>抹茶是唯一的 UI 強調色</b>；珊瑚只給錢和警報；Order 一律冷灰藍 CRT；客人代表色只出現在他自己的卡片、切入和喚醒畫面。</p>
+  <div id="colors"></div>
+  <div class="grp">文字對比 <span class="tag">WCAG 對比值 · 4.5 以上可放小字，3 以上只放大字</span></div>
+  <div class="pairs" id="pairs"></div>
+</section>
+
+<!-- ====================== SHAPE + MOTION ====================== -->
+<section id="shape">
+  <h1>LINE · SHAPE · MOTION<small>線、形狀、動態</small></h1>
+  <p class="lead">拼貼感靠<b>粗墨線＋硬陰影＋歪斜</b>撐起來，所以這三個也要有固定的檔位，不能每個畫面自己調。</p>
+  <div class="shapes">
+    <div class="box"><h3>墨線粗細</h3>
+      <div class="row"><svg width="120" height="14"><line x1="2" y1="7" x2="118" y2="7" stroke="#17120F" stroke-width="1.5" stroke-dasharray="4 3"/></svg>1.5 · <code>--line-hair</code> 收據分隔、虛線</div>
+      <div class="row"><svg width="120" height="14"><line x1="2" y1="7" x2="118" y2="7" stroke="#17120F" stroke-width="2" stroke-linecap="round"/></svg>2 · <code>--line-s</code> 膠囊、小標籤</div>
+      <div class="row"><svg width="120" height="14"><line x1="2" y1="7" x2="118" y2="7" stroke="#17120F" stroke-width="2.2" stroke-linecap="round"/></svg>2.2 · 圖示（24 格）</div>
+      <div class="row"><svg width="120" height="14"><line x1="2" y1="7" x2="118" y2="7" stroke="#17120F" stroke-width="3" stroke-linecap="round"/></svg>3 · <code>--line</code> 卡片、按鈕、貼紙</div>
+      <div class="row"><svg width="120" height="14"><line x1="2" y1="7" x2="118" y2="7" stroke="#17120F" stroke-width="4" stroke-linecap="round"/></svg>4 · <code>--line-l</code> 主按鈕、大面板</div>
+      <div class="row"><svg width="120" height="14"><line x1="2" y1="7" x2="118" y2="7" stroke="#fff" stroke-width="5"/><line x1="2" y1="7" x2="118" y2="7" stroke="#ccc" stroke-width="1" stroke-dasharray="3 3"/></svg>2.5 白邊 · <code>--edge</code> 貼紙</div></div>
+    <div class="box"><h3>硬陰影（不模糊）</h3>
+      <div class="row"><div style="width:70px;height:40px;background:var(--foam);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink)"></div>3 px · <code>--sh-s</code> 小卡、標籤</div>
+      <div class="row"><div style="width:70px;height:40px;background:var(--foam);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink)"></div>5 px · <code>--sh</code> 主卡、按鈕</div>
+      <div class="row"><div style="width:70px;height:40px;background:var(--matcha);border:3px solid var(--ink);box-shadow:8px 8px 0 #000"></div>8 px · <code>--sh-l</code> 只給選中狀態</div></div>
+    <div class="box"><h3>歪斜角度</h3>
+      <div class="row"><div style="width:80px;height:26px;background:var(--ink);transform:rotate(-2deg)"></div>±2° · 面板、收據、導覽列</div>
+      <div class="row"><div style="width:60px;height:34px;background:var(--coral);border:2.5px solid var(--ink);transform:rotate(5deg)"></div>±4–8° · 貼紙、標籤</div>
+      <div class="row"><div style="width:80px;height:40px;background:var(--ink);transform:rotate(-8deg);clip-path:polygon(0 12%,62% 0,100% 6%,96% 70%,100% 100%,30% 94%,4% 100%)"></div>−8° · 背景大斜塊</div>
+      <div class="row"><div style="width:60px;height:30px;background:var(--matcha);border:2px solid var(--ink);transform:skewX(-12deg)"></div>−12° 斜切 · 分頁格</div></div>
+    <div class="box"><h3>紋理</h3>
+      <div class="row"><div style="width:70px;height:46px;background-image:radial-gradient(var(--ink) 1.1px,transparent 1.3px);background-size:7px 7px;border:2px solid var(--ink)"></div>網點 7 px</div>
+      <div class="row"><div style="width:70px;height:46px;background-color:var(--foam);background-image:linear-gradient(rgba(23,18,15,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(23,18,15,.12) 1px,transparent 1px);background-size:13px 13px;border:2px solid var(--ink)"></div>方格 26 px（底紙）</div>
+      <div class="row"><div style="width:90px;height:16px;background:repeating-linear-gradient(-45deg,var(--ink) 0 8px,var(--matcha) 8px 16px)"></div>封鎖膠帶 16 px</div>
+      <div class="row"><div style="width:70px;height:46px;background:var(--order-deep);background-image:repeating-linear-gradient(0deg,rgba(191,211,230,.12) 0 1px,transparent 1px 4px);border:2px solid var(--ink)"></div>CRT 掃描線 4 px</div></div>
+  </div>
+  <div class="grp" style="margin-top:26px">動態代號 <span class="tag">接第四題的規則</span></div>
+  <table class="mt"><tr><th>代號</th><th>時間</th><th>曲線</th><th>用在哪</th></tr>
+    <tr><td>瞬 SNAP</td><td class="v">0 ms</td><td class="v">—</td><td>選取框、分頁高亮、計量條最後一跳</td></tr>
+    <tr><td>快 QUICK</td><td class="v">120 ms</td><td class="v">out-expo</td><td>按鈕按下、淡入淡出、減少動態模式的轉場</td></tr>
+    <tr><td>一般 BASE</td><td class="v">240 ms</td><td class="v">out-expo</td><td>內容長出來（每個隔 45 ms）、面板進出</td></tr>
+    <tr><td>砸 SLAM</td><td class="v">180 ms＋停 2 格</td><td class="v">(.2,.9,.3,1)</td><td>大字、貼紙帶、印章</td></tr>
+    <tr><td>彈 POP</td><td class="v">420 ms</td><td class="v">back-out 2.2</td><td>3D 小模型、徽章、貼紙出現</td></tr>
+    <tr><td>轉場 TRANS</td><td class="v">≤ 450 ms</td><td class="v">收 in-cubic · 開 out-quart</td><td>杯子光圈、牛奶潑濺、CRT 開關機</td></tr>
+    <tr><td>定格 BOIL</td><td class="v">4 fps</td><td class="v">steps(1)</td><td>色塊待機、CRT 跳格</td></tr></table>
+</section>
+
+<!-- ====================== ICONS ====================== -->
+<section id="icons">
+  <h1>ICONS<small>圖示：24 格、2.2 墨線、圓頭</small></h1>
+  <p class="lead">一套線條圖示，四種狀態：<b>一般</b>（墨線）、<b>選中</b>（抹茶斜切底）、<b>反白</b>（黑底白線）、<b>貼紙</b>（大一號、歪一點、白邊，給獎勵和通知用）。Order 相關的選中底是冷灰藍，錢相關的是珊瑚。</p>
+  <div class="icons" id="iconGrid"></div>
+</section>
+
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get('sec')) { document.body.classList.add('one'); document.getElementById(q.get('sec')).classList.add('show'); }
+
+// ---------- fonts ----------
+const ROLES = [
+  { n: '英文大字', d: 'REGULARS、MAKE、金額、5-07', s: ['REGULARS', '₩ 12,480 · MAKE', 'No.031 · 5-07 · AWAKE 23'], c: [
+    ['Bahnschrift 窄', 'now', 'font-family:Bahn;font-stretch:75%;font-weight:700;font-variation-settings:"wdth" 75,"wght" 700', 'Windows 內建，不能打包'],
+    ['Archivo 窄 62', 'rec', 'font-family:Archivo;font-stretch:62%;font-weight:800', '遊戲裡已經有這套（可變字，一個檔案就有窄到寬、細到粗）'],
+    ['Barlow Condensed', '', 'font-family:"Barlow Condensed";font-weight:800', '最像 Bahnschrift，比較中性'],
+    ['Big Shoulders', '', 'font-family:"Big Shoulders Display";font-weight:800', '更窄更有街頭海報感，小字會擠'],
+    ['Antonio', '', 'font-family:Antonio;font-weight:700', '高瘦，像 ZZZ 的系統字']] },
+  { n: '中文介面', d: '按鈕、品名、說明', s: ['只有你能喚醒她', '冰抹茶拿鐵 · 半糖 / 少冰', '常客 菜單 遠征 朋友 · 今日 2/5'], c: [
+    ['微軟正黑', 'now', 'font-family:var(--zh);font-weight:700', 'Windows 內建，不能打包'],
+    ['Noto Sans TC 黑', 'rec', 'font-family:"Noto Sans TC";font-weight:900', '最穩，九種粗細；要按用到的字做子集'],
+    ['jf 粉圓 Huninn', '', 'font-family:Huninn', '圓圓的很可愛，但只有一種粗細'],
+    ['Chiron GoRound', '', 'font-family:"Chiron GoRound TC";font-weight:800', '圓體有粗細，比粉圓俐落'],
+    ['霞鶩文楷 TC', '', 'font-family:"LXGW WenKai TC";font-weight:700', '書卷氣，跟街頭感不太搭']] },
+  { n: 'Order CRT', d: 'Order 的面板、巡邏、檔案', s: ['ORDER // PATROL', '巡邏中 · 請勿接待失調者', 'FILE #R-07 · DESYNC 02:14'], cls: 'crt', c: [
+    ['OCR-A', 'now', 'font-family:Ocr', 'Windows 內建；沒有中文，中文會掉回正黑'],
+    ['俐方體 11 號', 'rec', 'font-family:Cubic', '遊戲裡已經有，像素中文，CRT 味最對'],
+    ['VT323＋俐方體', 'rec', 'font-family:VT,Cubic;font-size:1.15em', '英文用 VT323、中文用俐方體，兩套都已在遊戲裡'],
+    ['Share Tech Mono', '', 'font-family:"Share Tech Mono",Cubic', '比較乾淨的科技等寬'],
+    ['Noto Sans TC 細', '', 'font-family:"Noto Sans TC";font-weight:500;letter-spacing:.08em', '不像素，比較冷，像現代介面']] },
+  { n: '手寫', d: '客人的感覺、塗鴉', s: ['something warm…', '有點苦，後面甜甜的', '像外婆家的院子……'], c: [
+    ['Ink Free', 'now', 'font-family:Ink', 'Windows 內建；沒有中文'],
+    ['芫荽 Iansui + Patrick Hand', 'rec', 'font-family:"Patrick Hand",Iansui', '中文芫荽、英文 Patrick Hand，像便條紙'],
+    ['Caveat＋芫荽', '', 'font-family:Caveat,Iansui;font-weight:700', '英文用 Caveat 更像麥克筆'],
+    ['Gochi Hand＋芫荽', '', 'font-family:"Gochi Hand",Iansui', '更圓更俏皮'],
+    ['霞鶩文楷 TC', '', 'font-family:"LXGW WenKai TC"', '溫柔，但比較像書']] },
+  { n: '韓文點綴', d: '招牌、貼紙、菜單上的小韓文', small: true, s: ['단골 레귤러', '말차 라떼', '오늘의 음료 · 반값'], c: [
+    ['（現在沒有）', 'now', 'font-family:sans-serif;font-weight:700', '目前畫面沒有韓文'],
+    ['Black Han Sans', 'rec', 'font-family:"Black Han Sans"', '粗黑招牌字，跟 Archivo 窄體很搭'],
+    ['Do Hyeon', '', 'font-family:"Do Hyeon"', '比較細長，像店家手寫立牌'],
+    ['Gaegu', '', 'font-family:Gaegu;font-weight:700', '手寫，可愛，適合便條'],
+    ['Noto Sans KR', '', 'font-family:"Noto Sans KR",sans-serif;font-weight:900', '（沒載入，系統字代替）最穩但沒個性']] },
+];
+document.getElementById('roles').innerHTML = ROLES.map((r) => `<div class="role"><div class="name">${r.n}<span>${r.d}</span></div><div class="cands">${
+  r.c.map(([fn, st, css, note]) => `<div class="cand ${r.cls || ''} ${st === 'rec' ? 'pick' : ''}"><div class="fn">${fn}${st ? `<span class="tag ${st}">${st === 'rec' ? '推薦' : '現在'}</span>` : ''}</div>
+    <div style='${css}'><div class="s1"${r.small ? ' style="font-size:38px"' : ''}>${r.s[0]}</div><div class="s2">${r.s[1]}</div><div class="s3">${r.s[2]}</div></div><div class="note">${note}</div></div>`).join('')}</div></div>`).join('');
+
+// ---------- scale ----------
+const STEPS = [['MICRO', 10, '標籤、編號（英文全大寫，字距 .12em）', 'en'], ['CAPTION', 12, '次要說明、時間', 'zh'], ['BODY', 14, '內文、收據項目', 'zh'], ['LABEL', 16, '按鈕、品名', 'zh'],
+  ['TITLE', 20, '卡片標題', 'zh'], ['HEAD', 28, '區塊標題、金額', 'en'], ['DISPLAY', 44, '分頁英文大字', 'en'], ['HERO', 76, 'MAKE、評分 A', 'en'], ['POSTER', 160, '背景大字（5-07）', 'en']];
+document.getElementById('steps').innerHTML = STEPS.map(([k, px, use, f]) => `<div class="step"><span class="k">${k}</span><span class="px">${px}px</span>
+  <span style="${f === 'en' ? 'font-family:Archivo;font-stretch:62%;font-weight:800;' : 'font-family:Noto Sans TC;font-weight:700;'}font-size:${Math.min(px, 110)}px;line-height:1">${f === 'en' ? (px > 60 ? 'MAKE' : 'REGULARS 07') : '冰抹茶拿鐵'}<span style="font-family:Noto Sans TC;font-weight:700;font-size:13px;color:#8C847A;margin-left:10px">${use}</span></span></div>`).join('');
+document.getElementById('demo').innerHTML = `
+  <div style="font-family:Archivo;font-stretch:75%;font-weight:800;font-size:10px;letter-spacing:.12em">ORDER No.031 · 12:08</div>
+  <div style="font-family:Archivo;font-stretch:62%;font-weight:900;font-size:76px;line-height:.85;margin-top:6px">MAKE</div>
+  <div style="font-family:Archivo;font-stretch:62%;font-weight:800;font-size:44px;line-height:.9;color:#7E9450">REGULARS</div>
+  <div style="font-family:Noto Sans TC;font-weight:900;font-size:20px;margin-top:14px">冰抹茶拿鐵</div>
+  <div style="font-family:Noto Sans TC;font-weight:700;font-size:16px">半糖 / 少冰 · 鮮奶</div>
+  <div style="font-family:Noto Sans TC;font-weight:500;font-size:14px;margin-top:8px;line-height:1.6">抹茶先打 15 秒，再倒進冰鮮奶。<br>客人想要「像外婆家的院子」——試試多一點點苦。</div>
+  <div style="font-family:Noto Sans TC;font-weight:500;font-size:12px;color:#6E655C;margin-top:6px">R-07 熟練度 70% · 剩 1:20</div>
+  <div style="font-family:Archivo;font-stretch:62%;font-weight:800;font-size:28px;margin-top:14px;background:#FF6B4A;display:inline-block;padding:2px 12px;border:3px solid #17120F">₩ 12,480</div>
+  <div style="position:absolute;right:-10px;bottom:-30px;font-family:Archivo;font-stretch:62%;font-weight:900;font-size:160px;color:#A8BC72;opacity:.9;line-height:1">5-07</div>`;
+
+// ---------- colour ----------
+const COLORS = [
+  ['基底', [['ink', '#17120F', '墨', '線、字、深色面'], ['foam', '#FAF8F3', '奶泡白', '卡片、貼紙'], ['oat', '#ECE7DE', '燕麥', '底紙'], ['roast', '#8C847A', '焙茶灰', '次要字（只放大字）'], ['roast-d', '#6E655C', '深焙茶', '小號次要字'], ['night', '#0E0B09', '夜', '全螢幕暗底'], ['ink-2', '#3A332D', '墨褐', '墨面上的槽、空條'], ['white', '#FFFFFF', '純白', '貼紙白邊、照片底'], ['paper-line', '#E2DCD1', '紙線', '收據分隔、空軌道'], ['paper-track', '#D8D1C5', '紙槽', '空格、未亮的點'], ['roast-l', '#B5AEA3', '淺焙茶', '停用的字'], ['kraft', '#C9A77B', '牛皮紙', '杯套、紙板、分頁膠帶']]],
+  ['強調', [['matcha', '#A8BC72', '抹茶', '唯一的 UI 強調：選中、主按鈕'], ['matcha-d', '#7E9450', '深抹茶', '抹茶上的字、進度'], ['coral', '#FF6B4A', '珊瑚', '只給錢和警報']]],
+  ['ORDER', [['order', '#5E6B78', 'Order 灰藍', 'Order 面板'], ['order-mid', '#3B4652', 'Order 中', 'CRT 漸層亮處'], ['order-d', '#2B333C', 'Order 深', 'CRT 底'], ['order-deep', '#1E252C', 'CRT 黑', '螢幕最暗處'], ['order-glow', '#BFD3E6', 'CRT 光', 'CRT 上的字']]],
+  ['客人代表色（只在自己的卡片、切入、喚醒）', [['sky', '#8CC8EE', '天空藍', 'No.031 女孩'], ['orange', '#D9772B', '焦橙', 'R-07 男孩'], ['mustard', '#D9B13B', '芥末黃', '客人'], ['cherry', '#C8434B', '櫻桃紅', '店員（丹寧＋櫻桃）'], ['lavender', '#A99BD3', '薰衣草', '客人'], ['sky-d', '#4E93C4', '深天空', '天空藍上的字']]],
+  ['飲料淡色（菜單卡底）', [['tint-matcha', '#DDE6C4', '抹茶淡', '抹茶類'], ['tint-cherry', '#F6D5D8', '莓果淡', '莓果類'], ['tint-kraft', '#E7D6C0', '咖啡淡', '咖啡類']]],
+];
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+document.getElementById('colors').innerHTML = COLORS.map(([g, list]) => `<div class="grp">${g}</div><div class="sw">${list.map(([k, hex, zh, use]) => {
+  const fg = ratio(hex, '#17120F') > ratio(hex, '#FAF8F3') ? '#17120F' : '#FAF8F3';
+  return `<div class="chip"><div class="c" style="background:${hex};color:${fg}"><b>${zh}</b></div><div class="t"><code>--${k} ${hex}</code>${use}</div></div>`; }).join('')}</div>`).join('');
+const PAIRS = [['#17120F', '#A8BC72', '墨字 / 抹茶'], ['#17120F', '#FF6B4A', '墨字 / 珊瑚'], ['#FAF8F3', '#17120F', '白字 / 墨'], ['#8C847A', '#FAF8F3', '焙茶灰 / 奶泡'], ['#6E655C', '#FAF8F3', '深焙茶 / 奶泡'], ['#BFD3E6', '#2B333C', 'CRT 光 / CRT 底'], ['#FAF8F3', '#A8BC72', '白字 / 抹茶']];
+document.getElementById('pairs').innerHTML = PAIRS.map(([f, b, n]) => { const r = ratio(f, b); const v = r >= 4.5 ? ['rec', '小字可'] : r >= 3 ? ['now', '只放大字'] : ['no', '不要用'];
+  return `<div class="pair" style="color:${f};background:${b}">${n}<small>${r.toFixed(1)} : 1 <span class="tag ${v[0]}">${v[1]}</span></small></div>`; }).join('');
+
+// ---------- icons ----------
+const I = {
+  shop: ['店面', 'SHOP', '<path d="M3 10l2-6h14l2 6M4 10v10h16V10M3 10h18M9 20v-6h6v6"/>'],
+  menu: ['菜單', 'MENU', '<path d="M5 3h14v18H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>'],
+  regs: ['常客', 'REGULARS', '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-4 3-6.5 6-6.5s6 2.5 6 6.5M16 5.5a3 3 0 010 5.6M18 14c2 .8 3 3 3 6"/>'],
+  exp: ['遠征', 'EXPEDITION', '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'],
+  friends: ['朋友', 'FRIENDS', '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/>'],
+  won: ['韓圜', 'WON', '<circle cx="12" cy="12" r="9"/><path d="M7.5 8l2 8 2.5-6 2.5 6 2-8M6.5 11.5h11"/>', 'mon'],
+  ticket: ['研習券', 'TICKET', '<path d="M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M9.5 7v10" stroke-dasharray="1.5 2.5"/><path d="M13 11h4M13 14h2.5"/>', 'mon'],
+  cup: ['飲料', 'DRINK', '<path d="M6.5 9h11l-1.5 12h-8z"/><path d="M5 9a7 4.5 0 0114 0z"/><path d="M13 9l2-6h2.5"/><path d="M7.3 15h9.4"/>'],
+  matcha: ['抹茶', 'MATCHA', '<path d="M3 12h18c0 5-4 8-9 8s-9-3-9-8z"/><path d="M15 3l-3.5 9M13.5 4.5l2.5 1"/>'],
+  milk: ['鮮奶', 'MILK', '<path d="M8 3h8v3l2 3v12H6V9l2-3z"/><path d="M6 9h12M8 6h8"/><path d="M9.5 14c1 1 4 1 5 0"/>'],
+  ice: ['冰塊', 'ICE', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/>'],
+  sugar: ['甜度', 'SWEET', '<path d="M3.5 13h7.5v7.5H3.5zM13 13h7.5v7.5H13zM8.2 4h7.5v7.5H8.2z"/><path d="M6 16h.01M16.5 17h.01M11.5 7.5h.01"/>'],
+  whisk: ['刷茶', 'WHISK', '<path d="M12 2.5v7"/><path d="M6 14.5c0-3 2.6-5 6-5s6 2 6 5c0 3.6-2.6 6.5-6 6.5s-6-2.9-6-6.5z"/><path d="M10 13.5v4.5M14 13.5v4.5"/>'],
+  receipt: ['收據', 'RECEIPT', '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/>'],
+  grade: ['評分', 'GRADE', '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'],
+  leaf: ['喚醒', 'AWAKEN', '<path d="M5 19C6 10 12 5 20 5c0 8-6 13-13 14"/><path d="M5 19l9-9"/>'],
+  timer: ['倒數', 'TIMER', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9.5 2h5"/>'],
+  order: ['ORDER', 'ORDER', '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M7 10.5c2-3 8-3 10 0-2 3-8 3-10 0z"/><circle cx="12" cy="10.5" r="1.2"/>', 'ord'],
+  alert: ['警報', 'ALERT', '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>', 'mon'],
+  lock: ['未解鎖', 'LOCKED', '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'],
+  pin: ['地點', 'SPOT', '<path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'],
+  gift: ['禮物', 'GIFT', '<path d="M4 11h16v10H4zM3 7.5h18V11H3zM12 7.5V21"/><path d="M12 7.5c-1.5-3.5-6-4-6-1.5s4.5 1.5 6 1.5c1.5 0 6 1 6-1.5s-4.5-2-6 1.5"/>'],
+  addf: ['加好友', 'ADD', '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-4 3-6.5 6-6.5s6 2.5 6 6.5M19 7v6M16 10h6"/>'],
+  bell: ['通知', 'NEWS', '<path d="M6 17v-6a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21.5h4"/>'],
+  check: ['完成', 'DONE', '<path d="M4 12.5l5 5L20 6"/>'],
+  back: ['返回', 'BACK', '<path d="M15 4l-8 8 8 8"/>'],
+  close: ['關閉', 'CLOSE', '<path d="M5 5l14 14M19 5L5 19"/>'],
+  set: ['設定', 'SETTINGS', '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/>'],
+};
+const sv = (p) => `<svg viewBox="0 0 24 24">${p}</svg>`;
+document.getElementById('iconGrid').innerHTML = Object.values(I).map(([zh, en, p, k]) =>
+  `<div class="ic ${k || ''}"><div class="v">${sv(p)}<div class="on">${sv(p)}</div><div class="inv">${sv(p)}</div></div>
+   <div class="v" style="height:70px"><div class="st">${sv(p)}</div></div><div class="nm">${zh}</div><div class="en">${en}</div></div>`).join('');
+
+document.fonts.ready.then(() => setTimeout(() => { window.__nav3dReady = true; }, 800));
+</script>
+</body></html>

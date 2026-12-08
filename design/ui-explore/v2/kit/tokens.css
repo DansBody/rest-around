@@ -1,0 +1,50 @@
+/* Refillit UI v2 design tokens (topic 5). Every mock links this file; change a value here, every screen follows.
+   Board: tokens.html?sec=scale|color|shape */
+:root{
+  /* type: 9 steps */
+  --fs-micro:10px; --fs-caption:12px; --fs-body:14px; --fs-label:16px; --fs-title:20px;
+  --fs-head:28px; --fs-display:44px; --fs-hero:76px; --fs-poster:160px;
+  --zh:"Noto Sans TC",sans-serif;
+
+  /* base */
+  --ink:#17120F; --ink-2:#3A332D; --night:#0E0B09;
+  --white:#FFFFFF; --foam:#FAF8F3; --oat:#ECE7DE; --paper-line:#E2DCD1; --paper-track:#D8D1C5;
+  --roast-l:#B5AEA3; --roast:#8C847A; --roast-d:#6E655C; --kraft:#C9A77B;
+  /* accent: matcha is the only UI accent, coral only for money and alerts */
+  --matcha:#A8BC72; --matcha-d:#7E9450; --coral:#FF6B4A;
+  /* Order layer (CRT) */
+  --order:#5E6B78; --order-mid:#3B4652; --order-d:#2B333C; --order-deep:#1E252C; --order-glow:#BFD3E6;
+  /* guest signature colours: only on their own card, cut-in, awakening */
+  --sky:#8CC8EE; --sky-d:#4E93C4; --orange:#D9772B; --cherry:#C8434B; --mustard:#D9B13B; --lavender:#A99BD3;
+  /* drink tints for menu cards */
+  --tint-matcha:#DDE6C4; --tint-cherry:#F6D5D8; --tint-kraft:#E7D6C0;
+
+  /* ink lines */
+  --line-hair:1.5px;   /* receipt rules, dashed separators */
+  --line-s:2px;        /* chips, pills, small tags */
+  --line:3px;          /* cards, buttons, stickers */
+  --line-l:4px;        /* main button, big panels */
+  /* hard shadows, never blurred */
+  --sh-s:3px 3px 0 var(--ink);   /* small cards, tags */
+  --sh:5px 5px 0 var(--ink);     /* main cards, buttons */
+  --sh-l:8px 8px 0 #000;         /* selected only */
+  --sh-lip:0 3px 0 var(--ink);   /* pressable bottom lip */
+  --glow-coral:0 0 8px var(--coral);
+  /* white sticker edge (filter) */
+  --edge:drop-shadow(2.5px 0 0 var(--white)) drop-shadow(-2.5px 0 0 var(--white)) drop-shadow(0 2.5px 0 var(--white)) drop-shadow(0 -2.5px 0 var(--white));
+  /* outlined display text: thin ink line + offset layers (Y2K magazine echo, picked 2026-12-08).
+     Everyday screens echo in ink + matcha only; a .guest scope (awakening, a guest's own card) swaps in that guest's colour.
+     em-based so big and small titles keep the same proportion; max() keeps small ones visible */
+  --echo-line:2px;
+  --echo-c:var(--matcha); --echo-c2:var(--matcha-d);
+}
+/* --echo is declared where the colours are set, so a .guest scope re-resolves it with its own colours */
+:root,.guest{
+  --echo:max(2px,.025em) max(2px,.025em) 0 var(--ink), max(4px,.04em) max(4px,.04em) 0 var(--echo-c),
+         max(6px,.065em) max(6px,.065em) 0 var(--ink), max(8px,.08em) max(8px,.08em) 0 var(--echo-c2);
+  --echo-note:drop-shadow(2px 2px 0 var(--echo-c)) drop-shadow(2px 2px 0 var(--echo-c2));
+}
+/* guest colour scope: <section class="guest" style="--guest:var(--sky);--guest-d:var(--sky-d)"> */
+.guest{--echo-c:var(--guest);--echo-c2:var(--guest-d)}
+.echo{-webkit-text-stroke:var(--echo-line) var(--ink);paint-order:stroke fill;text-shadow:var(--echo)}
+svg text.echo-note{stroke-width:3px;filter:var(--echo-note)}
