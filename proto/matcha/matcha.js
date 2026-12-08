@@ -21,6 +21,13 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// A short buzz: the native Taptic Engine inside the iOS app (Capacitor Haptics), the Vibration API elsewhere
+// (Safari on iPhone has none, so the browser stays silent there).
+const buzz = (ms, style = 'MEDIUM') => {
+  const h = window.Capacitor?.Plugins?.Haptics;
+  if (h) h.impact({ style }).catch(() => {});
+  else navigator.vibrate?.(ms);
+};
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const q = new URLSearchParams(location.search);
 // the labels are drawn into canvases with the house face, so wait for it (but not forever)
@@ -1003,7 +1010,7 @@ const ST = {
           if (S.kickT <= 0) {
             S.kickT = rand(0.55, 1.0); const k = rand(9, 17);
             S.creep += k; S.jolt = 1;
-            Sound.burst(0.1, 420, 1.6, 0.22); navigator.vibrate?.(12);
+            Sound.burst(0.1, 420, 1.6, 0.22); buzz(12, k > 13 ? 'HEAVY' : 'MEDIUM');
             $('#pour .track').classList.remove('kick'); void $('#pour .track').offsetWidth; $('#pour .track').classList.add('kick');
           }
           // pulled down past the start the bowl stays up; it just stops tipping

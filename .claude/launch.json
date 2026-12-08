@@ -134,6 +134,37 @@
         "8134"
       ],
       "port": 8134
+    },
+    {
+      "name": "refillit-merged",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tools/devserver.py",
+        "8160"
+      ],
+      "port": 8160
+    },
+    {
+      "name": "refillit-solo",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tools/devserver.py",
+        "8170"
+      ],
+      "port": 8170
+    },
+    {
+      "name": "phone-tailscale",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8180",
+        "--bind",
+        "100.81.32.94"
+      ],
+      "port": 8180,
+      "url": "http://100.81.32.94:8180"
     }
   ]
 }
