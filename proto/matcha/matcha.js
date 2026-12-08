@@ -13,6 +13,12 @@
 //           screen's edge). Drag down to drop the glass and the bowl through hatches into the stash, drag up once it
 //           reads CLEAR. A finger already working keeps working (greed); hidden foam goes flat. Caught = suspicion up,
 //           the drink still scores. ?sweep=1 every drink, ?sweep=0 never (CORE_DIRECTION.md 四之二 藏碗)
+//   inspect now and then the inspector orders Order's standard drink: same stations, rules turned round (exact counts,
+//           premix stirred slowly without foam, pour any way, lid, shake it even, seal sticker); layers or foam left
+//           in it are "personality". PASS / WARN / FLAG moves suspicion. ?inspect=1 every drink, ?inspect=0 never
+//   berry   草莓牛奶 (딸기라떼), about 4 guest orders in 10 (?drink=berry / matcha forces it): drop 4 berries in from the
+//           bowl, syrup, then press the muddler down (each full press squashes; 多果粒 3-5, 綿密 8-11), ice, and pour the
+//           milk slowly (the flow slider's green) so the red stays under the white; too fast and it bleeds pink
 // Steps don't advance by themselves: swipe left for the next one, right to go back and fix something (the › pulses
 // once the ticket's target is met). Scored per detail against the ticket; the guest says something about the worst one.
 import * as THREE from 'three';
@@ -34,6 +40,7 @@ const buzz = (ms, style = 'MEDIUM') => {
 };
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const q = new URLSearchParams(location.search);
+const UI_OLD = q.get('ui') === 'old';
 // the labels are drawn into canvases with the house face, so wait for it (but not forever)
 await Promise.race([document.fonts.load('900 40px "Refillit Grotesk"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 
@@ -41,6 +48,11 @@ await Promise.race([document.fonts.load('900 40px "Refillit Grotesk"'), new Prom
 const ICE = [{ k: '去冰', n: 0 }, { k: '少冰', n: 4 }, { k: '正常冰', n: 7 }, { k: '多冰', n: 10 }];
 const SWEET = [{ k: '無糖', n: 0 }, { k: '微糖', n: 1 }, { k: '半糖', n: 2 }, { k: '全糖', n: 4 }];
 const STRENGTH = [{ k: '淡', g: 2 }, { k: '標準', g: 3 }, { k: '濃', g: 4 }];
+// 草莓牛奶 (딸기라떼): the fruit is muddled in the glass, so how many presses is the guest's choice: a few leave chunks,
+// many make it smooth. The berries per glass are the house recipe, not an option
+const PULP = [{ k: '多果粒', lo: 3, hi: 5 }, { k: '綿密', lo: 8, hi: 11 }];
+const BERRY_N = 4;
+const DRINK = q.get('drink');   // ?drink=berry / ?drink=matcha forces the guest drinks' kind
 const GUESTS = [
   { who: '智妍', tag: '熟客', line: '老樣子，但今天想換個口味。' },
   { who: '隔壁大樓的維修員', tag: '熟客', line: '快一點，休息時間只有十分鐘。' },
@@ -318,13 +330,23 @@ blob(6.5, glassG, 0.32);
 // outline passes see the same shape); coloured in layers by height
 const liquidU = {
   uSyrupTop: { value: 0 }, uMilkTop: { value: 99 }, uTop: { value: 0 }, uMix: { value: 0 }, uFoam: { value: 0 }, uHasMatcha: { value: 0 },
+  uUni: { value: 0 }, uUniC: { value: new THREE.Color('#b8bda6') },   // the standard drink shaken even: one flat colour
+  uBerry: { value: 0 },   // strawberry milk: the bottom layer is the muddled fruit, and a fast pour bleeds it pink upward
   uMilk: { value: new THREE.Color('#f5f2ea') }, uMatcha: { value: new THREE.Color('#7f9e45') }, uSyrupC: { value: new THREE.Color('#d39a4c') }, uFoamC: { value: new THREE.Color('#c7da8e') },
 };
 const liquidMat = toon('#ffffff', {
   uniforms: liquidU, emit: 0.08, gloss: 0.5,
-  decl: 'uniform float uSyrupTop, uMilkTop, uTop, uMix, uFoam, uHasMatcha; uniform vec3 uMilk, uMatcha, uSyrupC, uFoamC;',
+  decl: 'uniform float uSyrupTop, uMilkTop, uTop, uMix, uFoam, uHasMatcha, uUni, uBerry; uniform vec3 uMilk, uMatcha, uSyrupC, uFoamC, uUniC;',
   body: `float y = vLP.y; vec3 col = uMilk;
-    col = mix(uSyrupC, col, smoothstep(uSyrupTop - 0.12, uSyrupTop + 0.12, y));
+    if (uBerry > 0.5) {
+      float ang = atan(vLP.z, vLP.x);
+      float n = sin(ang * 4.0 + uTime * 0.3) * 0.5 + sin(ang * 9.0 - y * 1.3 + uTime * 0.2) * 0.3 + sin(ang * 15.0 + y * 2.7) * 0.2;
+      float w = 0.1 + uMix * 2.2;
+      float e = uSyrupTop + n * (0.06 + w * 0.5);
+      float red = 1.0 - smoothstep(e - 0.1, e + w, y);
+      float bleed = uMix * (1.0 - smoothstep(uSyrupTop, uSyrupTop + 1.5 + uMix * 9.0, y));
+      col = mix(mix(uMilk, mix(uMilk, uSyrupC, 0.38), bleed), uSyrupC, red);
+    } else col = mix(uSyrupC, col, smoothstep(uSyrupTop - 0.12, uSyrupTop + 0.12, y));
     if (uHasMatcha > 0.5) {
       float ang = atan(vLP.z, vLP.x);
       float n = sin(ang * 3.0 + uTime * 0.4) * 0.5 + sin(ang * 7.0 - y * 1.7 + uTime * 0.25) * 0.3 + sin(ang * 13.0 + y * 3.1) * 0.2;
@@ -335,6 +357,7 @@ const liquidMat = toon('#ffffff', {
       wisp *= smoothstep(uMilkTop - 5.0 * uMix - 0.3, uMilkTop, y);
       t = max(t, wisp * 0.6);
       col = mix(col, uMatcha, t);
+      col = mix(col, uUniC, uUni);
       col = mix(col, uFoamC, smoothstep(uTop - 0.5, uTop - 0.05, y) * uFoam);
     }
     base = col;`,
@@ -359,6 +382,19 @@ add(new THREE.CylinderGeometry(4.0, 4.3, 0.5, 48, 1, true).translate(0, 0.65, 0)
 lid.renderOrder = 5; noShadow(lid);
 const straw = add(new THREE.CylinderGeometry(0.42, 0.42, 21, 16).translate(0, 10.5, 0), toon(PAL.espresso, { gloss: 0.8 }), inGlass);
 straw.rotation.z = -0.12;
+// Order's seal sticker (the standard drink's last step): dragged onto the middle of the lid
+const LID_TOP = GLASS_Y + G.rim + 0.05 + 0.47;
+const stickerTex = canvasTex(256, 256, (x, w, h) => {
+  x.clearRect(0, 0, w, h); x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 26); x.fillStyle = '#f4f6f6'; x.fill();
+  x.lineWidth = 8; x.strokeStyle = '#2b3437'; x.stroke();
+  x.fillStyle = '#2b3437'; x.fillRect(28, 28, w - 56, 70);
+  x.fillStyle = '#9fe8ff'; x.font = '700 50px "Courier New", monospace'; x.textAlign = 'center'; x.fillText('ORDER', w / 2, 80);
+  x.fillStyle = '#2b3437'; x.font = '700 38px "Courier New", monospace'; x.fillText('STD-07', w / 2, 150);
+  x.font = '900 46px "Refillit Grotesk", sans-serif'; x.fillText('✓ 已檢', w / 2, 212);
+});
+const sticker = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: stickerTex, transparent: true, depthWrite: false }));
+sticker.renderOrder = 6; sticker.visible = false; scene.add(sticker); fxList(sticker);
+const STICKER_REST = V3(8.5, LID_TOP + 1.2, 3.5);
 
 // ---------------------------------------------------------------- ice
 const iceGeo = rb(2.1, 2.1, 2.1, 0.5, 2);
@@ -448,20 +484,28 @@ const BOTTLE_S = 0.7, MOUTH_Y = 13.6 * BOTTLE_S;
 const BOTTLE_SPOTS = [[V3(6.6, MOUTH_Y, 4.2), V3(22, MOUTH_Y, 5)], [V3(10.4, MOUTH_Y, -0.6), V3(26, MOUTH_Y, 0)], [V3(14.2, MOUTH_Y, 4.2), V3(30, MOUTH_Y, 5)]];
 const MILK_HAND = V3(7.4, MOUTH_Y + 7.4, 2.6);   // a tapped bottle comes up to here: in your hand, ready to tip
 const MILK_POUR = V3(2.4, 17.2, 0.4);
+// the hard pour: ~110 px of drag tips it all the way, and full tilt fills ~6 cm a second (faster over ice)
+const MILK_DRAG = 110, MILK_RATE = 5.2;
+const SWAP_AT = V3(MILK_HAND.x + 3.2, MILK_HAND.y - 0.8, MILK_HAND.z);   // the 「換一瓶」 button, beside the bottle in hand
 const BOTTLES = MILKS.map((mk, i) => {
   const g = new THREE.Group(); scene.add(g);   // the pivot is the bottle's mouth
   const inner = new THREE.Group(); inner.position.y = -MOUTH_Y; inner.scale.setScalar(BOTTLE_S); inner.rotation.y = Math.PI; g.add(inner);
   // the label wraps the whole bottle: the word sits in the middle of the strip (squeezed back to true proportions)
   // and the bottle is turned so that middle faces the counter's front
-  const label = canvasTex(512, 128, (x, w, h) => {
-    x.fillStyle = mk.label; x.fillRect(0, 0, w, h); x.fillStyle = '#17120F'; x.textAlign = 'center';
-    x.save(); x.translate(w / 2, 0); x.scale(0.72, 1);
-    x.font = '900 64px "Refillit Grotesk", sans-serif'; x.fillText(mk.word, 0, 74);
-    x.font = '700 20px "Refillit Grotesk", sans-serif'; x.fillText(mk.en, 0, 106);
+  // a tall band in the milk's colour with a cream panel on the front: the word as big and dark as the band allows (it
+  // has to read through the pixel mode at the counter's distance). The canvas wraps the whole bottle (512 px round
+  // ~19.7 cm, 256 px up 6 cm), so the text is squeezed 0.61 across to come out square
+  const label = canvasTex(512, 256, (x, w, h) => {
+    x.fillStyle = mk.label; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#FAF8F3'; x.beginPath(); x.roundRect(w / 2 - 92, 14, 184, h - 28, 16); x.fill();
+    x.fillStyle = '#17120F'; x.textAlign = 'center';
+    x.save(); x.translate(w / 2, 0); x.scale(0.61, 1);
+    x.font = '900 128px "Refillit Grotesk", sans-serif'; x.fillText(mk.word, 0, 158);
+    x.font = '800 30px "Refillit Grotesk", sans-serif'; x.fillText(mk.en, 0, 216);
     x.restore();
   });
   add(lathe([[0, 0], [2.9, 0], [3.1, 0.5], [3.1, 8.2], [2.0, 10.6], [1.35, 12.2], [1.45, 13.6], [1.1, 13.6], [0, 13.0]], 36), toon(mk.c, { gloss: 0.9 }), inner);
-  add(new THREE.CylinderGeometry(3.14, 3.14, 3.6, 36, 1, true).translate(0, 4.4, 0), toon('#ffffff', { map: label }), inner);
+  add(new THREE.CylinderGeometry(3.14, 3.14, 6.0, 36, 1, true).translate(0, 4.5, 0), toon('#ffffff', { map: label, gloss: 0.3 }), inner);
   add(new THREE.TorusGeometry(1.3, 0.22, 8, 24).rotateX(Math.PI / 2).translate(0, 13.5, 0), toon(mk.label, { gloss: 0.5 }), inner);   // a coloured ring at the mouth
   const [ready, home] = BOTTLE_SPOTS[i];
   g.position.copy(home);
@@ -477,6 +521,51 @@ function stream(color) {
 }
 BOTTLES.forEach((b) => { b.stream = stream(MILKS[b.i].c); });
 const syrupStream = stream('#d39a4c'), matchaStream = stream('#7f9e45'), waterStream = stream('#dfeef4');
+
+// ---------------------------------------------------------------- strawberries and the muddler (草莓牛奶)
+// Real 딸기라떼: hulled berries in the glass with sugar, muddled with a wooden muddler, ice, then milk poured slowly
+// over the ice so the red stays under the white. Kept: berries in, the presses, the slow pour. Cut: hulling, the 딸기청
+// left overnight, measuring
+const berrySeeds = canvasTex(128, 128, (x, w, h) => {
+  x.fillStyle = '#d93445'; x.fillRect(0, 0, w, h); x.fillStyle = '#f6d36b';
+  for (let i = 0; i < 70; i++) { const px = (i * 37) % w + (i % 3) * 3, py = ((i * 53) % h); x.fillRect(px, py, 3, 4); }
+});
+const berryGeo = lathe([[0, 0], [0.32, 0.18], [0.66, 0.62], [0.9, 1.22], [0.88, 1.7], [0.6, 2.02], [0, 2.1]], 18).translate(0, -1.05, 0);
+const berryMat = toon('#ffffff', { map: berrySeeds, gloss: 1.1 });
+const calyxMat = toon('#5d8a3a', { side: THREE.DoubleSide });
+const calyxGeo = new THREE.ConeGeometry(0.85, 0.32, 6, 1, true).translate(0, 1.1, 0);
+function strawberry() {
+  const g = new THREE.Group(); g.userData.berry = true;
+  add(berryGeo, berryMat, g); add(calyxGeo, calyxMat, g);
+  g.rotation.set(Math.PI + rand(-0.4, 0.4), rand(0, 6), rand(-0.4, 0.4));   // point up, calyx down, the way they sit in a bowl
+  return g;
+}
+const berryBowl = new THREE.Group(); scene.add(berryBowl);
+add(lathe([[0, 0], [2.2, 0], [3.6, 1.6], [4.0, 2.7], [3.75, 2.75], [3.35, 1.8], [2.0, 0.45], [0, 0.45]], 36), toon('#f3efe8', { gloss: 0.8, side: THREE.DoubleSide }), berryBowl);
+for (let i = 0; i < 7; i++) {
+  const b = strawberry(), a = i * 0.9 + rand(0, 0.4), r = i < 5 ? 2.0 : 0.6;
+  b.position.set(Math.cos(a) * r, 1.6 + (i < 5 ? 0 : 0.9), Math.sin(a) * r); berryBowl.add(b);
+}
+blob(4.2, berryBowl);
+const BERRY_HOME = V3(7.8, 0, 28), BERRY_USE = V3(7.8, 0, 1.5);
+const berryTop = () => berryBowl.position.clone().add(V3(0, 2.8, 0));
+berryBowl.position.copy(BERRY_HOME);
+// where berries settle in the glass: a ring on the bottom, then a second tier
+const BERRY_SLOTS = [];
+for (let i = 0; i < 7; i++) { const a = i * 1.57 + (i >= 4 ? 0.8 : 0), r = i < 4 ? 1.45 : i < 6 ? 1.2 : 0; BERRY_SLOTS.push(V3(Math.cos(a) * r, G.base + 0.85 + (i >= 4 ? 1.3 : 0), Math.sin(a) * r)); }
+// the muddler: a wooden rod with a flat, ridged foot. Its origin is the foot
+const muddler = new THREE.Group(); scene.add(muddler);
+{
+  const wood = toon('#c9935a', { gloss: 0.5 }), foot = toon('#9a6438', { gloss: 0.4 });
+  add(new THREE.CylinderGeometry(0.5, 0.62, 19, 16).translate(0, 10.8, 0), wood, muddler);
+  add(new THREE.CylinderGeometry(0.95, 0.9, 1.3, 20).translate(0, 0.65, 0), foot, muddler);
+  for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.92, 0.09, 6, 20).rotateX(Math.PI / 2).translate(0, 0.25 + i * 0.28, 0), foot, muddler);
+}
+const MUD_HOME = V3(30, 0, -3), MUD_UP = GLASS_Y + G.rim + 2.5;
+// real 딸기라떼 is milk to just under the rim (no shot on top to fill it, unlike the matcha). The ice is the cushion:
+// the milk goes in hard over it and the red stays down, so the pour is one quick fill and stopping on the line
+const BERRY_MARK = 13.0, BERRY_RATE = 1.15;
+muddler.position.copy(MUD_HOME); muddler.visible = false;
 
 // ---------------------------------------------------------------- the matcha station: scale, bowl, sifter, kettle, whisk
 const B = V3(44, 0, -2);
@@ -725,6 +814,7 @@ const VIEWS = {
   milkPour: { t: V3(3.2, 10.6, 0), dir: V3(0.12, 0.3, 1), w: 8.2, h: 10 },   // a bottle in hand: low and close, the mark at eye level
   bowl: { t: V3(B.x, 4.5, B.z + 0.5), dir: V3(0, 1.35, 0.85), w: 10.5, h: 9 },
   result: { t: V3(0, 2.5, 0), dir: V3(0, 0.38, 1), w: 10, h: 15 },
+  lidTop: { t: V3(3.5, 14.5, 1), dir: V3(0, 1.5, 0.8), w: 9, h: 9 },   // the seal sticker: looking down on the lid
 };
 let view = 'glass';
 const camPos = V3(0, 40, 60), camT = V3(0, 9, 0), want = V3(), wantT = V3();
@@ -757,10 +847,32 @@ function runAnims(dt) {
 
 // ---------------------------------------------------------------- the drink's state
 let S;
+// The inspector (CORE_DIRECTION.md 巡檢員的標準飲料): the opening's vending-machine drink to a fixed CRT spec, the rules
+// turned round: no layers (shake it to one flat grey-green), no foam, the premix dissolved by slow stirring, Order's seal
+// sticker last, tighter tolerances. Good craft is the tell. The first one comes on the third drink, then every 4-6.
+const INSPECT = q.get('inspect');   // ?inspect=1 every drink, ?inspect=0 never
+const INSPECTOR = { who: '巡檢機器人 R-7', tag: '秩序', line: '標準飲料一杯。請依規格製作。' };
+function planInspect() {
+  if (INSPECT === '0') return false;
+  if (INSPECT === '1') return true;
+  if (!stats.insp) return stats.n >= 2;
+  return stats.sinceInsp >= 6 || (stats.sinceInsp >= 4 && Math.random() < 0.4);
+}
+// which drink a guest orders: the first is always the matcha (learn the counter), then strawberry milk about 4 in 10
+function pickKind() {
+  if (DRINK === 'berry' || DRINK === 'matcha') return DRINK;
+  return stats.n === 0 ? 'matcha' : Math.random() < 0.4 ? 'berry' : 'matcha';
+}
 function newDrink() {
+  const std = planInspect(), kind = std ? 'std' : pickKind(), berry = kind === 'berry';
   return {
-    order: { guest: pick(GUESTS), ice: pick(ICE), sweet: pick(SWEET), strength: pick(STRENGTH), milk: pickMilkOrder() },
-    milkAmt: MILKS.map(() => 0), bottle: null, milkY0: null, tap: null,
+    std, kind,
+    order: std ? { guest: INSPECTOR, ice: { k: '標準', n: 5 }, sweet: { k: '標準', n: 2 }, strength: { k: '預混', g: 2.5 }, milk: [{ i: 0, p: 1 }] }
+      : berry ? { guest: pick(GUESTS), ice: pick(ICE), sweet: pick(SWEET), pulp: pick(PULP), berries: BERRY_N, milk: [{ i: pickMilk(), p: 1 }] }
+      : { guest: pick(GUESTS), ice: pick(ICE), sweet: pick(SWEET), strength: pick(STRENGTH), milk: pickMilkOrder() },
+    berries: 0, glassBerries: [], spilledBerry: 0, crush: 0, juice: 0, iceLift: 0,
+    uni: 0, sfoam: 0, revT: 0, stuck: null, stickerOff: null, overShake: false,
+    milkAmt: MILKS.map(() => 0), glugT: 0, glugK: 0, bottle: null, milkY0: null, tap: null,
     step: 0, t0: performance.now(), busy: false,
     ice: 0, spilledIce: 0, scoopCubes: [], glassCubes: [], fillT: 0, held: null, falling: 0, autoT: 0, lift: 0, trailT: 0,
     pumps: 0, syrupH: 0, press: 0, armed: true, drip: 0, ptr: null, tiltIn: 0, shakeV: 0, shakeX: 0, lastX: 0, lastT: 0,
@@ -769,13 +881,20 @@ function newDrink() {
     water: false, splashT: 1, bubT: 1, ambT: 1, foam: 0, clump: 1, whiskLast: null, whiskV: V3(), revs: [], lastDir: V3(),
     matchaLeft: 1, milkTop: null, mix: 0, dy: 0, creep: 0, lifted: false, kickT: 0, jolt: 0, pourT: 0, zoneT: 0, tilt: 0, rate: 0, dragY0: 0,
     sealed: false, cue: false, layerDone: false, fast: FAST, wrongMilk: false,
-    patrol: planPatrol(), scan: null, patrolRes: null, hidT: 0, foamLost: 0,
+    patrol: std ? null : planPatrol(berry ? PATROL_WB : PATROL_W), scan: null, patrolRes: null, hidT: 0, foamLost: 0,
   };
 }
 const iceFrac = () => Math.min(S.ice, 12) / 12;
 const dispK = () => 1 + 0.45 * iceFrac();   // the ice displaces: the level rises faster over more of it
 
 function matchaColors() {
+  if (S.std) {   // Order's premix: grey-green, the colour gone out of it
+    liquidU.uMatcha.value.set('#76826a'); liquidU.uFoamC.value.set('#c5cabb');
+    bowlU.uDark.value.set('#66705c'); bowlU.uBright.value.set('#9aa38c'); bowlU.uFoamC.value.set('#b7bdab');
+    mound.material.uniforms.uColor.value.set('#8d977f'); powder.material.color.set('#9aa38c');
+    return;
+  }
+  mound.material.uniforms.uColor.value.set('#7f9c3f'); powder.material.color.set('#8fb24a');
   const c = clamp((S.grams - 2) / 2, -0.4, 1.3);
   const L = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), clamp(c, 0, 1)).multiplyScalar(c < 0 ? 1 + -c * 0.5 : 1 - Math.max(0, c - 1) * 0.4);
   liquidU.uMatcha.value.copy(L('#8fb04a', '#4a6a22'));
@@ -797,26 +916,60 @@ function syncLiquid() {
   if (mt > 0) { liquidU.uMilk.value.setRGB(0, 0, 0); S.milkAmt.forEach((a, i) => liquidU.uMilk.value.add(tmpC.set(MILKS[i].c).multiplyScalar(a / mt))); }
   else liquidU.uMilk.value.set(MILKS[S.order.milk[0].i].c);
   liquidU.uMilkTop.value = S.milkTop ?? 99; liquidU.uHasMatcha.value = S.milkTop == null ? 0 : 1;
-  liquidU.uMix.value = S.mix; liquidU.uFoam.value = S.foam * 0.9;
+  liquidU.uMix.value = S.mix; liquidU.uFoam.value = Math.min(1, S.foam * 0.9 + S.sfoam);
+  liquidU.uUni.value = S.std ? smooth(clamp(S.uni, 0, 1)) : 0;
+  if (S.std) liquidU.uUniC.value.copy(liquidU.uMilk.value).lerp(liquidU.uMatcha.value, 0.72);
+  // the bottom layer: syrup gold until the fruit's juice takes it over, deep red with chunks, brighter once smooth
+  const berry = S.kind === 'berry';
+  liquidU.uBerry.value = berry ? 1 : 0;
+  liquidU.uSyrupC.value.set('#d39a4c');
+  if (berry && S.juice > 0) liquidU.uSyrupC.value.lerp(tmpC.set('#b3223a').lerp(tmpC2.set('#dc4a60'), clamp(S.crush / 10, 0, 1)), S.juice / (S.juice + S.pumps * 0.24));
 }
+const tmpC2 = new THREE.Color();
 
 // ---------------------------------------------------------------- the steps
-const STEPS = [
-  { id: 'ice', label: '冰塊', chip: 'ice', view: 'glass', hint: () => S.order.ice.n ? `從冰桶抓一顆冰，對準杯口放開 · 要 ${S.order.ice.n} 顆` : '這杯去冰 · 直接往左滑', next: '冰塊好了' },
-  { id: 'syrup', label: '甜度', chip: 'sweet', view: 'glass', hint: () => S.order.sweet.n ? `往下拉幫浦，拉到底算一下 · 要 ${S.order.sweet.n} 下` : '這杯無糖 · 直接往左滑', next: '甜度好了' },
-  { id: 'milk', label: '牛奶', chip: 'milk', view: 'milk', hint: () => { const m = S.order.milk, w = (x) => MILKS[x.i].word; return m.length === 1 ? `點「${w(m[0])}」拿起來，再往上拖倒，拖越高倒越快 · 倒到標誌上緣` : `先拿「${w(m[0])}」倒到虛線，再換「${w(m[1])}」倒到標誌上緣`; }, next: '牛奶好了' },
-  { id: 'sift', label: '抹茶粉', chip: 'matcha', view: 'bowl', hint: () => `按住篩子左右甩，甩越快粉越多 · 要 ${S.order.strength.g} g`, next: '粉量好了' },
-  { id: 'whisk', label: '刷茶', chip: 'matcha', view: 'bowl', hint: '在碗裡快速來回刷（畫 M 字）· 刷到 100%', next: '刷好了' },
-  { id: 'layer', label: '分層', chip: null, view: 'glass', hint: '往上拖把碗拿起來 · 右邊的圓點就是碗，它會一直往上飄，往下拉把它壓在綠色區', next: null },
-  { id: 'seal', label: '封杯', chip: null, view: 'glass', hint: '把蓋子往下拖，蓋上杯子', next: null },
+let STEPS;
+const STEPS_N = [
+  { id: 'ice', label: '冰塊', chip: 'ice', view: 'glass', hint: () => S.order.ice.n ? '從冰桶抓冰，丟進杯口' : '這杯去冰', next: '冰塊好了' },
+  { id: 'syrup', label: '甜度', chip: 'sweet', view: 'glass', hint: () => S.order.sweet.n ? '往下拉幫浦，拉到底算一下' : '這杯無糖', next: '甜度好了' },
+  { id: 'milk', label: '牛奶', chip: 'milk', view: 'milk', hint: () => { const m = S.order.milk, w = (x) => MILKS[x.i].word; return m.length === 1 ? `點「${w(m[0])}」拿起來` : `「${w(m[0])}」到虛線，再換「${w(m[1])}」`; }, next: '牛奶好了' },
+  { id: 'sift', label: '抹茶粉', chip: 'matcha', view: 'bowl', hint: () => `按住篩子左右甩 · 看秤到 ${S.order.strength.g} g`, next: '粉量好了' },
+  { id: 'whisk', label: '刷茶', chip: 'matcha', view: 'bowl', hint: '在碗裡快速來回刷（M 字）', next: '刷好了' },
+  { id: 'layer', label: '分層', chip: null, view: 'glass', hint: '往上拖倒，圓點壓在綠區', next: null },
+  { id: 'seal', label: '封杯', chip: null, view: 'glass', hint: '把蓋子往下拖', next: null },
 ];
+// the same stations, Order's way round
+const STEPS_STD = [
+  { id: 'ice', label: '冰塊', chip: 'ice', view: 'glass', hint: '規格：冰 5 顆' },
+  { id: 'syrup', label: '糖漿', chip: 'sweet', view: 'glass', hint: '規格：糖漿 2 下' },
+  { id: 'milk', label: '牛奶', chip: 'milk', view: 'milk', hint: '規格：鮮乳到標誌上緣' },
+  { id: 'sift', label: '預混粉', chip: 'matcha', view: 'bowl', hint: '規格：預混粉 2.5 g' },
+  { id: 'whisk', label: '攪溶', chip: 'matcha', view: 'bowl', hint: '慢慢畫圈攪溶，別起泡' },
+  { id: 'layer', label: '倒入', chip: null, view: 'glass', hint: '往上拖，倒進杯子' },
+  { id: 'seal', label: '封蓋', chip: null, view: 'glass', hint: '把蓋子往下拖' },
+  { id: 'shake', label: '搖勻', chip: null, view: 'glass', hint: '按住杯子左右甩，別太用力' },
+  { id: 'sticker', label: '封條', chip: null, view: 'lidTop', hint: '封條拖到蓋子正中央' },
+];
+// 草莓牛奶: berries in, sugar, muddle, ice, a slow milk pour, lid
+const STEPS_B = [
+  { id: 'berry', label: '草莓', chip: 'matcha', view: 'glass', hint: '從碗裡抓草莓，丟進杯口', next: '草莓好了' },
+  STEPS_N[1],
+  { id: 'muddle', label: '搗', chip: 'matcha', view: 'glass', hint: '往下拉搗棒，壓到底算一下', next: '搗好了' },
+  STEPS_N[0],
+  { id: 'milk', label: '牛奶', chip: 'milk', view: 'milk', hint: () => `點「${MILKS[S.order.milk[0].i].word}」拿起來`, next: '牛奶好了' },
+  STEPS_N[6],
+];
+STEPS = STEPS_N;
 const cur = () => STEPS[S.step];
 const hintOf = (st) => (typeof st.hint === 'function' ? st.hint() : st.hint);
 
 const ST = {
   ice: {
     // pick cubes straight out of the bucket and drop them into the glass, one at a time
-    enter() { scoop.visible = false; if (!S.order.ice.n) toast('這杯去冰'); },
+    enter() {
+      scoop.visible = false; if (!S.order.ice.n) toast('這杯去冰');
+      if (!S.ice) S.iceLift = S.kind === 'berry' && S.berries ? Math.max(0.5, S.syrupH * 0.7) : 0;   // the ice sits on the fruit
+    },
     down(e) {
       if (S.held || !nearOnScreen(e, BUCKET_TOP, 7.5)) return;
       const c = iceCube(); scene.add(c);
@@ -871,14 +1024,15 @@ const ST = {
     leave() { syrupStream.set(V3(), 0, 0); moveTo(pump, PUMP_HOME, 0, 0.35); },
   },
   milk: {
-    // three bottles come out. Tap one to take it in your hand (tap another to swap, tap it again to put it back), then
-    // drag up anywhere to pour: the higher you drag, the further it tips. A blend is two bottles, one after the other
+    // three bottles come out. Tap one to take it in your hand, then drag up anywhere and pour hard: a real milk pour
+    // over ice is one quick glug to the line, nothing to nurse. The 「換一瓶」 button by the bottle puts it back (so does
+    // a tap on it, or a tap on another bottle). A blend is two bottles, one after the other
     enter() {
       BOTTLES.forEach((b) => { b.sh.visible = false; moveTo(b.g, b.ready, 0, 0.3 + b.i * 0.07); });
       S.bottle = null; S.flow = 0;
       if (S.milkY0 == null) S.milkY0 = S.level;   // where the milk starts: the blend's split is measured from here
       const m = S.order.milk;
-      showSplit(m.length > 1 ? S.milkY0 + m[0].p * (G.mark - S.milkY0) : null);
+      showSplit(m.length > 1 ? S.milkY0 + m[0].p * (G.mark - S.milkY0) : S.kind === 'berry' ? BERRY_MARK : null);
     },
     down(e) {
       if (BOTTLES.some((b) => b.g.userData.moving)) return;
@@ -895,51 +1049,56 @@ const ST = {
         if (S.bottle != null) moveTo(BOTTLES[S.bottle].g, BOTTLES[S.bottle].ready, 0, 0.26);
         S.bottle = hit.i; S.flow = 0; moveTo(hit.g, MILK_HAND, 0, 0.28); view = 'milkPour';
         Sound.ping(900, 0.05, 0.1);
-        hint(`拿著「${MILKS[hit.i].word}」· 往上拖倒，拖越高倒越快 · ${S.order.milk.length > 1 ? '倒到虛線再點瓶子放回換瓶' : '倒到標誌上緣'}`);
+        hint(!S.order.milk.some((x) => x.i === hit.i) ? `這杯要${milkName(S.order.milk)}，按「換一瓶」`
+          : S.order.milk.length > 1 ? '往上拖大口倒，到虛線換瓶' : S.kind === 'berry' ? '往上拖大口倒，到虛線就停' : '往上拖大口倒，到標誌上緣');
         return;
       }
       if (S.bottle == null) return;
       S.holding = true; S.dragY0 = e.clientY; S.tiltIn = 0;
       S.tap = hit ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;   // a tap on the one in hand puts it down
     },
-    move(e) { if (S.holding) S.tiltIn = clamp((S.dragY0 - e.clientY) / 160, 0, 1); },
+    move(e) { if (S.holding) S.tiltIn = clamp((S.dragY0 - e.clientY) / MILK_DRAG, 0, 1); },
     up(e) {
       S.holding = false;
       const t = S.tap; S.tap = null;
-      if (t && S.bottle != null && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 8 && performance.now() - t.t < 350) {
-        const b = BOTTLES[S.bottle]; S.bottle = null; S.flow = 0; b.stream.set(V3(), 0, 0); pourSnd.set(0);
-        moveTo(b.g, b.ready, 0, 0.26); Sound.ping(700, 0.05, 0.08); hint(hintOf(cur())); view = 'milk';
-      }
+      if (t && S.bottle != null && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 8 && performance.now() - t.t < 350) putBottleBack();
     },
     update(dt) {
       const b = BOTTLES[S.bottle];
       if (!b || b.g.userData.moving) return;
       const target = S.holding ? S.tiltIn : 0;
-      S.flow = target > S.flow ? Math.min(target, S.flow + dt / 0.18) : Math.max(target, S.flow - dt / 0.35);
+      S.flow = target > S.flow ? Math.min(target, S.flow + dt / 0.1) : Math.max(target, S.flow - dt / 0.12);
       const lift = smooth(Math.min(1, S.flow * 2.4));   // over the glass first, then it tips
       b.g.position.lerpVectors(MILK_HAND, MILK_POUR, lift); b.g.position.y += Math.sin(Math.PI * lift) * 1.2;
       b.g.rotation.z = lerp(0, 2.05, smooth(clamp((S.flow - 0.12) / 0.88, 0, 1)));
       const f = clamp((S.flow - 0.42) / 0.58, 0, 1);
       if (f > 0) {
         S.milkPoured = true;
-        const add = f * 3.1 * dispK() * dt;
+        const add = f * MILK_RATE * dispK() * (S.kind === 'berry' ? BERRY_RATE : 1) * dt;
         S.level += add; S.milkAmt[b.i] += add;
         if (S.level > G.max) { S.level = G.max; if (!S.spilled) { S.spilled = true; toast('溢出來了！'); } }
         if (!S.order.milk.some((x) => x.i === b.i) && !S.wrongMilk) { S.wrongMilk = true; toast(`拿錯了，這杯要${milkName(S.order.milk)}`); }
       }
       b.stream.set(b.g.position.clone().add(V3(-0.3, -0.2, 0)), inGlassTop(), f > 0 ? 0.12 + f * 0.4 : 0);
       pourSnd.set(f * 0.22);
+      // the glug: a full bottle tipped hard gulps air, a low knock and a buzz each time, quicker the harder it pours
+      if (f > 0.15) {
+        S.glugT -= dt;
+        if (S.glugT <= 0) { S.glugT = 0.2 - 0.1 * f; S.glugK = 1; Sound.burst(0.08, rand(150, 230), 1.2, 0.14 + 0.2 * f); buzz(f > 0.7 ? 14 : 8, f > 0.7 ? 'MEDIUM' : 'LIGHT'); }
+      } else S.glugT = 0;
+      S.glugK = Math.max(0, S.glugK - dt * 9);
+      b.g.rotation.z += Math.sin(S.glugK * Math.PI) * 0.08;
     },
     done: () => S.milkPoured && !S.holding && S.flow === 0,
     ready: () => S.flow < 0.4,
     leave() {
-      pourSnd.set(0); S.flow = 0; S.holding = false; S.bottle = null; S.tap = null; showSplit(null);
+      pourSnd.set(0); S.flow = 0; S.holding = false; S.bottle = null; S.tap = null; showSplit(null); $('#swap').hidden = true;
       BOTTLES.forEach((b) => { b.stream.set(V3(), 0, 0); moveTo(b.g, b.home, 0, 0.35 + b.i * 0.05, () => { b.sh.visible = true; }); });
     },
   },
   sift: {
     // swipe side to side: the sifter follows, and the faster it shakes the more powder falls
-    enter() { $('#lcd').hidden = false; if (matchaPoured()) { hint('抹茶已經倒進杯子了，這步不能改'); return; } moveTo(sifter, SIFT_USE, 0, 0.35); },
+    enter() { $('#lcd').hidden = false; if (matchaPoured()) { hint('抹茶倒進杯子了，不能改'); return; } moveTo(sifter, SIFT_USE, 0, 0.35); },
     down(e) {
       if (matchaPoured()) return;
       if (!nearOnScreen(e, SIFT_USE, 6.5)) return;   // start on the sifter: a swipe from elsewhere changes step
@@ -975,7 +1134,7 @@ const ST = {
   },
   whisk: {
     enter() {
-      if (matchaPoured()) { hint('抹茶已經倒進杯子了，這步不能改'); return; }
+      if (matchaPoured()) { hint('抹茶倒進杯子了，不能改'); return; }
       if (S.water) {   // back again: the water's in, just pick up the whisk
         S.busy = true;
         moveTo(whisk, WHISK_UP, 0, 0.25, () => moveTo(whisk, V3(B.x, BOWL_Y + BOWL_LIQ - 0.4, B.z), 0, 0.2, () => { S.busy = false; $('#meter').hidden = false; }));
@@ -1016,8 +1175,15 @@ const ST = {
       S.revs = S.revs.filter((t) => now - t < 1000);
       const zig = clamp(S.revs.length / 5, 0, 1);
       if (S.holding) {
-        S.foam = Math.min(1, S.foam + dt * clamp((sp - 6) / 32, 0, 1.1) * (0.25 + 0.75 * zig) * 0.45);
-        S.clump = Math.max(0, S.clump - dt * sp * 0.012);
+        if (S.std) {   // Order's way: slow circles dissolve the premix; only a fast stroke whips air into it
+          const was = S.foam;
+          S.foam = Math.min(1, S.foam + dt * clamp((sp - 17) / 30, 0, 1.1) * (0.4 + 0.6 * zig) * 0.5);
+          S.clump = Math.max(0, S.clump - dt * Math.min(sp, 22) * 0.026);
+          if (was <= 0.08 && S.foam > 0.08) { toast('起泡了：太快了'); buzz(15); }
+        } else {
+          S.foam = Math.min(1, S.foam + dt * clamp((sp - 6) / 32, 0, 1.1) * (0.25 + 0.75 * zig) * 0.45);
+          S.clump = Math.max(0, S.clump - dt * sp * 0.012);
+        }
       }
       v.multiplyScalar(Math.exp(-dt * 8));
       whisk.rotation.z = clamp(-v.x * 0.006, -0.35, 0.35); whisk.rotation.x = clamp(v.z * 0.006, -0.35, 0.35);
@@ -1039,9 +1205,12 @@ const ST = {
       bowlLiquid.rotation.z = lerp(bowlLiquid.rotation.z, clamp(v.x * 0.0022, -0.05, 0.05), 1 - Math.exp(-dt * 6));
       bowlLiquid.rotation.x = lerp(bowlLiquid.rotation.x, clamp(-v.z * 0.0022, -0.05, 0.05), 1 - Math.exp(-dt * 6));
       whiskSnd.set(S.holding ? clamp((sp - 4) / 40, 0, 1) * 0.16 : 0);
-      $('#meter .fill').style.width = `${Math.round(S.foam * 100)}%`; $('#meter-v').textContent = `${Math.round(S.foam * 100)}%`;
+      if (S.std) {   // the meter reads dissolved; the foam shows beside it, coral once it's a tell
+        const d = Math.round((1 - S.clump) * 100), f = Math.round(S.foam * 100);
+        $('#meter .fill').style.width = `${d}%`; $('#meter-v').innerHTML = `${d}%${f > 2 ? ` <em class="${f > 8 ? 'bad' : ''}">泡 ${f}%</em>` : ''}`;
+      } else { $('#meter .fill').style.width = `${Math.round(S.foam * 100)}%`; $('#meter-v').textContent = `${Math.round(S.foam * 100)}%`; }
     },
-    done: () => !S.busy && (S.foam >= 1 || matchaPoured()),
+    done: () => !S.busy && ((S.std ? S.clump <= 0.03 : S.foam >= 1) || matchaPoured()),
     ready: () => !S.busy,
     leave() { whiskSnd.set(0); bowlLiquid.rotation.set(0, 0, 0); $('#meter').hidden = true; if (whisk.position.distanceTo(WHISK_HOME) > 0.1) moveTo(whisk, WHISK_UP, 0, 0.35, () => moveTo(whisk, WHISK_HOME, 0, 0.45)); },
   },
@@ -1049,18 +1218,18 @@ const ST = {
     // lift the bowl (drag up), then hold the pour like recoil: a full bowl is front-heavy and keeps tipping forward,
     // with a lurch now and then, so the finger has to keep pulling down to hold the flow in the green
     enter() {
-      if (S.matchaLeft <= 0.002) { hint('倒好了 · 往左滑封杯'); return; }
+      if (S.matchaLeft <= 0.002) { hint('倒好了'); return; }
       if (!S.water) toast('抹茶還沒刷');
       // the milk underneath sets how gentle the pour must be (a blend sits in between); the lightest one in it is named
       const mt = S.milkAmt.reduce((a, b) => a + b, 0);
       S.fast = mt ? S.milkAmt.reduce((a, v, i) => a + MILKS[i].fast * v / mt, 0) : MILKS[S.order.milk[0].i].fast;
       const light = MILKS.map((m, i) => i).filter((i) => (mt ? S.milkAmt[i] / mt : S.order.milk[0].i === i ? 1 : 0) > 0.15).sort((a, b) => MILKS[a].fast - MILKS[b].fast)[0] ?? 0;
       // the slider: 0-30% is lifting the bowl, then the tip runs 0-1 over the rest; the green is the gentle tip
-      $('#pour .zone').style.bottom = `${(30 + 70 * 0.03).toFixed(1)}%`; $('#pour .zone').style.height = `${(70 * (S.fast - 0.03)).toFixed(1)}%`;
+      $('#pour .liftz').style.height = ''; $('#pour .zone').style.bottom = `${(30 + 70 * 0.03).toFixed(1)}%`; $('#pour .zone').style.height = `${(70 * (S.fast - 0.03)).toFixed(1)}%`;
       $('#pour .tip').innerHTML = S.fast < 0.29 ? `${MILKS[light].word}較輕<br>綠區窄` : '往下拉<br>壓住流速';
       S.busy = true; if (S.matchaLeft >= 0.999) S.milkTop = S.level; syncLiquid();
       bowlPivot.rotation.z = 0;
-      moveTo(bowlPivot, LAYER_REST, 0, 0.45, () => { S.busy = false; $('#pour').hidden = false; });
+      moveTo(bowlPivot, LAYER_REST, 0, 0.45, () => { S.busy = false; $('#pour').hidden = S.std; });   // the standard drink has no slow zone to hold
     },
     down(e) { if (!S.busy && S.water && S.matchaLeft > 0.002) { S.holding = true; S.dragY0 = e.clientY; S.dy = 0; S.creep = 0; S.lifted = false; S.kickT = 0.5; } },
     move(e) { if (S.holding) S.dy = S.dragY0 - e.clientY; },
@@ -1071,7 +1240,8 @@ const ST = {
       let lift = 0, tipIn = 0;
       if (S.holding) {
         if (!S.lifted) { lift = clamp(S.dy / LIFT_PX, 0, 1); if (lift >= 1) S.lifted = true; }
-        if (S.lifted) {
+        if (S.lifted && S.std) { lift = 1; tipIn = clamp((S.dy - LIFT_PX) / TIP_PX, 0, 1); }   // no recoil: it all gets shaken anyway
+        else if (S.lifted) {
           lift = 1;
           // the drift: steady, stronger as the bowl empties (it has to tip further), plus lurches
           S.creep += dt * (15 + 20 * (1 - S.matchaLeft));
@@ -1113,7 +1283,8 @@ const ST = {
         S.busy = true; S.layerDone = true; S.holding = false; pourSnd.set(0); matchaStream.set(V3(), 0, 0);
         bowlLiquid.visible = false;
         moveTo(bowlPivot, BOWL_HOME, 0, 0.6, () => { S.busy = false; });
-        $('#pour').hidden = true; hint('倒好了 · 往左滑封杯');
+        $('#pour').hidden = true; hint('倒好了');
+        S.uni = S.mix * 0.5;   // a rough pour has already half mixed it
       }
     },
     done: () => !S.busy && S.matchaLeft <= 0.002,
@@ -1126,7 +1297,7 @@ const ST = {
   },
   seal: {
     // drag the lid down onto the glass; let go early and it floats back up
-    enter() { lid.visible = true; lid.position.y = 21; straw.visible = false; S.press = 0; },
+    enter() { if (S.sealed) return; lid.visible = true; lid.position.y = 21; straw.visible = false; S.press = 0; },
     down(e) { if (!S.sealed) { S.holding = true; S.dragY0 = e.clientY; } },
     move(e) { if (S.holding && !S.sealed) S.press = clamp((e.clientY - S.dragY0) / 90, 0, 1); },
     up() { S.holding = false; },
@@ -1137,14 +1308,160 @@ const ST = {
       if (S.press >= 1) {
         S.sealed = true; S.holding = false;
         Sound.burst(0.06, 1800, 2, 0.3);
+        if (S.std) { hint('蓋好了'); return; }   // Order's drink: no straw, it gets shaken and stickered
         straw.visible = true;
         anim(0.32, (t) => { straw.position.y = lerp(26, 2.2, t * t); }, () => { Sound.ping(900, 0.08, 0.12); setTimeout(finish, 350); });
       }
     },
-    ready: () => !S.sealed,
+    done: () => S.std && S.sealed,
+    gate: () => (S.std && !S.sealed ? '先蓋上蓋子' : null),
+    ready: () => (S.std ? !S.holding : !S.sealed),
     leave() { if (!S.sealed) lid.visible = false; },
   },
+  shake: {
+    // the sealed glass shaken side to side: steady shaking evens it out (the meter), too hard froths it (a tell),
+    // and the ice rattles at every turn
+    enter() { $('#meter').hidden = false; $('#meter .lab span').textContent = '均勻度'; },
+    down(e) { if (nearOnScreen(e, V3(0, 8, 0), 7.5)) { S.holding = true; S.lastX = e.clientX; S.lastT = performance.now(); S.lastDir.set(0, 0, 0); } },
+    move(e) {
+      if (!S.holding) return;
+      const now = performance.now(), dx = e.clientX - S.lastX, dtm = Math.max(8, now - S.lastT);
+      S.shakeV = lerp(S.shakeV, (Math.abs(dx) / dtm) * 1000, 0.35);
+      S.shakeX = clamp(S.shakeX + dx * 0.04, -2.2, 2.2);
+      const d = Math.sign(dx);
+      if (d && S.lastDir.x && d !== S.lastDir.x && S.shakeV > 150) { for (let i = 0; i < Math.min(3, S.ice); i++) setTimeout(() => Sound.ping(rand(2600, 3600), 0.04, 0.07), i * 18); }
+      if (d) S.lastDir.x = d;
+      S.lastX = e.clientX; S.lastT = now;
+    },
+    up() { S.holding = false; },
+    update(dt) {
+      S.shakeV *= Math.exp(-dt * 5);
+      if (!S.holding) S.shakeX *= Math.exp(-dt * 9);
+      glassG.position.x = S.shakeX * 1.3; glassG.rotation.z = -S.shakeX * 0.07;
+      const v = S.holding ? S.shakeV : 0;
+      S.uni = Math.min(1, S.uni + dt * clamp((v - 120) / 600, 0, 1) * 0.3);
+      if (v > 1150) {
+        S.sfoam = Math.min(0.6, S.sfoam + dt * (v - 1150) / 1500 * 0.35);
+        if (!S.overShake && S.sfoam > 0.05) { S.overShake = true; toast('太用力，起泡了'); buzz(15); }
+      }
+      const u = Math.round(S.uni * 100), f = Math.round(S.sfoam * 100);
+      $('#meter .fill').style.width = `${u}%`; $('#meter-v').innerHTML = `${u}%${f > 2 ? ` <em class="${f > 8 ? 'bad' : ''}">泡 ${f}%</em>` : ''}`;
+    },
+    done: () => !S.holding && S.uni >= 0.97,
+    gate: () => (S.uni < 0.97 ? '還沒搖勻' : null),
+    ready: () => !S.holding,
+    leave() { S.shakeX = 0; glassG.position.x = 0; glassG.rotation.z = 0; $('#meter').hidden = true; $('#meter .lab span').textContent = S.std ? '溶解' : '泡沫'; },
+  },
+  sticker: {
+    // drag Order's sticker onto the lid; where you let go is where it sticks. Then the inspector takes it
+    enter() { if (S.stuck) return; sticker.visible = true; sticker.position.copy(STICKER_REST); sticker.rotation.set(0, 0.25, 0); },
+    down(e) { if (!S.stuck && nearOnScreen(e, sticker.position, 3)) { S.holding = true; S.ptr = e; Sound.ping(1500, 0.04, 0.08); } },
+    move(e) { S.ptr = e; },
+    up() {
+      if (!S.holding) return; S.holding = false;
+      const p = sticker.position, d = Math.hypot(p.x, p.z);
+      if (d > 4.2) { moveTo(sticker, STICKER_REST, 0, 0.25); return; }   // missed the lid: back to the side
+      S.stuck = true; S.stickerOff = d;
+      const p0 = p.clone();
+      anim(0.12, (t) => { sticker.position.set(p0.x, lerp(p0.y, LID_TOP + 0.03, t), p0.z); }, () => {
+        Sound.burst(0.05, 2400, 2, 0.25); buzz(10);
+        setTimeout(finish, 650);
+      });
+    },
+    update(dt) {
+      if (!S.holding || !S.ptr) return;
+      const a = onPlane(S.ptr, LID_TOP + 1.2);
+      sticker.position.lerp(V3(clamp(a.x, -8, 14), LID_TOP + 1.2, clamp(a.z, -8, 10)), 1 - Math.exp(-dt * 24));
+    },
+    ready: () => !S.holding,
+  },
+  berry: {
+    // pick berries out of the bowl and drop them in, one at a time (the ice's hand, a softer landing)
+    enter() { moveTo(berryBowl, BERRY_USE, 0, 0.32); },
+    down(e) {
+      if (S.held || berryBowl.userData.moving || !nearOnScreen(e, berryTop(), 5)) return;
+      const b = strawberry(); scene.add(b); b.position.copy(berryTop()).add(V3(rand(-1, 1), 0.4, rand(-1, 1)));
+      S.held = b; S.ptr = e; S.holding = true; Sound.burst(0.04, 1200, 1.5, 0.12);
+    },
+    move(e) { S.ptr = e; },
+    up(e) {
+      S.holding = false; iceAim.visible = false; const c = S.held; if (!c) return; S.held = null;
+      const a = onPlane(S.ptr || e, GLASS_TOP.y), d = Math.hypot(a.x, a.z), home = berryTop();
+      if (d < ICE_OK) { dropBerry(c); return; }
+      if (Math.hypot(c.position.x - home.x, c.position.z - home.z) < 4.5) {   // back into the bowl
+        const p0 = c.position.clone();
+        anim(0.25, (t) => { c.position.lerpVectors(p0, home, smooth(t)); }, () => c.removeFromParent());
+        return;
+      }
+      dropToCounter(c, d < ICE_RIM, true);
+    },
+    update(dt) {
+      if (!S.held || !S.ptr) return;
+      const p = onPlane(S.ptr, 18); p.x = clamp(p.x, -12, 14); p.z = clamp(p.z, -12, 8);
+      S.held.position.lerp(p, 1 - Math.exp(-dt * 22));
+      const a = onPlane(S.ptr, GLASS_TOP.y), d = Math.hypot(a.x, a.z);
+      iceAim.visible = d < 14; iceAim.position.set(a.x, GLASS_TOP.y + 0.05, a.z);
+      iceAim.material.color.set(d < ICE_OK ? PAL.deep : '#e0664f');
+    },
+    done: () => !S.held && S.falling === 0 && S.berries >= S.order.berries,
+    ready: () => !S.held && S.falling === 0,
+    leave() { iceAim.visible = false; moveTo(berryBowl, BERRY_HOME, 0, 0.35); },
+  },
+  muddle: {
+    // the muddler comes over the glass: drag down to press it into the fruit, all the way down is one press; let it
+    // spring back up for the next. Each press squashes the berries and lets more juice out
+    enter() {
+      S.press = 0; S.armed = true;
+      if (!S.berries) toast('杯子裡還沒有草莓');
+      muddler.visible = true; S.busy = true; moveTo(muddler, V3(0, MUD_UP, 0), 0, 0.35, () => { S.busy = false; });
+    },
+    down(e) { if (!muddler.userData.moving) { S.holding = true; S.dragY0 = e.clientY; } },
+    move(e) { if (S.holding) S.press = clamp((e.clientY - S.dragY0) / 110, 0, 1); },
+    up() { S.holding = false; },
+    update(dt) {
+      if (muddler.userData.moving) return;
+      if (!S.holding) S.press = Math.max(0, S.press - dt * 5);
+      // the foot stops on the fruit (or the glass's floor): lower as it gets mashed
+      const floor = GLASS_Y + G.base + 0.15 + (S.berries ? Math.max(0.4, 1.5 - S.crush * 0.12) : 0);
+      muddler.position.set(0, lerp(MUD_UP, floor, smooth(S.press)) + glassG.position.y, 0);
+      muddler.rotation.y += S.holding ? dt * S.press * 3 : 0;   // a twist on the way down, as a hand does
+      if (S.press >= 0.97 && S.armed) { S.armed = false; crush(); }
+      if (S.press < 0.4 && !S.armed) S.armed = true;
+    },
+    done: () => !S.holding && S.press < 0.3 && S.crush >= S.order.pulp.lo,
+    ready: () => !S.holding && !S.busy,
+    leave() { moveTo(muddler, MUD_HOME, 0, 0.35, () => { muddler.visible = false; }); },
+  },
 };
+// one press of the muddler: the berries flatten and shrink into the juice they give (most of it in the first few)
+function crush() {
+  if (!S.berries) { Sound.burst(0.05, 900, 2, 0.2); return; }
+  S.crush++;
+  const J = (c) => S.berries * 0.45 * (1 - Math.pow(0.72, c)), add = J(S.crush) - J(S.crush - 1);
+  S.juice += add; S.syrupH += add; S.level += add;
+  Sound.burst(0.12, 320, 1.1, 0.4); Sound.ping(rand(150, 210), 0.09, 0.12); buzz(14, 'HEAVY');
+  squashBerries();
+  const o = S.order.pulp;
+  if (S.crush === o.hi + 1) toast(o.k === '多果粒' ? '搗太爛了，果粒沒了' : '搗太久了');
+}
+function squashBerries() {
+  const k = S.crush, s = Math.max(0.3, 1 - Math.max(0, k - 3) * 0.09);
+  S.glassBerries.forEach((b) => {
+    b.scale.set(Math.min(1.45, 1 + k * 0.09) * s, Math.max(0.28, 1 - k * 0.15) * s, Math.min(1.45, 1 + k * 0.09) * s);
+    b.position.y = b.userData.restY - (1 - Math.max(0.28, 1 - k * 0.15) * s) * 0.9;
+  });
+}
+function dropBerry(c) {
+  if (S.berries >= BERRY_SLOTS.length) { toast('杯子放不下了'); c.removeFromParent(); return; }
+  S.falling++;
+  const from = c.position.clone(), to = BERRY_SLOTS[S.berries].clone(); to.y += GLASS_Y;
+  c.userData.restY = to.y; S.berries++; S.glassBerries.push(c);
+  const r0 = c.rotation.clone(), spin = V3(rand(-2, 2), rand(-2, 2), rand(-2, 2));
+  anim(0.36, (t) => {
+    c.position.set(lerp(from.x, to.x, smooth(t)), lerp(from.y, to.y, t * t), lerp(from.z, to.z, smooth(t)));
+    c.rotation.set(r0.x + spin.x * t, r0.y + spin.y * t, r0.z + spin.z * t);
+  }, () => { S.falling--; c.userData.landed = true; glassG.attach(c); if (S.crush) squashBerries(); Sound.burst(0.06, 500, 1.4, 0.3); Sound.ping(rand(500, 650), 0.06, 0.1); });
+}
 const matchaPoured = () => S.matchaLeft < 0.999;
 const inGlassTop = () => S.level + GLASS_Y;
 
@@ -1152,7 +1469,7 @@ function dropCube(c, i) {
   S.falling++;
   const from = V3(); c.getWorldPosition(from); scene.attach(c);
   let to, inside = S.ice < SLOTS.length;
-  if (inside) { to = SLOTS[S.ice].clone(); to.y += GLASS_Y; c.userData.restY = to.y; S.ice++; S.glassCubes.push(c); }
+  if (inside) { to = SLOTS[S.ice].clone(); to.y += GLASS_Y + S.iceLift; c.userData.restY = to.y; S.ice++; S.glassCubes.push(c); }
   else { const a = rand(0, Math.PI * 2); to = V3(Math.cos(a) * rand(6, 8), 1.05, Math.sin(a) * rand(5, 7)); S.spilledIce++; if (S.spilledIce === 1) toast('冰塊滿出來了'); }
   const r0 = c.rotation.clone(), spin = V3(rand(-3, 3), rand(-3, 3), rand(-3, 3));
   setTimeout(() => anim(0.34, (t) => {
@@ -1161,9 +1478,10 @@ function dropCube(c, i) {
   }, () => { S.falling--; c.userData.landed = true; if (inside) glassG.attach(c); Sound.ping(inside ? rand(1500, 2200) - S.ice * 40 : 1200, 0.1, 0.2); }), i * 70);
 }
 // a missed cube: straight down onto the counter, or off the rim and out; it stays there, wasted
-function dropToCounter(c, rim) {
-  S.falling++; S.spilledIce++;
-  if (S.spilledIce === 1) toast('冰塊掉到桌上了');
+function dropToCounter(c, rim, berry) {
+  S.falling++;
+  if (berry) { S.spilledBerry++; if (S.spilledBerry === 1) toast('草莓掉到桌上了'); }
+  else { S.spilledIce++; if (S.spilledIce === 1) toast('冰塊掉到桌上了'); }
   const from = c.position.clone(), out = V3(from.x, 0, from.z);
   if (out.lengthSq() < 0.01) out.set(1, 0, 0);
   let mid = null, to;
@@ -1234,7 +1552,8 @@ function whiskTo(e) {
 // (learn the stations), the second always does (see it once). Suspicion lives across drinks: a catch adds, time takes.
 const SWEEP = q.get('sweep');
 const PATROL_W = [1, 1, 1.5, 1, 2.5, 2.5];   // which step it lands on: ice, syrup, milk, sift, whisk, layer (never the seal)
-function planPatrol() {
+const PATROL_WB = [1, 1, 2.5, 1, 2];   // strawberry milk: berries, syrup, muddle, ice, milk
+function planPatrol(W) {
   if (SWEEP === '0') return null;
   let go;
   if (SWEEP === '1') go = true;
@@ -1243,13 +1562,13 @@ function planPatrol() {
   else if (stats.sus < 30 || stats.since < 2) go = false;
   else go = stats.since >= 4 || Math.random() < 0.3 + (stats.sus - 40) / 150;
   if (!go) return null;
-  let r = Math.random() * PATROL_W.reduce((a, b) => a + b, 0);
-  return { step: PATROL_W.findIndex((w) => (r -= w) < 0), wait: rand(2.5, 6), t: 0, fired: false };
+  let r = Math.random() * W.reduce((a, b) => a + b, 0);
+  return { step: W.findIndex((w) => (r -= w) < 0), wait: rand(2.5, 6), t: 0, fired: false };
 }
 // what the light would find: anything hand-made under way (a glass with something in it, a bowl with matcha in it)
 function spots() {
   const out = [];
-  if (S.ice > 0 || S.pumps > 0 || S.level > G.base + 0.05) out.push({ k: '杯子', x: 0, z: 0, r: 5.6 });
+  if (S.ice > 0 || S.pumps > 0 || S.berries > 0 || S.level > G.base + 0.05) out.push({ k: '杯子', x: 0, z: 0, r: 5.6 });
   if ((S.grams > 0.05 || S.water) && S.matchaLeft > 0.002) {
     const c = bowlPivot.position.clone().sub(BOWL_LIP).add(bowlSink.position);
     out.push({ k: '茶碗', x: c.x, z: c.z, r: 6.5 });
@@ -1263,7 +1582,7 @@ function startScan() {
   stats.sweeps = (stats.sweeps || 0) + 1;
   scanG.visible = true; scanU.uCol.value.copy(SCAN_COL); scanU.uAmt.value = 0;
   $('#scan').hidden = false; $('#scan').className = 'ui';
-  const tape = $('#tape'); tape.hidden = false; tape.classList.remove('on'); void tape.offsetWidth; tape.classList.add('on');
+  const tape = $('#tape'); tape.querySelector('span').textContent = '秩序巡邏 · SCAN'; tape.hidden = false; tape.classList.remove('on'); void tape.offsetWidth; tape.classList.add('on');
   Sound.ping(1760, 0.12, 0.16); setTimeout(() => Sound.ping(1320, 0.18, 0.16), 150); buzz(25, 'HEAVY');
 }
 function caughtBy(s) {
@@ -1309,11 +1628,11 @@ function runScan(dt) {
   const [big, small] = sc.caught ? ['DETECTED', '異常：手工飲品 · 可疑度 +15'] : sc.clear ? ['CLEAR', H.a > 0.5 ? '光過去了 · 往上拖拿出來' : '巡邏走了'] : sc.t < SCAN_WARN ? [`SCAN ${left}`, '秩序巡邏 · 掃描光接近中'] : ['掃描中 ▸▸▸', H.a >= 0.9 ? '藏好了，別動' : '還在櫃台上！'];
   if (crt.k !== big + small) { crt.k = big + small; $('#scan').innerHTML = `${big}<small>${small}</small>`; if (sc.t < SCAN_WARN && left > 0) Sound.ping(1100, 0.05, 0.08); }
   // the hint bar says what to do about it
-  const want = H.a > 0.5 ? (sc.clear ? '光過去了 · 往上拖，把東西拿出來' : '藏好了 · 等 CRT 跳 CLEAR 再往上拖拿出來')
+  const want = H.a > 0.5 ? (sc.clear ? '光過去了，往上拖拿出來' : '藏好了，等 CLEAR')
     : sc.clear ? hintOf(cur())
-    : sc.caught ? '被掃到了……這杯照樣做完'
-    : S.holding || S.held ? '巡邏要來了！放開手，再往下拖把東西藏進櫃台下'
-    : '巡邏要來了！往下拖，把杯子和茶碗藏進櫃台下';
+    : sc.caught ? '被掃到了，照樣做完'
+    : S.holding || S.held ? '巡邏來了！放手，往下拖藏起來'
+    : '巡邏來了！往下拖藏起來';
   if ($('#hint-text').textContent !== want) hint(want);
   const gv = $('#ghost-v'), gk = H.drag || swipe ? '' : H.a > 0.5 && sc.clear ? 'up on' : H.a < 0.5 && !sc.clear && !sc.caught && !S.holding && !S.held ? 'down on' : '';
   if (gv.className !== `ui ${gk}`.trim()) gv.className = `ui ${gk}`.trim();
@@ -1356,7 +1675,7 @@ function stashDecide(e) {
     H.drag = { id: e.pointerId, y0: c.y, from: H.a, dir: -1 }; grab();
   } else if (!hidden && !S.busy) {
     const st = ST[cur().id]; st.down && st.down(c.e); st.move && st.move(e);
-    if (swipe && swipe.id === e.pointerId) swipe.grabbed = !!S.held || (['sift', 'whisk'].includes(cur().id) && S.holding);
+    if (swipe && swipe.id === e.pointerId) swipe.grabbed = !!S.held || (['sift', 'whisk', 'shake', 'sticker'].includes(cur().id) && S.holding);
   }
 }
 function stashDrag(e) {
@@ -1410,7 +1729,7 @@ function scoreDrink() {
   const sw = Math.abs(S.pumps - o.sweet.n);
   items.push({ k: '甜度', s: sw === 0 ? 1 : sw === 1 ? 0.5 : 0, v: `${S.pumps} 下 / ${o.sweet.n}` });
   const md = (S.milkTop ?? S.level) - G.mark;
-  items.push({ k: '牛奶', s: S.spilled ? 0.2 : band(Math.abs(md), 0.25, 1.8), v: S.spilled ? '溢出' : Math.abs(md) <= 0.25 ? '剛好' : md > 0 ? '多了' : '少了' });
+  items.push({ k: '牛奶', s: S.spilled ? 0.2 : band(Math.abs(md), 0.45, 2.0), v: S.spilled ? '溢出' : Math.abs(md) <= 0.45 ? '剛好' : md > 0 ? '多了' : '少了' });
   // the milk: how far the poured shares are from the ticket's (half the summed difference: 0 = exact, 1 = all wrong)
   const { got, err, mt } = milkShares(), blend = o.milk.length > 1, tol = blend ? 0.06 : 0.03;
   const wrongI = S.milkAmt.findIndex((a, i) => !o.milk.some((x) => x.i === i) && a > 0.05);
@@ -1423,6 +1742,70 @@ function scoreDrink() {
   const total = items.reduce((a, b) => a + b.s, 0) / items.length;
   return { items, total, sec: (performance.now() - S.t0) / 1000 };
 }
+// 草莓牛奶: the berries, the muddling against the guest's 果肉, sweetness, ice, the milk to the mark, the right milk
+function scoreBerry() {
+  const o = S.order, items = [];
+  const band = (d, full, zero) => clamp(1 - (d - full) / (zero - full), 0, 1);
+  const bd = Math.abs(S.berries - o.berries);
+  items.push({ k: '草莓', s: Math.max(0, (bd === 0 ? 1 : bd === 1 ? 0.6 : 0.2) - Math.min(0.3, S.spilledBerry * 0.1)), v: `${S.berries} 顆 / ${o.berries}${S.spilledBerry ? ` · 掉了 ${S.spilledBerry} 顆` : ''}` });
+  const p = o.pulp, off = S.crush < p.lo ? p.lo - S.crush : S.crush > p.hi ? S.crush - p.hi : 0;
+  items.push({ k: '果肉', s: !S.crush ? 0 : off === 0 ? 1 : off <= 2 ? 0.6 : 0.25,
+    v: `搗 ${S.crush} 下 / ${p.k} ${p.lo}–${p.hi}${!S.crush ? ' · 沒搗' : off ? (S.crush < p.lo ? ' · 太大塊' : ' · 太爛') : ''}` });
+  const sw = Math.abs(S.pumps - o.sweet.n);
+  items.push({ k: '甜度', s: sw === 0 ? 1 : sw === 1 ? 0.5 : 0, v: `${S.pumps} 下 / ${o.sweet.n}` });
+  const iceD = Math.abs(S.ice - o.ice.n);
+  items.push({ k: '冰塊', s: Math.max(0, (iceD === 0 ? 1 : iceD === 1 ? 0.7 : iceD === 2 ? 0.4 : 0.1) - Math.min(0.3, S.spilledIce * 0.1)), v: `${S.ice} 顆 / ${o.ice.n}${S.spilledIce ? ` · 掉了 ${S.spilledIce} 顆` : ''}` });
+  const md = S.level - BERRY_MARK;
+  items.push({ k: '牛奶', s: S.spilled ? 0.2 : band(Math.abs(md), 0.45, 2.0), v: S.spilled ? '溢出' : Math.abs(md) <= 0.45 ? '剛好' : md > 0 ? '多了' : '少了' });
+  items.push({ k: '奶種', s: !S.milkPoured ? 0 : S.wrongMilk ? 0.3 : 1, v: !S.milkPoured ? '沒倒' : S.wrongMilk ? '拿錯了' : MILKS[o.milk[0].i].k });
+  const total = items.reduce((a, b) => a + b.s, 0) / items.length;
+  return { items, total, sec: (performance.now() - S.t0) / 1000 };
+}
+// The inspector's check: every line pass (✓) / off (△) / fail (✗), tighter than a guest's. Layers or foam left in the
+// drink are the tell (個性): good habits, caught. PASS = no fail and at most one off; WARN = one ordinary fail or several
+// offs; FLAG = a tell, or more fails than that.
+function scoreStd() {
+  const o = S.order, items = [];
+  const tri = (ok, off) => (ok ? 1 : off ? 0.6 : 0);
+  items.push({ k: '冰塊', s: tri(S.ice === o.ice.n && !S.spilledIce, false), v: `${S.ice} 顆 / ${o.ice.n}${S.spilledIce ? ` · 掉了 ${S.spilledIce}` : ''}` });
+  items.push({ k: '糖漿', s: tri(S.pumps === o.sweet.n, false), v: `${S.pumps} 下 / ${o.sweet.n}` });
+  const md = (S.milkTop ?? S.level) - G.mark;
+  items.push({ k: '奶量', s: S.spilled || S.wrongMilk ? 0 : tri(Math.abs(md) <= 0.3, Math.abs(md) <= 0.8), v: S.wrongMilk ? '奶種錯誤' : S.spilled ? '溢出' : `${md >= 0 ? '+' : ''}${md.toFixed(2)} cm` });
+  const gd = Math.abs(S.grams - o.strength.g);
+  items.push({ k: '預混粉', s: tri(gd <= 0.1, gd <= 0.3), v: `${S.grams.toFixed(2)} g / ${o.strength.g}` });
+  items.push({ k: '均勻度', s: tri(S.uni >= 0.97, S.uni >= 0.85), v: `${Math.round(S.uni * 100)}%`, tell: S.uni < 0.85 ? '分層' : null });
+  const foam = Math.min(1, S.foam * 0.9 + S.sfoam);
+  items.push({ k: '奶泡', s: tri(foam <= 0.08, foam <= 0.2), v: `${Math.round(foam * 100)}%`, tell: foam > 0.2 ? '奶泡' : null });
+  const off = S.stickerOff ?? 9;
+  items.push({ k: '封條', s: tri(off <= 0.5, off <= 1.2), v: `偏 ${off.toFixed(1)} cm` });
+  const fails = items.filter((i) => i.s === 0), offs = items.filter((i) => i.s > 0 && i.s < 1), tells = items.filter((i) => i.tell).map((i) => i.tell);
+  const verdict = tells.length || fails.length > 1 ? 'FLAG' : fails.length || offs.length > 1 ? 'WARN' : 'PASS';
+  return { items, verdict, tells, sec: (performance.now() - S.t0) / 1000 };
+}
+const STD_LINES = {
+  PASS: ['符合規格。祝您有平穩的一天。', '標準飲料，確認。營業許可維持。', '無偏差。秩序感謝您的配合。'],
+  WARN: ['輕微偏差。已記錄。', '請更精確地遵守規格。', '偏差在容許邊緣。下次請注意。'],
+  FLAG: ['不合規格。已記一筆。', '偏差過大。本店列入觀察。'],
+};
+function finishStd() {
+  const r = scoreStd();
+  const dSus = r.verdict === 'PASS' ? -20 : r.verdict === 'WARN' ? 0 : 10;
+  stats.sus = clamp(stats.sus + dSus, 0, 100); stats.sinceInsp = 0;
+  stats.insp++; stats[r.verdict.toLowerCase()] = (stats[r.verdict.toLowerCase()] || 0) + 1;
+  localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  view = 'result'; orbit = 0;
+  const g = $('#rs-grade'); g.textContent = r.verdict; g.classList.add('crt'); g.classList.toggle('low', r.verdict === 'FLAG'); g.classList.toggle('warn', r.verdict === 'WARN');
+  $('#rs-who').textContent = `${S.order.guest.who} · ${Math.round(r.sec)} 秒`;
+  $('#rs-line').textContent = r.tells.length ? `異常：檢測到個性（${r.tells.join('、')}）。` : pick(STD_LINES[r.verdict]);
+  $('#rs-list').innerHTML = r.items.map((it) => `<li><span>${it.k} <small>${it.v}</small></span><span class="${it.s >= 1 ? 'ok' : it.s > 0 ? 'mid' : 'bad'}">${it.s >= 1 ? '✓' : it.s > 0 ? '△' : '✗'}</span></li>`).join('');
+  const rp = $('#rs-patrol'); rp.hidden = false;
+  rp.innerHTML = `<b class="${r.verdict === 'PASS' ? 'ok' : r.verdict === 'FLAG' ? 'bad' : ''}">巡檢 · ${{ PASS: '通過', WARN: '警告', FLAG: '記一筆' }[r.verdict]}</b>可疑度 ${dSus > 0 ? '+' : ''}${dSus}`;
+  $('#rs-stats').textContent = `巡檢 ${stats.insp} 次 · 通過 ${stats.pass || 0} · 警告 ${stats.warn || 0} · 記一筆 ${stats.flag || 0}`;
+  setSus();
+  $('#result').hidden = false; $('#bar').hidden = true; $('#steps').hidden = true;
+  Sound.ping(r.verdict === 'PASS' ? 1320 : 440, 0.25, 0.15);
+  window.__mt.last = r;
+}
 const LINES = {
   S: ['……這個顏色，跟我記憶裡的一樣。', '我好像，第一次知道什麼叫好喝。', '每一個細節都對。謝謝你。'],
   A: ['好喝！明天還要來。', '就是這個味道。', '層次好漂亮，捨不得喝。'],
@@ -1433,6 +1816,8 @@ const LINES = {
   抹茶粉: ['抹茶味跟我想的不太一樣。', '這濃度……不是我點的。'],
   刷茶: ['喝起來有點顆粒感。', '抹茶好像沒刷開。'],
   分層: ['味道對了，只是層次糊掉了。', '下次慢慢倒，會更漂亮。'],
+  草莓: ['草莓好像少了幾顆？', '草莓的量跟平常不一樣耶。'],
+  果肉: ['果肉的口感跟我點的不一樣。', '嗯……果粒跟我想的不太一樣。'],
 };
 
 // ---------------------------------------------------------------- UI
@@ -1440,6 +1825,8 @@ const STATS_KEY = 'refillit.matchaProto';
 const stats = JSON.parse(localStorage.getItem(STATS_KEY) || '{"n":0,"sum":0,"best":0,"secs":0}');
 // the patrol's numbers: suspicion 0-100 (starts mid: 40), drinks since the last sweep, sweeps / dodged / caught
 stats.sus ??= 40; stats.since ??= 0; stats.sweeps ??= 0; stats.dodged ??= 0; stats.caught ??= 0;
+// the inspector's: inspections, guest drinks since the last one (pass / warn / flag counted on the side)
+stats.insp ??= 0; stats.sinceInsp ??= 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 1300); }
 function hint(t) { $('#hint-text').textContent = t; }
 function showNext() {
@@ -1452,7 +1839,9 @@ function showNext() {
 }
 function setTicket() {
   const o = S.order;
-  $('#tk-no').textContent = `ORDER No.${String(stats.n + 1).padStart(3, '0')}`;
+  $('#tk-no').textContent = S.std ? `INSPECTION No.${String(stats.insp + 1).padStart(3, '0')}` : `ORDER No.${String(stats.n + 1).padStart(3, '0')}`;
+  $('#ticket .name').textContent = S.std ? '標準飲料 STD-07' : S.kind === 'berry' ? '草莓牛奶' : '冰抹茶拿鐵';
+  $('#chip-matcha small').textContent = S.std ? 'PREMIX' : S.kind === 'berry' ? 'BERRY' : 'MATCHA';
   $('#tk-who').textContent = `${o.guest.who} · ${o.guest.tag}`;
   $('#tk-line').textContent = `「${o.guest.line}」`;
   tkCache = ''; updateTicket();
@@ -1464,8 +1853,14 @@ function updateTicket() {
   const o = S.order;
   const ice = `${o.ice.k} <b>${o.ice.n}</b><em class="pips">${pips(S.ice, o.ice.n)}</em>`;
   const sweet = `${o.sweet.k} <b>${o.sweet.n}</b><em class="pips">${pips(S.pumps, o.sweet.n)}</em>`;
-  const gd = S.grams - o.strength.g;
-  const mat = `${o.strength.k} <b>${o.strength.g}g</b>${S.step >= 3 ? `<em class="live ${Math.abs(gd) <= 0.2 ? 'ok' : gd > 0.2 ? 'over' : ''}">${S.grams.toFixed(1)}</em>` : ''}`;
+  let mat;
+  if (S.kind === 'berry') {   // the berries as pips, the guest's 果肉 and the presses so far
+    const p = o.pulp, c = S.crush;
+    mat = `<em class="pips">${pips(S.berries, o.berries)}</em> ${p.k} <b>${p.lo}–${p.hi}</b>${c ? `<em class="live ${c >= p.lo && c <= p.hi ? 'ok' : c > p.hi ? 'over' : ''}">${c} 下</em>` : ''}`;
+  } else {
+    const gd = S.grams - o.strength.g;
+    mat = `${o.strength.k} <b>${o.strength.g}g</b>${S.step >= 3 ? `<em class="live ${Math.abs(gd) <= 0.2 ? 'ok' : gd > 0.2 ? 'over' : ''}">${S.grams.toFixed(1)}</em>` : ''}`;
+  }
   let mk = o.milk.length === 1 ? `<b>${MILKS[o.milk[0].i].k}</b>` : o.milk.map((x) => `${MILKS[x.i].word} <b>${Math.round(x.p * 10)}</b>`).join('：');
   if (S.wrongMilk) mk += '<em class="live over">拿錯</em>';
   else if (o.milk.length > 1) {   // a blend shows the live split, in the ticket's tenths
@@ -1477,10 +1872,65 @@ function updateTicket() {
   $('#chip-milk span').innerHTML = mk;
   $('#chip-ice span').innerHTML = ice; $('#chip-sweet span').innerHTML = sweet; $('#chip-matcha span').innerHTML = mat;
 }
+// the big counter beside the glass: ice, syrup, berries in (of the ticket's), and the presses against the guest's
+// 果肉 band (green cells), so the number to hit is never only in the small print
+const COUNT_AT = V3(8.6, 15.5, 0);
+let countKey = '', countN = -1;
+function updateCount() {
+  const el = $('#count'), id = S && $('#result').hidden ? cur().id : null;
+  let html = '', n = 0;
+  const cells = (N, cls) => Array.from({ length: N }, (_, i) => `<i class="${cls(i)}"></i>`).join('');
+  // the counted steps: what's in against what the ticket wants (the player's eyes are on the glass, not the ticket)
+  const tally = (word, got, want, unit) => `<div class="n">${word} <b>${got}</b><small>/ ${want} ${unit}</small></div><div class="seg">${cells(Math.max(want, got), (i) => (i < got ? (i < want ? 'on zone' : 'on over') : 'zone'))}</div>`;
+  if (id === 'berry') { n = S.berries; html = tally('草莓', n, S.order.berries, '顆'); }
+  else if (id === 'ice' && S.order.ice.n) { n = S.ice; html = tally('冰', n, S.order.ice.n, '顆'); }
+  else if (id === 'syrup' && S.order.sweet.n) { n = S.pumps; html = tally('糖漿', n, S.order.sweet.n, '下'); }
+  else if (id === 'muddle') {
+    const p = S.order.pulp; n = S.crush;
+    html = `<div class="n">搗 <b>${n}</b><small>下</small></div><div class="tag">${p.k} ${p.lo}–${p.hi} 下</div><div class="seg">${cells(Math.max(12, n), (i) => {
+      const z = i + 1 >= p.lo && i + 1 <= p.hi;
+      return `${i < n ? (i + 1 > p.hi ? 'on over' : 'on') : ''}${z ? ' zone' : ''}`;
+    })}</div>`;
+  }
+  el.hidden = !html;
+  if (html && html !== countKey) {
+    countKey = html; el.innerHTML = html;
+    if (n !== countN) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  }
+  countN = n;
+  if (html) {   // kept whole on screen
+    tmp.copy(COUNT_AT); if (id === 'syrup') tmp.x = -tmp.x;   // the pump stands on the right
+    tmp.project(camera);
+    const hw = el.offsetWidth / 2 + 10;
+    el.style.left = `${clamp((tmp.x * 0.5 + 0.5) * innerWidth, hw, innerWidth - hw)}px`; el.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`;
+  }
+}
+// the bottle in hand goes back to its spot on the counter (the 「換一瓶」 button, or a tap on the bottle)
+function putBottleBack() {
+  if (S.bottle == null || S.flow > 0.05) return;
+  const b = BOTTLES[S.bottle]; S.bottle = null; S.flow = 0; S.holding = false; b.stream.set(V3(), 0, 0); pourSnd.set(0);
+  moveTo(b.g, b.ready, 0, 0.26); Sound.ping(700, 0.05, 0.08); hint(hintOf(cur())); view = 'milk';
+}
+// 「換一瓶」 shows while a bottle is in hand and not pouring, coral when it's not one the ticket asks for
+function updateSwap() {
+  const el = $('#swap'), b = S && $('#result').hidden && cur().id === 'milk' && S.bottle != null ? BOTTLES[S.bottle] : null;
+  const on = !!b && !b.g.userData.moving && !S.holding && S.flow < 0.05;
+  el.hidden = !on;
+  if (!on) return;
+  el.classList.toggle('wrong', !S.order.milk.some((x) => x.i === S.bottle));
+  tmp.copy(SWAP_AT).project(camera);
+  const hw = el.offsetWidth / 2 + 10;
+  el.style.left = `${clamp((tmp.x * 0.5 + 0.5) * innerWidth, hw, innerWidth - hw)}px`; el.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`;
+}
 function renderSteps() {
-  $('#steps').innerHTML = STEPS.map((s, i) => `<i class="${i < S.step ? 'done' : i === S.step ? 'now' : ''}"></i>`).join('');
+  // UI v2: the steps are segments on a kraft sleeve, the current one wide with its name (?ui=old: the little bars)
+  $('#steps').innerHTML = STEPS.map((s, i) => (UI_OLD ? `<i class="${i < S.step ? 'done' : i === S.step ? 'now' : ''}"></i>`
+    : `<div class="seg ${i < S.step ? 'done' : i === S.step ? 'now' : ''}">${i === S.step ? `${String(i + 1).padStart(2, '0')} · ${s.label}` : i + 1}</div>`)).join('');
   document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('now', c.id === `chip-${cur().chip}`));
-  $('#hint-step').innerHTML = `STEP ${S.step + 1}/${STEPS.length} · ${cur().label}${S.cue ? ' · <em>好了，往左滑 ›</em>' : ''}`;
+  $('#hint-step').innerHTML = `STEP ${S.step + 1}/${STEPS.length} · ${cur().label}`;
+  // done with this step: the bar turns into one big swipe prompt naming the next step
+  $('#bar').classList.toggle('cue', S.cue);
+  if (S.cue) $('#cue-next').textContent = STEPS[S.step + 1].label;
 }
 function goStep(i) {
   if (S.step < STEPS.length && ST[cur().id].leave && i !== S.step) ST[cur().id].leave();
@@ -1490,10 +1940,13 @@ function goStep(i) {
   ST[st.id].enter && ST[st.id].enter();
 }
 function finish() {
+  if (S.std) { finishStd(); return; }
   if (S.scan) endScan();
   const pr = S.patrolRes;
   stats.sus = Math.max(0, stats.sus - 4); stats.since = S.patrol?.fired ? 0 : stats.since + 1;   // time passes: suspicion cools
-  const r = scoreDrink();
+  stats.sinceInsp++;
+  $('#rs-grade').classList.remove('crt', 'warn');
+  const r = S.kind === 'berry' ? scoreBerry() : scoreDrink();
   const grade = r.total >= 0.92 ? 'S' : r.total >= 0.8 ? 'A' : r.total >= 0.65 ? 'B' : r.total >= 0.45 ? 'C' : 'D';
   const worst = r.items.reduce((a, b) => (b.s < a.s ? b : a));
   const line = grade === 'S' ? pick(LINES.S) : worst.s >= 0.85 ? pick(LINES.A) : pick(LINES[worst.k]);
@@ -1515,9 +1968,14 @@ function finish() {
   window.__mt.last = { grade, ...r };
 }
 function resetScene() {
-  S?.glassCubes.forEach((c) => c.removeFromParent());
-  scene.children.filter((c) => c.geometry === iceGeo).forEach((c) => c.removeFromParent());   // spilled ones
+  S?.glassCubes.forEach((c) => c.removeFromParent()); S?.glassBerries.forEach((c) => c.removeFromParent());
+  scene.children.filter((c) => c.geometry === iceGeo || c.userData.berry).forEach((c) => c.removeFromParent());   // spilled ones
   S = newDrink(); resetStash(); setSus();
+  STEPS = S.std ? STEPS_STD : S.kind === 'berry' ? STEPS_B : STEPS_N;
+  berryBowl.position.copy(BERRY_HOME); muddler.position.copy(MUD_HOME); muddler.rotation.set(0, 0, 0); muddler.visible = false; $('#pour').hidden = true;
+  document.body.classList.toggle('std', S.std);
+  sticker.visible = false; glassG.position.x = 0; glassG.rotation.z = 0;
+  $('#meter .lab span').textContent = S.std ? '溶解' : '泡沫';
   lid.visible = false; straw.visible = false; straw.position.y = 2.2;
   BOTTLES.forEach((b) => { b.g.position.copy(b.home); b.g.rotation.set(0, 0, 0); b.sh.visible = true; b.stream.set(V3(), 0, 0); }); showSplit(null);
   mound.visible = false; bowlLiquid.visible = false; bowlLiquid.scale.setScalar(1); bowlLiquid.position.y = BOWL_LIQ;
@@ -1528,6 +1986,11 @@ function resetScene() {
   matchaColors(); syncLiquid(); setTicket();
   $('#result').hidden = true; $('#bar').hidden = false; $('#steps').hidden = false;
   goStep(0);
+  if (S.std) {   // the inspector walks in: the tape slaps across, and the rules turn round
+    const tape = $('#tape'); tape.querySelector('span').textContent = '秩序巡檢 · INSPECTION';
+    tape.hidden = false; tape.classList.remove('on'); void tape.offsetWidth; tape.classList.add('on');
+    Sound.ping(1320, 0.14, 0.14); setTimeout(() => Sound.ping(990, 0.2, 0.14), 160);
+  }
 }
 
 // ---------------------------------------------------------------- input
@@ -1545,7 +2008,7 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
   const st = ST[cur().id]; st.down && st.down(e);
   // a station that took hold of something sideways (a cube, the sifter, the whisk) owns this gesture
-  if (swipe && swipe.id === e.pointerId) swipe.grabbed = !!S.held || (['sift', 'whisk'].includes(cur().id) && S.holding);
+  if (swipe && swipe.id === e.pointerId) swipe.grabbed = !!S.held || (['sift', 'whisk', 'shake', 'sticker'].includes(cur().id) && S.holding);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!S) return;
@@ -1557,6 +2020,31 @@ canvas.addEventListener('pointermove', (e) => {
 const release = (e) => { if (S) { if (stashRelease(e)) return; const st = ST[cur().id]; st.up && st.up(e); } };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
 // steps: swipe left for the next, right to go back (anywhere a station isn't holding something sideways; the bar always)
+// the bar's top edge is flat ink; a step change sends one wave across it the way the finger went (swipe left = the
+// wave runs right to left). A crest with a steep front and a long back, and a smaller ripple trailing it
+let waveRaf = 0;
+function waveBar(d) {
+  const path = $('#bar .drip path'); if (!path) return;
+  cancelAnimationFrame(waveRaf);
+  const T = 0.62, t0 = performance.now(), dir = d > 0 ? -1 : 1;   // dir: which way the crest travels
+  const crest = (u, a) => {   // u: distance ahead of the crest along the travel direction
+    const s = u > 0 ? 22 : 40;
+    return a * Math.exp(-(u * u) / (2 * s * s));
+  };
+  const tick = (now) => {
+    const t = Math.min(1, (now - t0) / 1000 / T), e = 1 - Math.pow(1 - t, 2.2);
+    const c = dir < 0 ? lerp(480, -60, e) : lerp(-50, 490, e), amp = 13 * (1 - 0.35 * t) * Math.min(1, t * 6);
+    let dd = 'M0 16';
+    for (let x = 0; x <= 430; x += 5) {
+      const u = (x - c) * dir;
+      const h = crest(u, amp) + crest(u + 64, amp * 0.38);
+      dd += `L${x} ${(16 - Math.min(h, 19)).toFixed(2)}`;
+    }
+    path.setAttribute('d', `${dd}L430 16Z`);
+    if (t < 1) waveRaf = requestAnimationFrame(tick); else path.setAttribute('d', 'M0 16H430Z');
+  };
+  waveRaf = requestAnimationFrame(tick);
+}
 function navigate(d) {
   if (!S || !$('#result').hidden || !$('#start').hidden || !$('#recipe').hidden) return;
   const i = S.step + d, st = ST[cur().id];
@@ -1566,12 +2054,15 @@ function navigate(d) {
   if (S.busy || S.holding || (st.ready && !st.ready())) { toast('等一下，還在動'); return; }
   if (d > 0 && st.gate) { const g = st.gate(); if (g) { toast(g); return; } }
   goStep(i);
-  const bar = $('#bar'); bar.classList.remove('in-next', 'in-prev'); void bar.offsetWidth; bar.classList.add(d > 0 ? 'in-next' : 'in-prev');
+  const bar = $('#bar'); bar.classList.remove('in-next', 'in-prev'); void bar.offsetWidth; bar.classList.add(d > 0 ? 'in-next' : 'in-prev'); waveBar(d);
   Sound.burst(0.06, d > 0 ? 1700 : 1300, 1.2, 0.1);
 }
 let swipe = null;
 document.addEventListener('pointerdown', (e) => {
-  swipe = e.target.closest('button, #recipe, #result, #start') ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), grabbed: false };
+  // only a swipe that starts on the bottom bar, the step sleeve or a side strip changes step: on the stage it would keep
+  // catching a berry, a bottle or the pump on the way
+  swipe = e.target.closest('button, #recipe, #result, #start') || !e.target.closest('#bar, #steps, .edge') ? null
+    : { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), grabbed: false };
 }, true);
 // while a free swipe is under way, the edge it heads for leans in (fully in at the distance that changes step)
 const swipeMin = () => Math.max(60, innerWidth * 0.16);
@@ -1592,6 +2083,8 @@ document.addEventListener('pointerup', (e) => {
   if (Math.abs(dx) >= swipeMin() && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s.t < 650) navigate(dx < 0 ? 1 : -1);
 });
 $('#next').addEventListener('click', () => navigate(1));
+$('#edge-next').addEventListener('click', () => navigate(1)); $('#edge-prev').addEventListener('click', () => navigate(-1));
+$('#swap').addEventListener('click', putBottleBack);
 $('#prev').addEventListener('click', () => navigate(-1));
 addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') navigate(1); else if (e.key === 'ArrowLeft') navigate(-1); });
 $('#rs-next').addEventListener('click', resetScene);
@@ -1619,11 +2112,11 @@ function frame(now) {
     patrolTick(dt);
     // done with this one (the ticket's target reached, hands off): the › pulses and the step line says so; the player swipes on
     const ok = !S.busy && !S.holding && H.a < 0.01 && !scanActive() && !!(st.done && st.done()) && S.step < STEPS.length - 1;
-    if (ok !== S.cue) { S.cue = ok; $('#next').classList.toggle('go', ok); $('#edge-next').classList.toggle('go', ok); renderSteps(); }
+    if (ok !== S.cue) { S.cue = ok; $('#next').classList.toggle('go', ok); $('#edge-next').classList.toggle('go', ok); renderSteps(); if (ok) { Sound.ping(1180, 0.06, 0.07); buzz(10, 'LIGHT'); } }
     $('#ghost').classList.toggle('on', S.cue && !swipe);   // the swipe demo, out of the way while a finger is down
   }
   updatePowder(dt); updateParticles(dt);
-  if (S) { syncLiquid(); updateTicket(); }
+  if (S) { syncLiquid(); updateTicket(); updateCount(); updateSwap(); }
   aim(dt);
   if (!lcd.hidden) {
     tmp.copy(LCD_AT).project(camera);

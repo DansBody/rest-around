@@ -83,6 +83,26 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
 
 /* the scale's display, drawn over the 3D scale */
 #lcd { font: 700 17px 'Courier New', monospace; color: #c9ff9a; background: #1d2419; padding: 2px 8px; border-radius: 4px; transform: translate(-50%, -50%); letter-spacing: .05em; }
+#swap { transform: translate(-50%, -50%); display: flex; white-space: nowrap; align-items: center; gap: 5px; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 900;
+  color: var(--espresso); background: var(--foam); border: 2px solid var(--espresso); border-radius: 999px; box-shadow: 0 3px 0 var(--espresso); pointer-events: auto; }
+#swap b { font-size: 16px; }
+#swap.wrong { background: var(--coral); color: #fff; animation: swapnudge 1.2s ease-in-out infinite; }
+@keyframes swapnudge { 50% { transform: translate(-50%, -50%) scale(1.08); } }
+#swap[hidden] { display: none; }
+#count { transform: translate(-50%, -50%); background: var(--foam); border: 2px solid var(--espresso); border-radius: 14px; padding: 6px 10px 7px; text-align: center; box-shadow: 0 3px 0 var(--espresso); }
+#count[hidden] { display: none; }
+#count .n { font-size: 13px; font-weight: 800; white-space: nowrap; }
+#count .n b { font-size: 30px; font-weight: 900; line-height: 1; margin: 0 3px; }
+#count .n small { font-size: 12px; color: var(--roast); }
+#count .tag { font-size: 11px; font-weight: 800; color: var(--matcha-deep); }
+#count .seg { display: flex; gap: 3px; margin-top: 5px; justify-content: center; }
+#count .seg i { width: 9px; height: 14px; border-radius: 3px; background: rgba(23,18,15,.1); }
+#count .seg i.zone { background: rgba(168,188,114,.4); box-shadow: inset 0 0 0 2px var(--matcha-deep); }
+#count .seg i.on { background: var(--espresso); box-shadow: none; }
+#count .seg i.on.zone { background: var(--matcha-deep); }
+#count .seg i.over { background: var(--coral); }
+#count.bump { animation: cbump .2s ease-out; }
+@keyframes cbump { 50% { transform: translate(-50%, -50%) scale(1.14); } }
 #lcd small { font-size: 10px; color: #7f9a6a; margin-left: 2px; }
 #meter { left: 50%; top: 50%; width: 160px; transform: translate(-50%, 0); }
 #meter .lab { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--espresso); margin-bottom: 4px; }
@@ -166,12 +186,46 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
 @keyframes gdown { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(104px); opacity: 1; } 85%, 100% { transform: translateY(104px); opacity: 0; } }
 @keyframes gup { 0% { transform: translateY(104px); opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(0); opacity: 1; } 85%, 100% { transform: translateY(0); opacity: 0; } }
 #scan[hidden], #tape[hidden], #rs-patrol[hidden] { display: none; }
+/* the inspector's drink: the ticket turns into Order's CRT work order */
+body.std #ticket { background: repeating-linear-gradient(to bottom, #1f2628 0 2px, #232c2f 2px 4px); color: #cfe9f2; border-radius: 8px; border: 2px solid #0e1214; }
+body.std #ticket .meta, body.std #ticket .line { color: #7fa9b8; }
+body.std #ticket .name { font-family: 'Courier New', monospace; font-weight: 700; letter-spacing: .04em; color: #9fe8ff; text-shadow: 0 0 6px rgba(143,220,255,.5); }
+body.std .chip { background: #2c3538; color: #cfe9f2; border-radius: 4px; }
+body.std .chip small { color: #7fa9b8; }
+body.std .chip.now { background: #9fe8ff; color: #0e1214; }
+body.std .chip.now small { color: #2b3437; }
+body.std .pips i.on { background: #9fe8ff; }
+body.std .chip.now .pips i.on { background: #0e1214; }
+body.std #tk-sus i.on { background: #9fe8ff; }
+#meter-v em { font-style: normal; margin-left: 4px; color: var(--roast); }
+#meter-v em.bad { color: var(--coral); }
+#result .grade.crt { font-family: 'Courier New', monospace; font-size: 54px; font-weight: 700; letter-spacing: .02em; padding-bottom: 6px; color: #2f7d8f; }
+#result .grade.crt.warn { color: #c98a3a; }
+#result .grade.crt.low { color: var(--coral); }
 #result .patrol { font-size: 12px; margin: -2px 0 8px; color: var(--roast); }
 #result .patrol b { margin-right: 8px; font-size: 12px; }
 #result .patrol .ok { color: var(--matcha-deep); } #result .patrol .bad { color: var(--coral); }
 
 #toast { left: 50%; top: 42%; transform: translate(-50%, -50%); background: var(--espresso); color: var(--foam); padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 700; opacity: 0; transition: opacity .25s; }
 #toast.on { opacity: 1; }
+/* changing step: only from the bottom bar, the step sleeve or the side strips. The middle of the screen is the hands' */
+#bar, #steps, .edge { pointer-events: auto; }
+#ghost { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); z-index: 5; pointer-events: none; }
+/* the step's done: the bar's line gives way to one big swipe prompt */
+#cue { display: none; align-items: center; gap: 10px; font-size: 22px; font-weight: 900; color: var(--matcha); }
+#cue small { display: flex; gap: 6px; align-items: baseline; font-size: 12px; font-weight: 700; color: var(--foam); }
+#cue small b { font-size: 10px; letter-spacing: .1em; color: var(--roast); }
+#cue em { font-style: normal; color: var(--matcha); }
+/* three chevrons light up right to left, a conveyor pointing the way */
+#cue .arrows { display: flex; gap: 2px; }
+#cue .arrows i { width: 11px; height: 16px; background: currentColor; clip-path: polygon(100% 0, 45% 50%, 100% 100%, 55% 100%, 0 50%, 55% 0);
+  opacity: .25; animation: cuearrow .9s ease-in-out infinite; }
+#cue .arrows i:nth-child(2) { animation-delay: .12s; }
+#cue .arrows i:nth-child(1) { animation-delay: .24s; }
+@keyframes cuearrow { 0%, 70%, 100% { opacity: .25; transform: none; } 35% { opacity: 1; transform: translateX(-3px); } }
+#bar.cue #cue { display: flex; }
+#bar.cue #hint-text, #bar.cue #hint-step { display: none; }
+#bar .drip, #result .stamp, #start .tiny, #result button .cond, #start button .cond { display: none; }   /* UI v2 pieces: ui-v2.css shows them */
 #start { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(236,231,222,.72); pointer-events: auto; backdrop-filter: blur(3px); }
 #start[hidden] { display: none; }
 #start .card { text-align: center; padding: 24px; }
@@ -180,12 +234,18 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
 #start p { color: var(--roast); font-size: 13px; margin: 12px 0 20px; line-height: 1.5; }
 #start button { border: 0; border-radius: 16px; padding: 14px 34px; font: 800 16px var(--font); background: var(--matcha); color: var(--espresso); }
 </style>
+<!-- UI v2 (design/ui-explore/v2): the kit's tokens are the one source; ?ui=old leaves the new skin off to compare -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link class="v2" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link class="v2" rel="stylesheet" href="design/ui-explore/v2/kit/tokens.css">
+<link class="v2" rel="stylesheet" href="proto/matcha/ui-v2.css">
+<script>if (new URLSearchParams(location.search).get('ui') === 'old') document.querySelectorAll('link.v2').forEach((l) => l.remove());</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
 <body>
 <div id="stage"></div>
 
-<div id="ticket" class="ui">
+<div id="ticket" class="ui"><div class="paper">
   <div class="meta"><span id="tk-no">ORDER No.001</span><span id="tk-sus" title="可疑度"></span><span id="tk-who">熟客</span></div>
   <div class="name">冰抹茶拿鐵</div>
   <div class="line" id="tk-line"></div>
@@ -195,22 +255,25 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
     <div class="chip" id="chip-milk"><small>MILK</small><span></span></div>
     <div class="chip" id="chip-matcha"><small>MATCHA</small><span></span></div>
   </div>
-</div>
+</div></div>
 
 <div id="tools" class="ui"><button id="btn-recipe" title="配方卡">配方</button><button id="btn-sound" title="聲音">聲音</button></div>
+<div id="count" class="ui" hidden></div>
+<button id="swap" class="ui" hidden><b>↩</b>換一瓶</button>
 <div id="lcd" class="ui" hidden>0.0<small>g</small></div>
 <div id="meter" class="ui" hidden><div class="lab"><span>泡沫</span><span id="meter-v">0%</span></div><div class="track"><div class="fill"></div></div></div>
 <div id="pour" class="ui" hidden><div class="lab">流速</div><div class="track"><div class="liftz"></div><div class="zone"></div><div class="knob"></div></div><div class="tip">往下拉<br>壓住流速</div></div>
 <div id="steps" class="ui"></div>
-<div id="bar" class="ui"><button id="prev" title="上一步">‹</button><div id="hint"><b id="hint-step">STEP</b><span id="hint-text"></span></div><button id="next" title="下一步">›</button></div>
+<div id="bar" class="ui"><svg class="drip" viewBox="0 -4 430 20" preserveAspectRatio="none"><path d="M0 16H430Z" fill="#17120F"/></svg><button id="prev" title="上一步">‹</button><div id="hint"><b id="hint-step">STEP</b><span id="hint-text"></span><span id="cue"><span class="arrows"><i></i><i></i><i></i></span><span class="go">往左滑</span><small><b>NEXT</b><em id="cue-next"></em></small></span></div><button id="next" title="下一步">›</button></div>
 <div id="edge-prev" class="ui edge off"><div class="chev"><b>‹</b><b>‹</b><b>‹</b></div><span></span></div>
 <div id="edge-next" class="ui edge off"><div class="chev"><b>›</b><b>›</b><b>›</b></div><span></span></div>
-<div id="ghost" class="ui"><i></i><span>往左滑 · 下一步</span></div>
+<div id="ghost" class="ui"><i></i></div>
 <div id="scanglow" class="ui"></div>
 <div id="tape" class="ui" hidden><span>秩序巡邏 · SCAN</span></div>
 <div id="scan" class="ui" hidden></div>
 <div id="ghost-v" class="ui"><i></i><span></span></div>
 <div id="toast" class="ui"></div>
+<div id="grain" class="ui"></div>
 
 <div id="recipe" class="ui" hidden><div class="card tap">
   <h3>冰抹茶拿鐵 · 配方卡</h3>
@@ -222,23 +285,28 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
     <tr><td>刷茶</td><td>快速來回（畫 M 字），刷到細緻起泡</td></tr>
     <tr><td>分層</td><td>往上拖把碗拿起來倒。右邊的圓點就是碗的傾斜，它會一直往上飄、偶爾猛衝一下，要持續往下拉，把圓點壓在綠色區，層次才乾淨。低脂和燕麥奶比較輕，綠色區比較窄</td></tr>
     <tr><td>封杯</td><td>把蓋子往下拖蓋上</td></tr>
+    <tr><td>草莓牛奶</td><td>有時客人點草莓牛奶：從右邊的碗抓 4 顆草莓放進杯子 → 糖漿 → 往下拉搗棒，壓到底算一下（多果粒 3–5 下、綿密 8–11 下）→ 冰塊 → 拿牛奶往上拖大口倒，冰塊會擋住，紅白自己分得開，到杯口下的虛線就停 → 封杯</td></tr>
+    <tr><td>巡檢</td><td>巡檢機器人偶爾會點一杯標準飲料，規則反過來：冰 5、糖漿 2、鮮乳到標誌、預混粉 2.5 g（±0.1）；慢慢畫圈攪溶，不能起泡；倒進杯子、蓋上蓋子，左右甩杯子搖到均勻度 100%，太用力會起泡；最後把封條拖到蓋子正中央。還看得出分層或有奶泡，就是「個性」，會被記一筆</td></tr>
     <tr><td>巡邏</td><td>秩序的掃描光偶爾會掃過櫃台（先響 3 秒）。往下拖，把杯子和茶碗藏進櫃台下的暗格；CRT 跳 CLEAR 再往上拖拿出來。正在做的手可以不放，賭做完再藏。茶碗藏太久泡沫會消。被掃到會增加可疑度，但這杯照樣算分</td></tr>
   </table>
-  <p>左右滑動畫面切換步驟：往左滑下一步、往右滑回上一步<br>篩粉和刷茶時，從碗的外面或底下的提示列開始滑<br>點任何地方關閉</p>
+  <p>在最下面的提示列（或步驟條）左右滑切換步驟：往左滑下一步、往右滑回上一步；也可以點兩側的箭頭條<br>畫面中間只給手做，不會換步驟<br>點任何地方關閉</p>
 </div></div>
 
 <div id="result" class="ui" hidden>
-  <div class="top"><div class="grade" id="rs-grade">A</div><div class="who"><small id="rs-who">智妍</small><q id="rs-line"></q></div></div>
+  <div class="top"><div class="grade" id="rs-grade">A</div><div class="who"><small id="rs-who">智妍</small><q id="rs-line"></q></div><div class="stamp"><span>RECEIPT<b>SERVED</b></span></div></div>
+  <div class="paper">
   <ul id="rs-list"></ul>
   <div class="patrol" id="rs-patrol" hidden></div>
   <div class="stats" id="rs-stats"></div>
-  <button id="rs-next">下一單</button>
+  </div>
+  <button id="rs-next"><span class="cond">NEXT</span><span>下一單 →</span></button>
 </div>
 
 <div id="start" class="ui"><div class="card">
-  <div class="big">冰<em>抹茶</em><br>拿鐵</div>
-  <p>手做原型 ・ 照單上的客製化做一杯<br>單子上的圓點和克數會即時告訴你做到哪了<br>做好一步，<b>往左滑</b>到下一步；往右滑可以回去補<br>巡邏光來的時候，<b>往下拖</b>把東西藏進櫃台下</p>
-  <button id="go">開始接單</button>
+  <span class="tiny">STAGE 0 · HAND-MADE</span>
+  <div class="big">親手<em>做</em><br>一杯</div>
+  <p>手做原型 ・ 照單上的客製化做一杯<br>單子上的圓點和克數會即時告訴你做到哪了<br>做好一步，在下面的提示列<b>往左滑</b>到下一步；往右滑可以回去補<br>巡邏光來的時候，<b>往下拖</b>把東西藏進櫃台下</p>
+  <button id="go"><span class="cond">MAKE</span><span>開始接單 →</span></button>
 </div></div>
 
 <script type="module" src="proto/matcha/matcha.js"></script>
