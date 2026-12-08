@@ -1,7 +1,7 @@
 // 冰抹茶拿鐵 · hand-made prototype (2026-12-08). One drink, made by hand station by station, to a ticket with
 // custom options (ice, sweetness, matcha strength). The question it answers: is making the same drink ten times fun?
 // Look: the street trial's toon pipeline (src/vtoon.js: shadow map, cool shade, warm terminator band, coloured
-// outlines, bloom, grade), here in centimetres: the counter is the diorama.
+// outlines, bloom, grade) in its PIXEL mode (as the street picked), here in centimetres: the counter is the diorama.
 //   ice     hold to scoop (cubes tumble in one by one, unevenly), let go to tip them into the glass; again for more
 //   syrup   tap the pump: one press, one shot
 //   milk    pick the ticket's milk (fresh / low fat / oat) and lift it to pour; stop at the top of the mark on the glass
@@ -93,6 +93,7 @@ stage.appendChild(gl.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 1, 600);
 const pipe = new ToonPipeline(gl, scene, camera);
+pipe.setPixel(q.get('px') ? +q.get('px') : 2);   // the street trial's pixel mode by default (2 px); ?px=3 chunkier, ?px=0 the smooth toon
 pipe.air = false;                                   // the street's volumetric air is a metres-scale effect
 pipe.dof = q.has('dof') ? q.get('dof') !== '0' : !phone;
 TU.uCloud.value = 0;
