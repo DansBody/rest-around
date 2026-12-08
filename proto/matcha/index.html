@@ -134,6 +134,42 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
 #result .stats { font-size: 10px; letter-spacing: .08em; color: var(--roast); margin-bottom: 10px; }
 #result button { width: 100%; border: 0; border-radius: 16px; padding: 13px; font: 800 16px var(--font); background: var(--espresso); color: var(--foam); }
 
+/* the patrol. Order's things are CRT (cold slate, mono, scanlines); the alert itself is a coral tape slapped across */
+#tk-sus { display: inline-flex; align-items: center; gap: 2px; }
+#tk-sus i { width: 5px; height: 9px; border-radius: 1px; background: rgba(23,18,15,.16); }
+#tk-sus i.on { background: var(--roast); }
+#tk-sus.hot i.on { background: var(--coral); }
+#scan { left: 50%; top: 25%; transform: translateX(-50%); min-width: 190px; padding: 6px 12px 7px; border-radius: 6px; text-align: center;
+  background: repeating-linear-gradient(to bottom, #1f2628 0 2px, #232c2f 2px 4px); border: 2px solid #0e1214;
+  box-shadow: inset 0 0 0 1px rgba(143,220,255,.14), 0 6px 18px rgba(0,0,0,.25);
+  font: 700 20px/1.1 'Courier New', monospace; letter-spacing: .1em; color: #9fe8ff; text-shadow: 0 0 6px rgba(143,220,255,.55); }
+#scan small { display: block; margin-top: 3px; font: 700 11px var(--font); letter-spacing: .06em; color: #7fa9b8; text-shadow: none; }
+#scan.ok { color: #c9ff9a; text-shadow: 0 0 6px rgba(201,255,154,.5); }
+#scan.bad { color: #ff9a85; text-shadow: 0 0 6px rgba(255,107,74,.6); animation: crtbad .5s steps(2) 3; }
+@keyframes crtbad { 50% { transform: translateX(-50%) translate(2px, -1px); } }
+#tape { left: -8%; right: -8%; top: 19%; height: 30px; transform: rotate(-4deg); opacity: 0; display: flex; align-items: center; justify-content: center;
+  background: repeating-linear-gradient(-45deg, var(--coral) 0 16px, var(--espresso) 16px 32px); box-shadow: 0 4px 12px rgba(23,18,15,.25); }
+#tape span { background: var(--espresso); color: var(--foam); font-size: 13px; font-weight: 900; letter-spacing: .14em; padding: 3px 12px; }
+#tape.on { animation: tape 1.9s cubic-bezier(.2,.9,.3,1) forwards; }
+@keyframes tape { 0% { opacity: 1; transform: rotate(-4deg) translateX(-110%); } 12% { opacity: 1; transform: rotate(-4deg); } 16% { transform: rotate(-4deg) scale(1.04); }
+  22%, 75% { opacity: 1; transform: rotate(-4deg); } 100% { opacity: 0; transform: rotate(-4deg) translateY(-12px); } }
+#scanglow { inset: 0; opacity: 0; }
+/* drag down to hide, up to bring it back: a fingertip that shows which */
+#ghost-v { left: 50%; top: 36%; width: 120px; margin-left: -60px; height: 150px; opacity: 0; transition: opacity .25s; }
+#ghost-v.on { opacity: 1; }
+#ghost-v i { position: absolute; left: 47px; top: 0; width: 26px; height: 26px; border-radius: 50%; background: rgba(250,248,243,.92); border: 2px solid var(--espresso); box-shadow: 0 2px 8px rgba(23,18,15,.25); }
+#ghost-v.down i { animation: gdown 1.4s cubic-bezier(.5,0,.3,1) infinite; }
+#ghost-v.up i { animation: gup 1.4s cubic-bezier(.5,0,.3,1) infinite; }
+#ghost-v span { position: absolute; left: 0; right: 0; bottom: -6px; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-shadow: 0 0 6px var(--foam), 0 0 3px var(--foam); }
+#ghost-v.down span::before { content: '往下拖 · 藏起來'; }
+#ghost-v.up span::before { content: '往上拖 · 拿出來'; }
+@keyframes gdown { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(104px); opacity: 1; } 85%, 100% { transform: translateY(104px); opacity: 0; } }
+@keyframes gup { 0% { transform: translateY(104px); opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(0); opacity: 1; } 85%, 100% { transform: translateY(0); opacity: 0; } }
+#scan[hidden], #tape[hidden], #rs-patrol[hidden] { display: none; }
+#result .patrol { font-size: 12px; margin: -2px 0 8px; color: var(--roast); }
+#result .patrol b { margin-right: 8px; font-size: 12px; }
+#result .patrol .ok { color: var(--matcha-deep); } #result .patrol .bad { color: var(--coral); }
+
 #toast { left: 50%; top: 42%; transform: translate(-50%, -50%); background: var(--espresso); color: var(--foam); padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 700; opacity: 0; transition: opacity .25s; }
 #toast.on { opacity: 1; }
 #start { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(236,231,222,.72); pointer-events: auto; backdrop-filter: blur(3px); }
@@ -150,7 +186,7 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
 <div id="stage"></div>
 
 <div id="ticket" class="ui">
-  <div class="meta"><span id="tk-no">ORDER No.001</span><span id="tk-who">熟客</span></div>
+  <div class="meta"><span id="tk-no">ORDER No.001</span><span id="tk-sus" title="可疑度"></span><span id="tk-who">熟客</span></div>
   <div class="name">冰抹茶拿鐵</div>
   <div class="line" id="tk-line"></div>
   <div class="chips">
@@ -170,6 +206,10 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
 <div id="edge-prev" class="ui edge off"><div class="chev"><b>‹</b><b>‹</b><b>‹</b></div><span></span></div>
 <div id="edge-next" class="ui edge off"><div class="chev"><b>›</b><b>›</b><b>›</b></div><span></span></div>
 <div id="ghost" class="ui"><i></i><span>往左滑 · 下一步</span></div>
+<div id="scanglow" class="ui"></div>
+<div id="tape" class="ui" hidden><span>秩序巡邏 · SCAN</span></div>
+<div id="scan" class="ui" hidden></div>
+<div id="ghost-v" class="ui"><i></i><span></span></div>
 <div id="toast" class="ui"></div>
 
 <div id="recipe" class="ui" hidden><div class="card tap">
@@ -182,6 +222,7 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
     <tr><td>刷茶</td><td>快速來回（畫 M 字），刷到細緻起泡</td></tr>
     <tr><td>分層</td><td>往上拖把碗拿起來倒。右邊的圓點就是碗的傾斜，它會一直往上飄、偶爾猛衝一下，要持續往下拉，把圓點壓在綠色區，層次才乾淨。低脂和燕麥奶比較輕，綠色區比較窄</td></tr>
     <tr><td>封杯</td><td>把蓋子往下拖蓋上</td></tr>
+    <tr><td>巡邏</td><td>秩序的掃描光偶爾會掃過櫃台（先響 3 秒）。往下拖，把杯子和茶碗藏進櫃台下的暗格；CRT 跳 CLEAR 再往上拖拿出來。正在做的手可以不放，賭做完再藏。茶碗藏太久泡沫會消。被掃到會增加可疑度，但這杯照樣算分</td></tr>
   </table>
   <p>左右滑動畫面切換步驟：往左滑下一步、往右滑回上一步<br>篩粉和刷茶時，從碗的外面或底下的提示列開始滑<br>點任何地方關閉</p>
 </div></div>
@@ -189,13 +230,14 @@ html, body { margin: 0; height: 100%; background: var(--oat); color: var(--espre
 <div id="result" class="ui" hidden>
   <div class="top"><div class="grade" id="rs-grade">A</div><div class="who"><small id="rs-who">智妍</small><q id="rs-line"></q></div></div>
   <ul id="rs-list"></ul>
+  <div class="patrol" id="rs-patrol" hidden></div>
   <div class="stats" id="rs-stats"></div>
   <button id="rs-next">下一單</button>
 </div>
 
 <div id="start" class="ui"><div class="card">
   <div class="big">冰<em>抹茶</em><br>拿鐵</div>
-  <p>手做原型 ・ 照單上的客製化做一杯<br>單子上的圓點和克數會即時告訴你做到哪了<br>做好一步，<b>往左滑</b>到下一步；往右滑可以回去補</p>
+  <p>手做原型 ・ 照單上的客製化做一杯<br>單子上的圓點和克數會即時告訴你做到哪了<br>做好一步，<b>往左滑</b>到下一步；往右滑可以回去補<br>巡邏光來的時候，<b>往下拖</b>把東西藏進櫃台下</p>
   <button id="go">開始接單</button>
 </div></div>
 

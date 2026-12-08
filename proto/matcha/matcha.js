@@ -9,6 +9,10 @@
 //   whisk   hot water goes in, then zigzag the whisk fast (an M): the foam comes up, the clumps go
 //   layer   drag up to lift the bowl and pour; it keeps tipping forward (recoil), so keep pulling down to hold the flow in the green
 //   seal    tap: lid and straw
+//   patrol  now and then Order's scan light sweeps the counter (3 s warning: drone hum, CRT countdown, light at the
+//           screen's edge). Drag down to drop the glass and the bowl through hatches into the stash, drag up once it
+//           reads CLEAR. A finger already working keeps working (greed); hidden foam goes flat. Caught = suspicion up,
+//           the drink still scores. ?sweep=1 every drink, ?sweep=0 never (CORE_DIRECTION.md 四之二 藏碗)
 // Steps don't advance by themselves: swipe left for the next one, right to go back and fix something (the › pulses
 // once the ticket's target is met). Scored per detail against the ticket; the guest says something about the worst one.
 import * as THREE from 'three';
@@ -42,7 +46,7 @@ const GUESTS = [
   { who: '隔壁大樓的維修員', tag: '熟客', line: '快一點，休息時間只有十分鐘。' },
   { who: '戴護目鏡的學生', tag: '新客', line: '朋友說這裡的飲料……有味道？' },
   { who: '韓先生', tag: '熟客', line: '跟上次一樣細心就好。' },
-  { who: '阿哲', tag: '反抗者', line: '今天巡邏好多，喝一杯再走。' },
+  { who: '阿哲', tag: '常客', line: '今天巡邏好多，喝一杯再走。' },
   { who: '穿灰外套的女生', tag: '新客', line: '我不太會點……就照這樣？' },
 ];
 
@@ -87,8 +91,25 @@ const Sound = {
       },
     };
   },
+  hum() {   // Order's drone: detuned saws through a lowpass, beating like rotors; its level is set every frame
+    const self = this; let g = null;
+    return {
+      set(v) {
+        if (!self.ctx) return;
+        if (!g) {
+          const c = self.ctx; g = c.createGain(); g.gain.value = 0;
+          const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 760;
+          const am = c.createGain(); am.gain.value = 0.6;
+          const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 31; lg.gain.value = 0.4; lfo.connect(lg).connect(am.gain); lfo.start();
+          [[96, 0.5], [97.6, 0.5], [193, 0.3]].forEach(([fr, k]) => { const o = c.createOscillator(), og = c.createGain(); o.type = 'sawtooth'; o.frequency.value = fr; og.gain.value = k; o.connect(og).connect(f); o.start(); });
+          f.connect(am).connect(g).connect(self.out);
+        }
+        g.gain.setTargetAtTime(self.on ? v : 0, self.ctx.currentTime, 0.08);
+      },
+    };
+  },
 };
-const pourSnd = Sound.loop(900, 0.7), powderSnd = Sound.loop(4200, 0.6), whiskSnd = Sound.loop(3400, 0.8);
+const pourSnd = Sound.loop(900, 0.7), powderSnd = Sound.loop(4200, 0.6), whiskSnd = Sound.loop(3400, 0.8), droneSnd = Sound.hum();
 
 // ---------------------------------------------------------------- renderer + the street's toon pipeline
 const stage = $('#stage');
@@ -650,6 +671,53 @@ add(lathe([[0, 0], [1.2, 0.3], [1.9, 1.5], [2.0, 2.6], [1.6, 3.6], [0.95, 4.4], 
 const WHISK_HOME = V3(B.x - 13, 0, B.z + 5), WHISK_UP = V3(B.x, BOWL_Y + 14, B.z);
 whisk.position.copy(WHISK_HOME);
 
+// ---------------------------------------------------------------- the stash: hatches under the counter
+// The glass, the bowl (slid off the scale first) and a whisk standing in it drop through hatches; the tools in your
+// hand stay where they are. Sink groups sit at the origin, so everything inside keeps its world-space numbers.
+const SINK = 22;
+const bowlSink = new THREE.Group(); scene.add(bowlSink); bowlSink.add(bowlPivot);
+const whiskSink = new THREE.Group(); scene.add(whiskSink); whiskSink.add(whisk);
+const holeTex = canvasTex(128, 128, (x, w, h) => {
+  x.clearRect(0, 0, w, h); x.beginPath(); x.roundRect(8, 8, w - 16, h - 16, 18);
+  x.fillStyle = 'rgba(23,18,15,.92)'; x.fill(); x.lineWidth = 6; x.strokeStyle = 'rgba(201,206,210,.95)'; x.stroke();
+});
+function hatch(s) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, depthWrite: false, opacity: 0 }));
+  m.position.y = 0.06; m.renderOrder = 1; m.visible = false; scene.add(m); fxList(m); return m;
+}
+const glassHatch = hatch(12.5), bowlHatch = hatch(14.5);
+// H.a: 0 on the counter .. 1 in the stash. A drag sets it directly; otherwise it eases toward H.to
+const H = { a: 0, to: 0, drag: null, cand: null, whisk: false, slide: 0 };
+function applyStash(dt) {
+  if (!H.drag) H.a = H.to > H.a ? Math.min(H.to, H.a + dt / 0.38) : Math.max(H.to, H.a - dt / 0.38);
+  const a = H.a, down = smooth(clamp((a - 0.12) / 0.88, 0, 1)), side = smooth(clamp(a / 0.3, 0, 1));
+  glassG.position.y = -SINK * smooth(a); glassG.visible = a < 0.995;
+  bowlSink.position.set(0, -SINK * down, H.slide * side); bowlSink.visible = a < 0.995;
+  whiskSink.position.copy(H.whisk ? bowlSink.position : V3()); whiskSink.visible = !H.whisk || a < 0.995;
+  // the hatches open as things go through and shut to a faint seam behind them
+  const op = smooth(clamp(a * 4, 0, 1)) * (1 - 0.72 * smooth(clamp((a - 0.9) / 0.1, 0, 1)));
+  glassHatch.visible = bowlHatch.visible = op > 0.01;
+  glassHatch.material.opacity = bowlHatch.material.opacity = op;
+}
+
+// ---------------------------------------------------------------- Order's scan: a cold cone of light from a drone overhead
+const SCAN_R = 9, SCAN_COL = new THREE.Color('#8fdcff'), SCAN_BAD = new THREE.Color('#ff6b4a');
+const scanU = { uTime: CLOCK, uCol: { value: SCAN_COL.clone() }, uAmt: { value: 0 } };
+const SCAN_VS = 'varying vec3 vL; void main(){ vL = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const scanMat = (fs) => new THREE.ShaderMaterial({ uniforms: scanU, vertexShader: SCAN_VS, fragmentShader: `uniform vec3 uCol; uniform float uAmt, uTime; varying vec3 vL; ${fs}`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+const scanG = new THREE.Group(); scanG.visible = false; scene.add(scanG);
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, SCAN_R, 90, 40, 1, true).translate(0, 45, 0), scanMat(`void main() {
+  float h = vL.y / 90.0, a = (1.0 - h) * 0.16 * (0.7 + 0.3 * sin(vL.y * 1.3 - uTime * 14.0));
+  gl_FragColor = vec4(uCol, a * uAmt); }`));
+const footprint = new THREE.Mesh(new THREE.CircleGeometry(SCAN_R, 56).rotateX(-Math.PI / 2), scanMat(`void main() {
+  float r = length(vL.xz) / ${SCAN_R.toFixed(1)};
+  float ring = smoothstep(0.84, 0.92, r) * (1.0 - smoothstep(0.96, 1.0, r));
+  float lines = step(0.55, fract(vL.z * 0.8 - uTime * 2.6)) * 0.16 * (1.0 - r);
+  gl_FragColor = vec4(uCol, (ring * 0.95 + (1.0 - r * r) * 0.3 + lines) * uAmt); }`));
+footprint.position.y = 0.09; beam.renderOrder = footprint.renderOrder = 2;
+scanG.add(beam, footprint); fxList(beam, footprint);
+
 // ---------------------------------------------------------------- camera views
 const VIEWS = {
   glass: { t: V3(0, 10.5, 0), dir: V3(0, 0.6, 1), w: 11.5, h: 11.5 },
@@ -701,6 +769,7 @@ function newDrink() {
     water: false, splashT: 1, bubT: 1, ambT: 1, foam: 0, clump: 1, whiskLast: null, whiskV: V3(), revs: [], lastDir: V3(),
     matchaLeft: 1, milkTop: null, mix: 0, dy: 0, creep: 0, lifted: false, kickT: 0, jolt: 0, pourT: 0, zoneT: 0, tilt: 0, rate: 0, dragY0: 0,
     sealed: false, cue: false, layerDone: false, fast: FAST, wrongMilk: false,
+    patrol: planPatrol(), scan: null, patrolRes: null, hidT: 0, foamLost: 0,
   };
 }
 const iceFrac = () => Math.min(S.ice, 12) / 12;
@@ -965,7 +1034,7 @@ const ST = {
         S.bubT -= dt * clamp((sp - 5) / 22, 0, 1) * lerp(12, 55, S.foam);
         while (S.bubT <= 0) { S.bubT += 1; spawnBubble(whisk.position.x, whisk.position.z, 1.4, S.foam); }
       }
-      if (S.water && !S.busy) { S.ambT -= dt * (2 + S.foam * 8); while (S.ambT <= 0) { S.ambT += 1; spawnBubble(B.x, B.z, 4.6, S.foam); } }
+      if (S.water && !S.busy && H.a < 0.01) { S.ambT -= dt * (2 + S.foam * 8); while (S.ambT <= 0) { S.ambT += 1; spawnBubble(B.x, B.z, 4.6, S.foam); } }
       // the tea sloshes a little against the strokes
       bowlLiquid.rotation.z = lerp(bowlLiquid.rotation.z, clamp(v.x * 0.0022, -0.05, 0.05), 1 - Math.exp(-dt * 6));
       bowlLiquid.rotation.x = lerp(bowlLiquid.rotation.x, clamp(-v.z * 0.0022, -0.05, 0.05), 1 - Math.exp(-dt * 6));
@@ -1089,7 +1158,7 @@ function dropCube(c, i) {
   setTimeout(() => anim(0.34, (t) => {
     c.position.set(lerp(from.x, to.x, smooth(t)), lerp(from.y, to.y, t * t), lerp(from.z, to.z, smooth(t)));
     c.rotation.set(r0.x + spin.x * t, r0.y + spin.y * t, r0.z + spin.z * t);
-  }, () => { S.falling--; c.userData.landed = true; Sound.ping(inside ? rand(1500, 2200) - S.ice * 40 : 1200, 0.1, 0.2); }), i * 70);
+  }, () => { S.falling--; c.userData.landed = true; if (inside) glassG.attach(c); Sound.ping(inside ? rand(1500, 2200) - S.ice * 40 : 1200, 0.1, 0.2); }), i * 70);
 }
 // a missed cube: straight down onto the counter, or off the rim and out; it stays there, wasted
 function dropToCounter(c, rim) {
@@ -1160,6 +1229,172 @@ function whiskTo(e) {
   whisk.position.copy(p);
 }
 
+// ---------------------------------------------------------------- the patrol (CORE_DIRECTION.md 四之二 藏碗)
+// At most one sweep a drink, about every 3-4 drinks while suspicion is mid or higher. The first drink never has one
+// (learn the stations), the second always does (see it once). Suspicion lives across drinks: a catch adds, time takes.
+const SWEEP = q.get('sweep');
+const PATROL_W = [1, 1, 1.5, 1, 2.5, 2.5];   // which step it lands on: ice, syrup, milk, sift, whisk, layer (never the seal)
+function planPatrol() {
+  if (SWEEP === '0') return null;
+  let go;
+  if (SWEEP === '1') go = true;
+  else if (stats.n === 0) go = false;
+  else if (!stats.sweeps) go = true;
+  else if (stats.sus < 30 || stats.since < 2) go = false;
+  else go = stats.since >= 4 || Math.random() < 0.3 + (stats.sus - 40) / 150;
+  if (!go) return null;
+  let r = Math.random() * PATROL_W.reduce((a, b) => a + b, 0);
+  return { step: PATROL_W.findIndex((w) => (r -= w) < 0), wait: rand(2.5, 6), t: 0, fired: false };
+}
+// what the light would find: anything hand-made under way (a glass with something in it, a bowl with matcha in it)
+function spots() {
+  const out = [];
+  if (S.ice > 0 || S.pumps > 0 || S.level > G.base + 0.05) out.push({ k: '杯子', x: 0, z: 0, r: 5.6 });
+  if ((S.grams > 0.05 || S.water) && S.matchaLeft > 0.002) {
+    const c = bowlPivot.position.clone().sub(BOWL_LIP).add(bowlSink.position);
+    out.push({ k: '茶碗', x: c.x, z: c.z, r: 6.5 });
+  }
+  return out;
+}
+const SCAN_WARN = 3, scanAt = V3();
+const scanActive = () => !!(S && S.scan && !S.scan.clear);
+function startScan() {
+  S.scan = { t: 0, x: -75, z: 1, clear: false, caught: false, hid: false };
+  stats.sweeps = (stats.sweeps || 0) + 1;
+  scanG.visible = true; scanU.uCol.value.copy(SCAN_COL); scanU.uAmt.value = 0;
+  $('#scan').hidden = false; $('#scan').className = 'ui';
+  const tape = $('#tape'); tape.hidden = false; tape.classList.remove('on'); void tape.offsetWidth; tape.classList.add('on');
+  Sound.ping(1760, 0.12, 0.16); setTimeout(() => Sound.ping(1320, 0.18, 0.16), 150); buzz(25, 'HEAVY');
+}
+function caughtBy(s) {
+  const sc = S.scan; sc.caught = true;
+  stats.caught = (stats.caught || 0) + 1; stats.sus = Math.min(100, stats.sus + 15); setSus();
+  scanU.uCol.value.copy(SCAN_BAD); $('#scan').classList.add('bad');
+  Sound.burst(0.5, 320, 0.8, 0.4); Sound.ping(220, 0.4, 0.2); buzz(60, 'HEAVY');
+  toast(`被掃到了：${s.k}`);
+}
+function endScan() {
+  const sc = S.scan; if (!sc) return;
+  S.patrolRes = { caught: sc.caught, hid: sc.hid, hidT: S.hidT, foamLost: S.foamLost };
+  if (!sc.caught) stats.dodged = (stats.dodged || 0) + 1;
+  S.scan = null; scanG.visible = false; droneSnd.set(0);
+  $('#scan').hidden = true; $('#scanglow').style.opacity = 0; $('#ghost-v').className = 'ui';
+  hint(hintOf(cur()));
+}
+const crt = { k: '' };
+function runScan(dt) {
+  const sc = S.scan; sc.t += dt;
+  // creeps in during the warning (just off the left of the glass when it ends), then sweeps briskly to the right
+  sc.x = sc.t < SCAN_WARN ? -75 + 20 * sc.t : -15 + 34 * (sc.t - SCAN_WARN);
+  sc.z = 1 + Math.sin(sc.t * 1.3) * 1.5;
+  scanG.position.set(sc.x, 0, sc.z);
+  scanU.uAmt.value = clamp(sc.t / 0.6, 0, 1) * clamp((125 - sc.x) / 20, 0, 1);
+  const on = spots();
+  if (H.a >= 0.9) sc.hid = true;
+  if (!sc.caught && !sc.clear) for (const s of on) {
+    if (Math.hypot(sc.x - s.x, sc.z - s.z) < SCAN_R + s.r * 0.6 && H.a < 0.9) { caughtBy(s); break; }
+  }
+  const lastX = on.length ? Math.max(...on.map((s) => s.x + s.r)) + SCAN_R : -99;
+  if (!sc.clear && sc.t > SCAN_WARN && sc.x > lastX) { sc.clear = true; if (!sc.caught) { $('#scan').classList.add('ok'); Sound.ping(2200, 0.1, 0.12); } }
+  // the rotors: loudest when it's over what you're looking at
+  droneSnd.set(scanU.uAmt.value * (0.05 + 0.15 * clamp(1 - Math.abs(sc.x - VIEWS[view].t.x) / 70, 0, 1)));
+  // while it's off screen, the light shows at the edge it's coming from (or leaving by)
+  scanAt.set(sc.x, 2, sc.z).project(camera);
+  const sx = (scanAt.x * 0.5 + 0.5) * innerWidth, off = sx < 0 ? -sx : sx - innerWidth;
+  const glow = $('#scanglow'), c = sc.caught ? '255,107,74' : '143,220,255';
+  glow.style.opacity = off > 0 ? (clamp(1 - off / (innerWidth * 1.6), 0, 1) * scanU.uAmt.value).toFixed(2) : 0;
+  glow.style.background = `linear-gradient(to ${sx < 0 ? 'right' : 'left'}, rgba(${c},.6), rgba(${c},0) 40%)`;
+  // the CRT
+  const left = Math.ceil(SCAN_WARN - sc.t);
+  const [big, small] = sc.caught ? ['DETECTED', '異常：手工飲品 · 可疑度 +15'] : sc.clear ? ['CLEAR', H.a > 0.5 ? '光過去了 · 往上拖拿出來' : '巡邏走了'] : sc.t < SCAN_WARN ? [`SCAN ${left}`, '秩序巡邏 · 掃描光接近中'] : ['掃描中 ▸▸▸', H.a >= 0.9 ? '藏好了，別動' : '還在櫃台上！'];
+  if (crt.k !== big + small) { crt.k = big + small; $('#scan').innerHTML = `${big}<small>${small}</small>`; if (sc.t < SCAN_WARN && left > 0) Sound.ping(1100, 0.05, 0.08); }
+  // the hint bar says what to do about it
+  const want = H.a > 0.5 ? (sc.clear ? '光過去了 · 往上拖，把東西拿出來' : '藏好了 · 等 CRT 跳 CLEAR 再往上拖拿出來')
+    : sc.clear ? hintOf(cur())
+    : sc.caught ? '被掃到了……這杯照樣做完'
+    : S.holding || S.held ? '巡邏要來了！放開手，再往下拖把東西藏進櫃台下'
+    : '巡邏要來了！往下拖，把杯子和茶碗藏進櫃台下';
+  if ($('#hint-text').textContent !== want) hint(want);
+  const gv = $('#ghost-v'), gk = H.drag || swipe ? '' : H.a > 0.5 && sc.clear ? 'up on' : H.a < 0.5 && !sc.clear && !sc.caught && !S.holding && !S.held ? 'down on' : '';
+  if (gv.className !== `ui ${gk}`.trim()) gv.className = `ui ${gk}`.trim();
+  if (sc.clear && sc.x > 125 && H.a === 0 && !H.drag) endScan();
+}
+function patrolTick(dt) {
+  const p = S.patrol;
+  if (p && !p.fired && !S.busy && S.step >= p.step && S.step < STEPS.length - 1) {
+    p.t += dt;
+    if (p.t >= p.wait && spots().length) { p.fired = true; startScan(); }
+  }
+  if (S.scan) runScan(dt);
+  applyStash(dt);
+  if (H.a > 0.5) {
+    S.hidT += dt;
+    // tea sitting in the dark loses its foam: hide too long and it needs whisking again
+    if (S.water && S.matchaLeft > 0.002 && S.foam > 0) { const f = Math.min(S.foam, dt * 0.07); S.foam -= f; S.foamLost += f; bowlU.uFoam.value = S.foam; }
+  }
+}
+// the gestures. While the light is coming (or things are hidden) a NEW touch is held back until its first 10 px say
+// what it is: mostly down = into the stash, mostly up while hidden = back out, anything else goes to the station as if
+// it had just started. A finger already working when the warning starts keeps working.
+const stashNeed = () => Math.max(80, innerHeight * 0.1);
+const stashing = () => H.a > 0.02 || (scanActive() && !S.holding && !S.held);
+function stashDecide(e) {
+  const c = H.cand, dx = e.clientX - c.x, dy = e.clientY - c.y;
+  if (Math.hypot(dx, dy) < 10) return;
+  H.cand = null;
+  const hidden = H.a > 0.5;
+  const grab = () => { if (swipe && swipe.id === e.pointerId) swipe.grabbed = true; };
+  if (!hidden && dy > 0 && Math.abs(dx) < dy * 0.9) {
+    if (S.busy) { toast('等一下，還在動'); return; }
+    if (cur().id === 'layer' && S.lift > 0.05) { toast('先把碗放回桌上'); return; }
+    const home = bowlPivot.position.distanceTo(BOWL_HOME) < 1;
+    H.slide = home ? 9 : bowlPivot.position.distanceTo(LAYER_REST) < 1 ? 4 : 0;   // off the scale first; beside the glass, a little forward
+    H.whisk = home && whisk.position.distanceTo(V3(B.x, BOWL_Y + BOWL_LIQ - 0.4, B.z)) < 3;
+    H.drag = { id: e.pointerId, y0: c.y, from: H.a, dir: 1 }; grab();
+    Sound.burst(0.08, 900, 1.2, 0.12);
+  } else if (hidden && dy < 0 && Math.abs(dx) < -dy * 0.9) {
+    H.drag = { id: e.pointerId, y0: c.y, from: H.a, dir: -1 }; grab();
+  } else if (!hidden && !S.busy) {
+    const st = ST[cur().id]; st.down && st.down(c.e); st.move && st.move(e);
+    if (swipe && swipe.id === e.pointerId) swipe.grabbed = !!S.held || (['sift', 'whisk'].includes(cur().id) && S.holding);
+  }
+}
+function stashDrag(e) {
+  const d = H.drag, k = clamp(((e.clientY - d.y0) * d.dir) / stashNeed(), 0, 1);
+  if (d.dir > 0) {
+    H.a = Math.max(d.from, k * 0.7);
+    if (k >= 1) {   // in: it drops the rest of the way and the hatches shut
+      H.drag = null; H.to = 1; S.holding = false; clearParticles(); whiskSnd.set(0); pourSnd.set(0);
+      Sound.burst(0.14, 520, 1.4, 0.35); setTimeout(() => Sound.ping(420, 0.12, 0.16), 260); buzz(18);
+    }
+  } else {
+    H.a = Math.min(d.from, 1 - k * 0.7);
+    if (k >= 1) {
+      H.drag = null; H.to = 0; Sound.burst(0.1, 760, 1.4, 0.25); buzz(12);
+      if (S.foamLost > 0.03 && S.matchaLeft > 0.002) toast(`泡沫消了 ${Math.round(S.foamLost * 100)}%${S.step === 4 ? '，再刷一下' : ''}`);
+    }
+  }
+}
+function stashRelease(e) {   // true when the touch was the stash's
+  if (H.drag && H.drag.id === e.pointerId) { H.to = H.drag.dir > 0 ? 0 : 1; H.drag = null; return true; }   // not far enough: springs back
+  if (H.cand && H.cand.id === e.pointerId) {
+    const c = H.cand; H.cand = null;
+    if (H.a < 0.02 && !S.busy) { const st = ST[cur().id]; st.down && st.down(c.e); st.up && st.up(e); }   // a tap: the station's
+    return true;
+  }
+  return H.a > 0.02;
+}
+function resetStash() {
+  H.a = H.to = 0; H.drag = H.cand = null; H.whisk = false; H.slide = 0; applyStash(0);
+  scanG.visible = false; droneSnd.set(0);
+  $('#scan').hidden = true; $('#tape').hidden = true; $('#scanglow').style.opacity = 0; $('#ghost-v').className = 'ui';
+}
+function setSus() {
+  const n = Math.ceil(stats.sus / 20);
+  $('#tk-sus').innerHTML = `可疑 ${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(5 - n)}`;
+  $('#tk-sus').classList.toggle('hot', n >= 4);
+}
+
 // ---------------------------------------------------------------- scoring
 function milkShares() {
   const mt = S.milkAmt.reduce((a, b) => a + b, 0), got = S.milkAmt.map((a) => (mt ? a / mt : 0));
@@ -1203,6 +1438,8 @@ const LINES = {
 // ---------------------------------------------------------------- UI
 const STATS_KEY = 'refillit.matchaProto';
 const stats = JSON.parse(localStorage.getItem(STATS_KEY) || '{"n":0,"sum":0,"best":0,"secs":0}');
+// the patrol's numbers: suspicion 0-100 (starts mid: 40), drinks since the last sweep, sweeps / dodged / caught
+stats.sus ??= 40; stats.since ??= 0; stats.sweeps ??= 0; stats.dodged ??= 0; stats.caught ??= 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 1300); }
 function hint(t) { $('#hint-text').textContent = t; }
 function showNext() {
@@ -1253,6 +1490,9 @@ function goStep(i) {
   ST[st.id].enter && ST[st.id].enter();
 }
 function finish() {
+  if (S.scan) endScan();
+  const pr = S.patrolRes;
+  stats.sus = Math.max(0, stats.sus - 4); stats.since = S.patrol?.fired ? 0 : stats.since + 1;   // time passes: suspicion cools
   const r = scoreDrink();
   const grade = r.total >= 0.92 ? 'S' : r.total >= 0.8 ? 'A' : r.total >= 0.65 ? 'B' : r.total >= 0.45 ? 'C' : 'D';
   const worst = r.items.reduce((a, b) => (b.s < a.s ? b : a));
@@ -1264,7 +1504,12 @@ function finish() {
   $('#rs-who').textContent = `${S.order.guest.who} · ${Math.round(r.sec)} 秒`;
   $('#rs-line').textContent = line;
   $('#rs-list').innerHTML = r.items.map((it) => `<li><span>${it.k} <small>${it.v}</small></span><span class="${it.s >= 0.85 ? 'ok' : it.s >= 0.5 ? 'mid' : 'bad'}">${it.s >= 0.85 ? '✓' : it.s >= 0.5 ? '△' : '✗'}</span></li>`).join('');
-  $('#rs-stats').textContent = `已做 ${stats.n} 杯 · 平均 ${Math.round((stats.sum / stats.n) * 100)} 分 · 最佳 ${Math.round(stats.best * 100)} 分 · 平均 ${Math.round(stats.secs / stats.n)} 秒`;
+  $('#rs-stats').textContent = `已做 ${stats.n} 杯 · 平均 ${Math.round((stats.sum / stats.n) * 100)} 分 · 最佳 ${Math.round(stats.best * 100)} 分 · 平均 ${Math.round(stats.secs / stats.n)} 秒${stats.sweeps ? ` · 巡邏躲過 ${stats.dodged}/${stats.sweeps}` : ''}`;
+  // the patrol is told apart from the grade: a catch never costs the drink
+  const rp = $('#rs-patrol'); rp.hidden = !pr;
+  if (pr) rp.innerHTML = pr.caught ? `<b class="bad">巡邏 · 被掃到了</b>可疑度 +15，這杯照樣算分`
+    : `<b class="ok">巡邏 · 躲過了</b>${pr.hid ? `藏了 ${pr.hidT.toFixed(1)} 秒` : '沒被掃到'}${pr.foamLost > 0.02 ? ` · 泡沫少了 ${Math.round(pr.foamLost * 100)}%` : ''}`;
+  setSus();
   $('#result').hidden = false; $('#bar').hidden = true; $('#steps').hidden = true;
   Sound.ping(grade === 'S' || grade === 'A' ? 1320 : 660, 0.25, 0.15);
   window.__mt.last = { grade, ...r };
@@ -1272,7 +1517,7 @@ function finish() {
 function resetScene() {
   S?.glassCubes.forEach((c) => c.removeFromParent());
   scene.children.filter((c) => c.geometry === iceGeo).forEach((c) => c.removeFromParent());   // spilled ones
-  S = newDrink();
+  S = newDrink(); resetStash(); setSus();
   lid.visible = false; straw.visible = false; straw.position.y = 2.2;
   BOTTLES.forEach((b) => { b.g.position.copy(b.home); b.g.rotation.set(0, 0, 0); b.sh.visible = true; b.stream.set(V3(), 0, 0); }); showSplit(null);
   mound.visible = false; bowlLiquid.visible = false; bowlLiquid.scale.setScalar(1); bowlLiquid.position.y = BOWL_LIQ;
@@ -1289,20 +1534,35 @@ function resetScene() {
 const canvas = gl.domElement;
 canvas.addEventListener('pointerdown', (e) => {
   Sound.init(); if (Sound.ctx?.state === 'suspended') Sound.ctx.resume();
-  if (!S || !$('#result').hidden || S.busy) return;
+  if (!S || !$('#result').hidden) return;
+  if (stashing()) {   // the patrol: hold this touch back until it shows whether it's a drag into (or out of) the stash
+    if (H.cand || H.drag) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+    H.cand = { id: e.pointerId, x: e.clientX, y: e.clientY, e };
+    return;
+  }
+  if (S.busy) return;
   try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
   const st = ST[cur().id]; st.down && st.down(e);
   // a station that took hold of something sideways (a cube, the sifter, the whisk) owns this gesture
   if (swipe && swipe.id === e.pointerId) swipe.grabbed = !!S.held || (['sift', 'whisk'].includes(cur().id) && S.holding);
 });
-canvas.addEventListener('pointermove', (e) => { if (S && !S.busy) { const st = ST[cur().id]; st.move && st.move(e); } });
-const release = (e) => { if (S) { const st = ST[cur().id]; st.up && st.up(e); } };
+canvas.addEventListener('pointermove', (e) => {
+  if (!S) return;
+  if (H.cand && H.cand.id === e.pointerId) { stashDecide(e); return; }   // (a station it hands over to has had this move)
+  if (H.drag) { if (H.drag.id === e.pointerId) stashDrag(e); return; }
+  if (H.a > 0.02) return;   // hidden: the stations wait
+  if (!S.busy) { const st = ST[cur().id]; st.move && st.move(e); }
+});
+const release = (e) => { if (S) { if (stashRelease(e)) return; const st = ST[cur().id]; st.up && st.up(e); } };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
 // steps: swipe left for the next, right to go back (anywhere a station isn't holding something sideways; the bar always)
 function navigate(d) {
   if (!S || !$('#result').hidden || !$('#start').hidden || !$('#recipe').hidden) return;
   const i = S.step + d, st = ST[cur().id];
   if (i < 0 || i >= STEPS.length) return;
+  if (H.a > 0.02 || H.drag) { toast('東西還在暗格裡，先往上拖拿出來'); return; }
+  if (d > 0 && scanActive() && STEPS[i].id === 'seal') { toast('巡邏中，等光過去再封杯'); return; }
   if (S.busy || S.holding || (st.ready && !st.ready())) { toast('等一下，還在動'); return; }
   if (d > 0 && st.gate) { const g = st.gate(); if (g) { toast(g); return; } }
   goStep(i);
@@ -1356,8 +1616,9 @@ function frame(now) {
   runAnims(dt);
   if (S && $('#result').hidden) {
     const st = ST[cur().id]; st.update && st.update(dt, now);
+    patrolTick(dt);
     // done with this one (the ticket's target reached, hands off): the › pulses and the step line says so; the player swipes on
-    const ok = !S.busy && !S.holding && !!(st.done && st.done()) && S.step < STEPS.length - 1;
+    const ok = !S.busy && !S.holding && H.a < 0.01 && !scanActive() && !!(st.done && st.done()) && S.step < STEPS.length - 1;
     if (ok !== S.cue) { S.cue = ok; $('#next').classList.toggle('go', ok); $('#edge-next').classList.toggle('go', ok); renderSteps(); }
     $('#ghost').classList.toggle('on', S.cue && !swipe);   // the swipe demo, out of the way while a finger is down
   }
@@ -1374,7 +1635,8 @@ function frame(now) {
   pipe.render(camT);
   requestAnimationFrame(frame);
 }
-window.__mt = { get S() { return S; }, goStep, ST, finish, scene, pipe, camera, VIEWS, setView: (v) => { view = v; } };
+window.__mt = { get S() { return S; }, goStep, ST, finish, scene, pipe, camera, VIEWS, setView: (v) => { view = v; }, H, stats,
+  patrol: () => { if (S && !S.scan) { if (S.patrol) S.patrol.fired = true; startScan(); } } };
 resetScene();
 aim(0, true);
 if (q.has('skip')) $('#start').hidden = true;
