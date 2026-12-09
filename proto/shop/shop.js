@@ -12,6 +12,7 @@ import { VB, S, VB_U, roundBox } from '../../src/vbuild.js';
 import { vbToonMaterial, charToonMaterial, ToonPipeline, TU, AU, setLightPools } from '../../src/vtoon.js';
 import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../../vendor/three/addons/utils/SkeletonUtils.js';
+import { mergeVertices } from '../../vendor/three/addons/utils/BufferGeometryUtils.js';
 
 const q = new URLSearchParams(location.search);
 // ?embed=1: inside proto/loop. No button bar or HUD, no patrol of its own, the cast hidden until the loop shows them;
@@ -35,6 +36,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---------------------------------------------------------------------------------------------- the shop's atlas
 const A = {};
+const CARD_POLY = [[0.016, 0.06], [0.968, 0.02], [0.992, 0.9], [0.6, 0.97], [0.023, 0.94]];   // a torn piece of board (0..1, y down)
 const FONT = '"Refillit Grotesk", "Bahnschrift", "Arial Narrow", sans-serif';
 const CJK = '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
 const KR = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
@@ -237,6 +239,80 @@ function shopAtlas() {
     pol(166, 92, 0.1, '#D7E3EE', '#5A7FA8'); pol(54, 94, 0.06, '#FFE9B8', '#C98A4A'); pol(110, 96, -0.09, '#E8DFF0', '#8A6BB8');
   });
   // the Order's manhole: its ring, its sector
+  // 2026-12-09 the shabby start: what an empty warehouse has before the player buys anything
+  // the shabby start's hand-made signs. A torn piece of corrugated board: kraft fibres, the flutes showing faintly
+  // through the liner and raw along the torn bottom edge, a crease, a faded print from what it used to be, masking
+  // tape with its translucent ends
+  let rs = 1; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+  const card = (px, py, w, h, seed) => {
+    rs = seed;
+    const P = CARD_POLY.map(([u, t]) => [px + u * w, py + t * h]), edge = [];
+    P.forEach((a, i) => { const b = P[(i + 1) % P.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6); for (let k = 0; k < n; k++) edge.push([a[0] + ((b[0] - a[0]) * k) / n + (rnd() - 0.5) * 2.4, a[1] + ((b[1] - a[1]) * k) / n + (rnd() - 0.5) * 2.4]); });
+    x.save(); x.beginPath(); edge.forEach(([ex, ey], i) => (i ? x.lineTo(ex, ey) : x.moveTo(ex, ey))); x.closePath();
+    x.fillStyle = '#B98F5A'; x.fill(); x.clip();
+    for (let k = px + 2; k < px + w; k += 5) { x.fillStyle = 'rgba(120,84,44,0.09)'; x.fillRect(k, py, 2, h); }   // the flutes under the liner
+    for (let i = 0; i < w * h * 0.02; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(110,75,40,0.2)' : 'rgba(230,196,146,0.25)'; x.fillRect(px + rnd() * w, py + rnd() * h, 1 + rnd() * 3, 1); }
+    x.fillStyle = 'rgba(80,55,28,0.22)'; x.fillRect(px + w * 0.47, py, 2, h); x.fillStyle = 'rgba(236,206,160,0.3)'; x.fillRect(px + w * 0.47 + 2, py, 1, h);   // the crease
+    x.strokeStyle = 'rgba(70,90,120,0.18)'; x.lineWidth = 2; x.strokeRect(px + w - 52, py + 10, 34, 24);   // the old print: an arrow pair, faded
+    x.fillStyle = 'rgba(70,90,120,0.18)'; for (const ax of [px + w - 43, px + w - 28]) { x.beginPath(); x.moveTo(ax, py + 14); x.lineTo(ax + 5, py + 21); x.lineTo(ax - 5, py + 21); x.fill(); x.fillRect(ax - 1.5, py + 21, 3, 9); }
+    const bl = P[4], br = P[3], bb = P[2];   // the torn bottom: the liner peeled back, the flutes bare
+    for (const [a, b] of [[bl, br], [br, bb]]) {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4);
+      x.strokeStyle = 'rgba(120,85,45,0.75)'; x.lineWidth = 1.2;
+      for (let k = 0; k < n; k++) { const t = k / n, cx = a[0] + (b[0] - a[0]) * t, cy = a[1] + (b[1] - a[1]) * t - 4; if (rnd() < 0.7) { x.beginPath(); x.arc(cx, cy, 2, Math.PI, 0); x.stroke(); } }
+    }
+    x.restore();
+    for (const [tx, ty, r] of [[px + 4, py + 6, -0.6], [px + w - 14, py + 6, 0.5], [px + w - 6, py + h - 14, -0.4]]) {   // masking tape
+      x.save(); x.translate(tx, ty); x.rotate(r);
+      x.fillStyle = 'rgba(236,226,190,0.9)'; x.beginPath(); x.moveTo(-15, -5); for (let k = -15; k <= 15; k += 3) x.lineTo(k, -5 - rnd() * 1.5); x.lineTo(15, 5); for (let k = 15; k >= -15; k -= 3) x.lineTo(k, 5 + rnd() * 1.5); x.fill();
+      x.fillStyle = 'rgba(200,186,140,0.5)'; x.fillRect(-15, -1, 30, 1); x.restore();
+    }
+  };
+  const marker = (s, cx, cy, size, col = '#1E1A17', rot = 0) => {   // a felt marker: the ink bleeds a little, the strokes go over twice
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.shadowColor = col; x.shadowBlur = 1.2;
+    x.globalAlpha = 0.55; T(s, 0.8, 0.6, size, col, 900); x.globalAlpha = 1; T(s, 0, 0, size, col, 900); x.restore();
+  };
+  cell('cardsign', 0, 640, 256, 96, (px, py) => {
+    card(px, py, 256, 96, 7);
+    marker('飲料', px + 82, py + 50, 40, '#1E1A17', -0.04); marker('→', px + 186, py + 48, 44, '#C8423A', 0.05);
+    marker('手作', px + 150, py + 76, 14, '#5E7330', -0.06);
+  });
+  cell('cardmenu', 256, 640, 192, 128, (px, py) => {
+    card(px, py, 192, 128, 11);
+    marker('抹茶拿鐵', px + 76, py + 36, 23, '#1E1A17', -0.03); marker('4500', px + 154, py + 38, 18, '#5E7330');
+    marker('草莓牛奶', px + 76, py + 72, 23, '#1E1A17', 0.02); marker('5500', px + 154, py + 64, 14, '#8C847A');
+    x.strokeStyle = '#C8423A'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 136, py + 66); x.lineTo(px + 172, py + 62); x.stroke();   // the price, corrected
+    marker('5000', px + 156, py + 82, 18, '#C8423A', -0.05);
+    marker('今天有開 :)', px + 90, py + 108, 15, '#5A4A3A', -0.02);
+    x.strokeStyle = '#5E7330'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 26, py + 52); x.lineTo(px + 128, py + 54); x.stroke();
+  });
+  cell('graffiti', 448, 640, 384, 128, (px, py) => {   // the grey wall's layers: a torn old poster, somebody's tag over it with
+    // its outline and drips, overspray, a stencil arrow, the landlord's notice taped up and crossed out
+    rs = 23; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.save(); x.translate(px + 120, py + 62); x.rotate(-0.05);   // the old poster, mostly torn away, its paste stain round it
+    x.fillStyle = 'rgba(80,80,76,0.18)'; x.fillRect(-70, -48, 140, 96);
+    x.fillStyle = 'rgba(232,226,210,0.85)'; x.beginPath(); x.moveTo(-70, -48); x.lineTo(10, -48); x.lineTo(-6, -20); x.lineTo(18, 4); x.lineTo(-20, 22); x.lineTo(-10, 48); x.lineTo(-70, 48); x.closePath(); x.fill();
+    x.fillStyle = 'rgba(196,90,74,0.55)'; x.fillRect(-64, -42, 54, 16); x.fillStyle = 'rgba(80,80,80,0.4)'; for (let i = 0; i < 5; i++) x.fillRect(-64, -18 + i * 9, 40 - (i % 2) * 14, 3);
+    x.fillStyle = 'rgba(70,70,70,0.25)'; x.beginPath(); x.moveTo(10, -48); x.lineTo(28, -48); x.lineTo(16, -30); x.closePath(); x.fill(); x.restore();
+    const tag = () => { x.beginPath(); x.moveTo(px + 30, py + 90); x.bezierCurveTo(px + 60, py + 10, px + 90, py + 110, px + 120, py + 40); x.bezierCurveTo(px + 140, py + 10, px + 170, py + 100, px + 200, py + 60); x.quadraticCurveTo(px + 214, py + 44, px + 226, py + 58); };
+    x.strokeStyle = 'rgba(30,34,44,0.85)'; x.lineWidth = 20; tag(); x.stroke();   // its outline
+    x.strokeStyle = 'rgba(78,104,140,0.95)'; x.lineWidth = 13; tag(); x.stroke();
+    x.strokeStyle = 'rgba(160,190,220,0.6)'; x.lineWidth = 3; x.save(); x.translate(-2, -3); tag(); x.stroke(); x.restore();   // its shine
+    x.fillStyle = 'rgba(78,104,140,0.95)'; for (const [dx, L] of [[48, 22], [92, 14], [126, 30], [170, 18], [204, 12]]) { x.fillRect(px + dx - 1.5, py + 70, 3, L); x.beginPath(); x.arc(px + dx, py + 70 + L, 2.6, 0, Math.PI * 2); x.fill(); }
+    for (let i = 0; i < 160; i++) { const a = rnd() * Math.PI * 2, r = 20 + rnd() * 26; x.fillStyle = 'rgba(78,104,140,0.35)'; x.fillRect(px + 130 + Math.cos(a) * r * 3.2, py + 60 + Math.sin(a) * r, 1.2, 1.2); }   // overspray
+    x.strokeStyle = 'rgba(200,80,70,0.75)'; x.lineWidth = 7; x.beginPath(); x.moveTo(px + 40, py + 108); x.quadraticCurveTo(px + 130, py + 100, px + 218, py + 104); x.stroke();
+    x.fillStyle = 'rgba(40,40,40,0.55)'; x.beginPath(); x.moveTo(px + 10, py + 22); x.lineTo(px + 30, py + 22); x.lineTo(px + 30, py + 14); x.lineTo(px + 44, py + 28); x.lineTo(px + 30, py + 42); x.lineTo(px + 30, py + 34); x.lineTo(px + 10, py + 34); x.closePath(); x.fill();   // a stencil arrow
+    x.save(); x.translate(px + 304, py + 64); x.rotate(0.04);   // the notice: paper, ruled, a torn corner, tape, sprayed out
+    x.fillStyle = 'rgba(70,70,70,0.25)'; x.fillRect(-50, -38, 104, 82);
+    x.fillStyle = '#ECE8DE'; x.beginPath(); x.moveTo(-52, -42); x.lineTo(52, -42); x.lineTo(52, 30); x.lineTo(36, 42); x.lineTo(-52, 42); x.closePath(); x.fill();
+    x.fillStyle = '#CFC9BB'; x.beginPath(); x.moveTo(52, 30); x.lineTo(36, 42); x.lineTo(40, 30); x.closePath(); x.fill();
+    T('出租', 0, -16, 28, 'rgba(60,60,60,0.92)', 900); T('FOR LEASE', 0, 12, 13, 'rgba(60,60,60,0.92)', 900, FONT);
+    x.fillStyle = 'rgba(60,60,60,0.5)'; for (let i = 0; i < 3; i++) x.fillRect(-36, 22 + i * 5, i === 2 ? 40 : 72, 1.6);
+    x.fillStyle = 'rgba(236,226,190,0.85)'; for (const [tx, ty, r] of [[-50, -40, -0.7], [50, -40, 0.7]]) { x.save(); x.translate(tx, ty); x.rotate(r); x.fillRect(-11, -4, 22, 8); x.restore(); }
+    x.restore();
+    x.strokeStyle = 'rgba(30,30,30,0.85)'; x.lineWidth = 6; x.beginPath(); x.moveTo(px + 246, py + 18); x.lineTo(px + 360, py + 110); x.moveTo(px + 360, py + 18); x.lineTo(px + 246, py + 110); x.stroke();
+    x.fillStyle = 'rgba(30,30,30,0.85)'; for (const [dx, L] of [[px + 250, 12], [px + 356, 9]]) { x.fillRect(dx - 1.5, py + 110, 3, L); x.beginPath(); x.arc(dx, py + 110 + L, 2.4, 0, Math.PI * 2); x.fill(); }
+  });
   cell('manhole', 704, 512, 128, 128, (px, py) => {
     O(px + 64, py + 64, 60, '#4A4C4F'); x.strokeStyle = '#6A6D70'; x.lineWidth = 4;
     for (const r of [52, 34]) { x.beginPath(); x.arc(px + 64, py + 64, r, 0, Math.PI * 2); x.stroke(); }
@@ -255,7 +331,12 @@ const RX = 1.2, MY = 5.0, PZ = -1.3;   // the roof is kept over x < RX; past it 
 const OPEN0 = -1.2, OPEN1 = 2.6;
 const OX1_ = SX0;   // the Order block's east face (its station portal)   // the shutter opening in the street wall
 
-function buildShop() {
+// What the player can buy (proto/loop sends the list; the standalone page shows it all unless ?decor=none or a,b,c).
+// Without them the shop is a disused warehouse: a bare slab, grey block walls with damp, a door on two drums for a
+// counter, bare bulbs, a pallet table, junk, a cardboard sign. Each id swaps one part of it for the finished shop.
+const DECOR = ['clean', 'wall', 'floor', 'facade', 'sign', 'awning', 'porch', 'counter', 'shelf', 'lights', 'plants', 'table', 'window', 'cup'];
+function buildShop(own = new Set(DECOR)) {
+  const has = (k) => own.has(k);
   const v = new VB();
   const box = (x0, x1, y0, y1, z0, z1, c, t = 0, o = {}) => v.bx(x0, x1, y0, y1, z0, z1, { c, t, ...o });
   const geo = (g, c, m, o = {}) => v.add(g, { c, ...o }, m);
@@ -333,6 +414,147 @@ function buildShop() {
     v.add(new THREE.CylinderGeometry(r * 0.09, r * 0.09, h * 0.7, 5), { c: '#5E7330' }, M(x + r * 0.25, y + h + h * 0.22, z, 0, 0, -0.15));
   };
 
+  // ---- the shabby kit (2026-12-09). The start is poor, not crude: each stand-in is built the way the real thing is
+  // made (sawn boards and their nails, drums with chimes and rolling hoops, crates with slats), only old and worn.
+  // Anything random comes from a fixed hash, so a rebuild after a purchase leaves every carton where it was.
+  const hsh = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const at = (m, x, y, z, ry = 0, rx = 0, rz = 0) => m.clone().multiply(M(x, y, z, ry, rx, rz));
+  const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+  const V2 = (p) => p.map(([x, y]) => new THREE.Vector2(x, y));
+  const tris = (pos) => {   // raw triangles -> a geometry the merge accepts (flat normals, empty uvs)
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
+  };
+  const smooth = (g) => {   // weld a deformed lathe / sphere so its normals run smooth over the seam
+    g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g); g.computeVertexNormals();
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g;
+  };
+  // a sawn board: length along x, width y, thickness z (the grain runs along x); a small chamfer catches the light
+  const board = (m, L, w, t, c, o = {}) => geo(RB(L, w, t, Math.min(0.005, t * 0.3), 1), c, m, { t: S.WOOD, ...o });
+  const nail = (m, x, y, z) => geo(new THREE.BoxGeometry(0.013, 0.013, 0.005), '#3B3734', at(m, x, y, z));   // a head on the +z face
+  const bx2 = (m, x0, x1, y0, y1, z0, z1, c, o = {}) => geo(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), c, at(m, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), o);
+  // a flat strip along a polyline, ws[i] wide at pts[i], in the xy plane of m facing +z (cracks, rust runs)
+  const ribbon = (pts, ws, c, m, o = {}) => {
+    const sd = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l * ws[i] / 2, dx / l * ws[i] / 2]; });
+    const P = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], [sx, sy] = sd[i], [tx, ty] = sd[i + 1];
+      P.push(ax - sx, ay - sy, 0, bx - tx, by - ty, 0, bx + tx, by + ty, 0, ax - sx, ay - sy, 0, bx + tx, by + ty, 0, ax + sx, ay + sy, 0);
+    }
+    geo(tris(P), c, m, o);
+  };
+  // a crack: a zigzag that wanders off its heading, open where it starts and closing to a hair, a branch or two
+  const crack = (m, x, y, a0, L, w, sd, c = '#55524C', depth = 0) => {
+    const n = Math.max(4, Math.round(L / 0.045)), pts = [[x, y]], ws = [w];
+    let a = a0;
+    for (let i = 1; i <= n; i++) {
+      a = a0 * 0.35 + (a + (hsh(sd * 17 + i) - 0.5) * 1.3) * 0.65;
+      const s = (L / n) * (0.7 + 0.6 * hsh(sd * 5 + i * 3));
+      pts.push([pts[i - 1][0] + Math.cos(a) * s, pts[i - 1][1] + Math.sin(a) * s]); ws.push(w * Math.pow(1 - i / n, 0.9) + 0.0012);
+      if (depth < 1 && (i === Math.round(n * 0.3) || i === Math.round(n * 0.62)) && hsh(sd * 3 + i) > 0.2)
+        crack(m, pts[i][0], pts[i][1], a + (hsh(sd + i) > 0.5 ? 0.75 : -0.75), L * 0.38, ws[i] * 0.75, sd * 7 + i, c, depth + 1);
+    }
+    ribbon(pts, ws, c, m);
+  };
+  // render knocked off a wall: bricks in running bond inside a jagged hole, mortar between, and the broken render
+  // round it: a sheer lighter edge (the fresh break) sloping back into the wall. m: +z out of the wall.
+  const BRICK = ['#9C6550', '#8C5845', '#A87561', '#94604E'];
+  const clipRect = (P, x0, y0, x1, y1) => {
+    const cut = (P, inside, at) => { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ia = inside(a); if (ia) o.push(a); if (ia !== inside(b)) o.push(at(a, b)); } return o; };
+    const lx = (v) => (a, b) => [v, a[1] + ((v - a[0]) / (b[0] - a[0])) * (b[1] - a[1])], ly = (v) => (a, b) => [a[0] + ((v - a[1]) / (b[1] - a[1])) * (b[0] - a[0]), v];
+    for (const [f, k] of [[(p) => p[0] >= x0, lx(x0)], [(p) => p[0] <= x1, lx(x1)], [(p) => p[1] >= y0, ly(y0)], [(p) => p[1] <= y1, ly(y1)]]) { if (P.length) P = cut(P, f, k); }
+    return P;
+  };
+  const scar = (m, rx, ry, sd, wallC) => {
+    const n = 16, hole = [], lip = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, j = 0.72 + 0.42 * hsh(sd * 13 + i), k = j + 0.14 + 0.26 * hsh(sd * 29 + i);
+      hole.push([Math.cos(a) * rx * j, Math.sin(a) * ry * j]); lip.push([Math.cos(a) * rx * k, Math.sin(a) * ry * k]);
+    }
+    ext(new THREE.Shape(V2(hole)), 0.003, '#8E867C', m, { seg: 1 });   // the mortar bed
+    const bw = 0.2, bh = 0.066, gp = 0.012, R = Math.ceil((ry * 1.2) / bh), Cc = Math.ceil((rx * 1.2) / bw) + 1;
+    for (let r = -R; r <= R; r++) for (let c = -Cc; c <= Cc; c++) {
+      const x0 = c * bw + (r & 1) * bw * 0.5 + gp / 2, y0 = r * bh + gp / 2;
+      const p = clipRect(hole, x0, y0, x0 + bw - gp, y0 + bh - gp);
+      if (p.length >= 3) ext(new THREE.Shape(V2(p)), 0.009, BRICK[Math.floor(hsh(sd + r * 7.1 + c * 3.3) * 4)], m, { seg: 1, t: S.CONC });
+    }
+    const pos = [], ring = (A, za, B, zb, out) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; out.push(...A[i], za, ...A[j], za, ...B[j], zb, ...A[i], za, ...B[j], zb, ...B[i], zb); } };
+    ring(lip, 0.0, hole, 0.02, pos); geo(tris(pos), wallC, m);
+    const brk = []; ring(hole, 0.02, hole, 0.004, brk); geo(tris(brk), '#CDC9C0', m);   // the break shows the render's pale core
+  };
+  // a 200-litre steel drum: rolled chimes top and bottom, two rolling hoops, the lid sunk in the top chime with its two
+  // hex bungs, a dent; paint flaking to rust, and what it held run down the side (the side the camera sees)
+  const drum = (x, z, y0, h, r, c, sd, rustC = '#8E5A3A') => {
+    const P = [[0.001, 0.004], [r * 0.97, 0], [r * 1.025, 0.014], [r * 1.025, 0.032], [r, 0.042]];
+    for (const hy of [h * 0.34, h * 0.66]) P.push([r, hy - 0.03], [r * 1.032, hy - 0.01], [r * 1.032, hy + 0.01], [r, hy + 0.03]);
+    P.push([r, h - 0.042], [r * 1.025, h - 0.032], [r * 1.025, h - 0.012], [r * 0.985, h], [r * 0.95, h - 0.014], [0.001, h - 0.018]);
+    let g = new THREE.LatheGeometry(V2(P), 18);
+    const da = 0.4 + hsh(sd) * 1.2, dy = h * (0.45 + 0.12 * hsh(sd + 1)), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {   // a dent, pushed in where something hit it
+      const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i);
+      if (Math.hypot(X, Z) < r * 0.9) continue;
+      let d = Math.atan2(X, Z) - da; d = Math.atan2(Math.sin(d), Math.cos(d));
+      const f = Math.max(0, 1 - (d * d) / 0.16 - (Y - dy) ** 2 / 0.012);
+      if (f > 0) { const k = 1 - 0.075 * f * f; p.setX(i, X * k); p.setZ(i, Z * k); }
+    }
+    g = smooth(g);
+    geo(g, c, M(x, y0, z), { t: S.STEEL });
+    const lid = y0 + h - 0.018;
+    for (const [a, rb, rr] of [[da + 2.4, r * 0.62, 0.034], [da + 2.4 + Math.PI, r * 0.64, 0.022]]) geo(new THREE.CylinderGeometry(rr, rr, 0.014, 6), shade(c, 0.78), M(x + Math.sin(a) * rb, lid + 0.007, z + Math.cos(a) * rb), { t: S.STEEL });
+    for (let i = 0; i < 6; i++) {   // the paint has flaked to rust in patches
+      const th = -0.4 + 2.6 * hsh(sd * 3 + i), ph = 0.04 + 0.1 * hsh(sd * 7 + i), py = y0 + 0.07 + (h - 0.16) * hsh(sd * 11 + i);
+      geo(new THREE.CylinderGeometry(r + 0.003, r + 0.003, ph, 3, 1, true, th, 0.18 + 0.3 * hsh(sd + i * 5)), rustC, M(x, py, z));
+    }
+    for (let i = 0; i < 3; i++) {   // runs from the lid down the side, a drop at the end of each
+      const th = 0.3 + 1.3 * hsh(sd * 13 + i), L = 0.08 + 0.22 * hsh(sd * 19 + i), rr = r * 1.026 + 0.002;
+      geo(new THREE.CylinderGeometry(rr, rr, L, 1, 1, true, th, 0.045), '#3E3631', M(x, y0 + h - 0.012 - L / 2, z));
+      geo(new THREE.SphereGeometry(0.011, 5, 3), '#3E3631', M(x + Math.sin(th + 0.022) * rr, y0 + h - 0.014 - L, z + Math.cos(th + 0.022) * rr));
+    }
+  };
+  // a corrugated carton: soft edges, the flaps' seam taped shut and the tape run down the ends; or opened, the four
+  // flaps splayed and the dark inside showing
+  const carton = (x, y, z, ry, w, h, d, c, open, sd) => {
+    const m = M(x, y + h / 2, z, ry), tape = '#D9CFA8';
+    geo(RB(w, h, d, 0.012, 1), c, m);
+    if (!open) {
+      bx2(m, -w / 2, w / 2, h / 2 - 0.001, h / 2 + 0.002, -0.003, 0.003, shade(c, 0.62));   // where the flaps meet
+      bx2(m, -w / 2 - 0.003, w / 2 + 0.003, h / 2, h / 2 + 0.004, -0.026, 0.026, tape);
+      for (const s of [-1, 1]) bx2(m, s * (w / 2), s * (w / 2 + 0.004), h / 2 - 0.08 - 0.04 * hsh(sd + s), h / 2 + 0.004, -0.026, 0.026, tape);
+    } else {
+      bx2(m, -w / 2 + 0.012, w / 2 - 0.012, h / 2 - 0.004, h / 2 + 0.002, -d / 2 + 0.012, d / 2 - 0.012, '#4E3E2C');   // the inside, in shadow
+      for (const s of [-1, 1]) {   // long flaps hinge on the long top edges, short ones on the ends
+        const a1 = 0.35 + 0.8 * hsh(sd * 3 + s), a2 = 0.5 + 0.9 * hsh(sd * 5 + s);
+        geo(new THREE.BoxGeometry(w * 0.97, 0.005, d / 2), shade(c, 1.05), at(m, 0, h / 2, (s * d) / 2, 0, -s * a1).multiply(M(0, 0, (s * d) / 4)));
+        geo(new THREE.BoxGeometry(d / 2, 0.005, d * 0.94), shade(c, 0.95), at(m, (s * w) / 2, h / 2, 0, 0, 0, s * a2).multiply(M((s * d) / 4, 0, 0)));
+      }
+    }
+  };
+  // the board behind a cardboard decal: the same torn outline, a little inside it, with the board's thickness
+  const cardBack = (m, w, h) => ext(new THREE.Shape(V2(CARD_POLY.map(([u, t]) => [(u - 0.5) * w * 0.985, (0.5 - t) * h * 0.985]))), 0.011, '#9A7446', at(m, 0, 0, -0.0125), { seg: 1 });
+  // a bin bag: heavy at the bottom, gathered into a neck, the folds running up to it, the two ears of the knot
+  const bag = (x, z, r, c, sd, ry = 0) => {
+    let g = new THREE.SphereGeometry(r, 12, 8);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i);
+      const t = Y / r, a = Math.atan2(Z, X);
+      const sag = 1 + 0.16 * Math.max(0, 1 - (t + 0.35) ** 2 * 2.2);   // the weight settles low
+      const fold = 1 - 0.09 * Math.max(0, Math.sin(a * 5 + sd * 2)) * Math.max(0, t + 0.1);   // pleats toward the neck
+      const neck = t > 0.45 ? 1 - ((t - 0.45) / 0.55) * 0.78 : 1;
+      const lump = 1 + 0.06 * Math.sin(X * 19 + sd) * Math.cos(Z * 17 - sd);
+      const k = sag * fold * neck * lump;
+      X *= k; Z *= k * 0.9; Y = Math.max(Y, -r * 0.62) + (t > 0.45 ? (t - 0.45) * r * 0.5 : 0);
+      p.setXYZ(i, X, Y, Z);
+    }
+    g = smooth(g);
+    const m = M(x, 0.12 + r * 0.62, z, ry);
+    geo(g, c, m);
+    const top = r * 1.27;
+    geo(new THREE.CylinderGeometry(r * 0.07, r * 0.16, r * 0.22, 6), c, at(m, 0, top - r * 0.08, 0));   // the gathered neck
+    geo(new THREE.IcosahedronGeometry(r * 0.12, 0), c, at(m, 0, top + r * 0.05, 0));   // the knot
+    for (const s of [-1, 1]) { const e = new THREE.ConeGeometry(r * 0.09, r * 0.4, 4); e.scale(1, 1, 0.35); geo(e, c, at(m, s * r * 0.15, top + r * 0.12, 0, 0, 0, -s * 1.0)); }
+  };
+
   // ---- plinth: cut-away layers, a dark frame, a thin matcha line (as the street trial)
   const Z0 = -W, Z1 = W;
   sbox(-W, W, -0.55, -0.25, Z0, Z1, C.grey, S.CONC);
@@ -408,25 +630,76 @@ function buildShop() {
 
   // ---- the shop's shell -----------------------------------------------------------------------------------------
   const IN0 = SX0 + 0.15, IZ0 = SZ0 + 0.18, IZ1 = SZ1 - 0.18;   // inner faces
-  const oatW = { c: '#E8E0D2', t: S.PLASTER };
-  box(SX0, SX1, 0, 0.12, SZ0, SZ1, C.plank, S.WOOD, { a: 0.2, b: 0 });   // the plank floor (raised one step)
+  const oatW = has('wall') ? { c: '#E8E0D2', t: S.PLASTER } : { c: '#A3A29C', t: S.PANEL };   // bare: grey block, damp
+  if (has('floor')) box(SX0, SX1, 0, 0.12, SZ0, SZ1, C.plank, S.WOOD, { a: 0.2, b: 0 });   // the plank floor (raised one step)
+  else {   // a bare slab: saw-cut joints, water stains with a tide line, oil, cracks that run from the joints
+    box(SX0, SX1, 0, 0.12, SZ0, SZ1, '#9E9B93', S.CONC);
+    const fl = (x, z, ry = 0) => FLAT(x, 0.1212, z, ry);
+    for (const z of [-2.75, -1.3]) box(SX0 + 0.02, SX1 - 0.02, 0.12, 0.1215, z - 0.006, z + 0.006, '#6E6B65', 0, { r: 0 });   // saw cuts
+    for (const x of [0.15, 2.0, 3.7]) box(x - 0.006, x + 0.006, 0.12, 0.1215, SZ0 + 0.2, SZ1 - 0.02, '#6E6B65', 0, { r: 0 });
+    [[3.9, -0.4, 0.7, 0.4, 1], [0.6, -2.9, 0.9, 0.55, 2], [2.2, -1.8, 0.4, 0.3, 3], [-0.9, -0.6, 0.5, 0.3, 4]].forEach(([x, z, rx, rz, sd]) => {
+      ext(blob(rx * 1.08, rz * 1.1, 10, sd, 0.25), 0.002, '#8E8B84', FLAT(x, 0.1203, z), { seg: 4 });   // the tide line where it dried
+      ext(blob(rx, rz, 10, sd, 0.25), 0.003, '#85827B', FLAT(x, 0.1206, z), { seg: 4 });
+    });
+    ext(blob(0.32, 0.22, 9, 6, 0.3), 0.003, '#5F5C57', FLAT(1.25, 0.1207, -2.1), { seg: 4 });   // an oil stain, darker where it pooled
+    ext(blob(0.15, 0.1, 8, 7, 0.3), 0.003, '#4E4B47', FLAT(1.3, 0.1213, -2.08), { seg: 4 });
+    crack(fl(0.15, -1.3), 0, 0, -0.5, 1.5, 0.014, 11, '#56534D');
+    crack(fl(2.0, -2.75), 0, 0, 0.35, 1.1, 0.012, 12, '#56534D');
+    crack(fl(3.7, -1.3), 0, 0, 2.6, 0.9, 0.011, 13, '#56534D');
+    crack(fl(SX1 - 0.05, 0.4), 0, 0, Math.PI + 0.2, 0.7, 0.013, 14, '#56534D');
+    for (const [x, z, s] of [[-1.55, 0.95, 0.16], [4.85, -4.0, 0.2]]) ext(blob(s, s * 0.7, 6, x, 0.35), 0.004, '#B3B0A8', FLAT(x, 0.1205, z), { seg: 1 });   // spalled corners
+  }
   box(SX1 - 0.02, SX1 + 0.02, -0.25, 0.12, SZ0, SZ1, C.plinth);               // the cut's section line
   box(SX1 + 0.02, SX1 + 0.03, -0.05, 0.0, SZ0, SZ1, C.matcha);
   // back wall with its window (right half)
   // back wall with a round window (right half), like looking out through the bottom of a glass
   const WCX = 3.6, WCY = 1.9, WR = 0.78;
   { const bw = rr(SX0, 0.12, SX1, FH, 0); bw.holes.push(new THREE.Path().absarc(WCX, WCY, WR, 0, Math.PI * 2, true));
-    ext(bw, IZ0 - SZ0, oatW.c, M(0, 0, SZ0), { t: S.PLASTER, seg: 28 });
+    ext(bw, IZ0 - SZ0, oatW.c, M(0, 0, SZ0), { t: oatW.t, a: 0.4, b: 0.2, seg: 28 });
     geo(new THREE.CircleGeometry(WR, 28), '#fff', M(WCX, WCY, SZ0 + 0.08), { t: S.WIN, a: 1, b: 1 });
-    geo(new THREE.TorusGeometry(WR, 0.05, 6, 32), C.wood, M(WCX, WCY, IZ0 + 0.01));
-    box(WCX - 0.02, WCX + 0.02, WCY - WR, WCY + WR, SZ0 + 0.08, SZ0 + 0.12, C.wood);
-    box(WCX - WR, WCX + WR, WCY - 0.02, WCY + 0.02, SZ0 + 0.08, SZ0 + 0.12, C.wood); }
-  ext(stadium(2.25, 0.3), 0.06, C.wood, FLAT(WCX, 1.0, IZ0 + 0.14), { seg: 8, t: S.WOOD });   // the sill as a plant shelf
+    if (has('window')) {
+      geo(new THREE.TorusGeometry(WR, 0.05, 6, 32), C.wood, M(WCX, WCY, IZ0 + 0.01));
+      box(WCX - 0.02, WCX + 0.02, WCY - WR, WCY + WR, SZ0 + 0.08, SZ0 + 0.12, C.wood);
+      box(WCX - WR, WCX + WR, WCY - 0.02, WCY + 0.02, SZ0 + 0.08, SZ0 + 0.12, C.wood);
+    } else {   // boarded up: odd boards of odd lengths nailed across the hole, gaps between, a brace over them
+      if (!has('wall')) {   // the render broke away round the old frame: a jagged rim, the brick showing at the edge
+        const n = 28, K = [], P = (k, a) => [WCX + Math.cos(a) * WR * k, WCY + Math.sin(a) * WR * k];
+        for (let i = 0; i < n; i++) K.push(1.05 + 0.1 * hsh(i * 3.7 + 1) + (i % 5 === 0 ? 0.1 : 0));
+        const A = K.map((k, i) => P(k, (i / n) * Math.PI * 2)), B = K.map((k, i) => P(1.003, (i / n) * Math.PI * 2)), L = K.map((k, i) => P(k + 0.07, (i / n) * Math.PI * 2));
+        const ring = (X, zx, Y, zy) => { const o = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n; o.push(...X[i], zx, ...X[j], zx, ...Y[j], zy, ...X[i], zx, ...Y[j], zy, ...Y[i], zy); } return tris(o); };
+        geo(ring(A, 0.003, B, 0.003), '#8E867C', M(0, 0, IZ0));                  // the mortar where the render's gone
+        geo(ring(A, 0.016, A, 0.003), '#CDC9C0', M(0, 0, IZ0));       // the fresh break
+        geo(ring(L, 0.0, A, 0.016), oatW.c, M(0, 0, IZ0));                       // the render, thinning back into the wall
+        for (let i = 0; i < n; i++) if (K[i] > 1.11) { const a = (i / n) * Math.PI * 2; geo(new THREE.BoxGeometry(0.1, (K[i] - 1.03) * WR * 0.85, 0.009), BRICK[i % 4], M(...P((1.0 + K[i]) / 2, a), IZ0 + 0.004, 0, 0, a + Math.PI / 2)); }
+      }
+      const bz = IZ0 + 0.03, BD = [[0.52, 0.1, 1.95, 0.17, -0.06, '#8A7558'], [0.21, -0.05, 2.1, 0.2, 0.08, '#9C8566'], [-0.11, 0.03, 1.8, 0.15, -0.02, '#A08A68'], [-0.45, -0.09, 1.7, 0.19, 0.1, '#7E6A50']];
+      BD.forEach(([dy, rz, L, w, dx, c], i) => {
+        const m = M(WCX + dx, WCY + dy, bz + (i % 2) * 0.004, 0, 0, rz);
+        board(m, L, w, 0.03, c);
+        for (const e of [-1, 1]) for (const k of [-1, 1]) nail(m, e * (L / 2 - 0.08 - 0.03 * hsh(i * 4 + e)), k * w * 0.28, 0.017);
+      });
+      const bm = M(WCX - 0.05, WCY + 0.02, bz + 0.035, 0, 0, 1.05);   // the brace across the boards
+      board(bm, 1.75, 0.12, 0.028, '#937C5C');
+      for (const e of [-0.62, -0.22, 0.2, 0.6]) nail(bm, e, 0, 0.016);
+    } }
+  if (has('window')) ext(stadium(2.25, 0.3), 0.06, C.wood, FLAT(WCX, 1.0, IZ0 + 0.14), { seg: 8, t: S.WOOD });   // the sill as a plant shelf
+  if (!has('wall')) {   // damp creeping up from the floor, plaster scars, a patch of bare brick
+    const wet = (x, y, rx, ry, sd, onLeft) => ext(blob(rx, ry, 10, sd, 0.3), 0.004, '#8C8B84', onLeft ? M(IN0 + 0.004, y, x, Math.PI / 2) : M(x, y, IZ0 + 0.004), { seg: 4 });
+    const tide = (x, y, rx, ry, sd, onLeft) => ext(blob(rx * 1.07, ry * 1.12, 10, sd, 0.3), 0.003, '#96958E', onLeft ? M(IN0 + 0.003, y, x, Math.PI / 2) : M(x, y, IZ0 + 0.003), { seg: 4 });
+    for (const [x, y, rx, ry, sd, l] of [[-0.2, 0.45, 1.3, 0.38, 2], [2.6, 0.4, 0.8, 0.3, 5], [4.4, 2.9, 0.5, 0.35, 7], [-2.6, 0.5, 0.9, 0.42, 3, true], [-0.3, 2.6, 0.4, 0.3, 9, true]]) { tide(x, y, rx, ry, sd, l); wet(x, y, rx, ry, sd, l); }
+    scar(M(1.05, 3.0, IZ0), 0.36, 0.24, 3, oatW.c);
+    scar(M(4.55, 0.72, IZ0), 0.3, 0.2, 5, oatW.c);
+    scar(M(IN0, 0.9, -3.55, Math.PI / 2), 0.28, 0.22, 8, oatW.c);
+    crack(M(WCX - WR * 0.72, WCY - WR * 0.7, IZ0 + 0.002), 0, 0, -2.3, 0.9, 0.011, 21, '#5E5D58');   // from the window, as cracks go
+    crack(M(WCX + WR * 0.75, WCY + WR * 0.66, IZ0 + 0.002), 0, 0, 0.75, 0.75, 0.01, 22, '#5E5D58');
+    crack(M(-0.6, FH - 0.02, IZ0 + 0.002), 0, 0, -1.35, 1.1, 0.01, 23, '#5E5D58');
+    crack(M(IN0 + 0.002, FH - 0.02, -0.6, Math.PI / 2), 0, 0, -1.9, 1.2, 0.01, 24, '#5E5D58');
+  }
   box(SX1 - 0.02, SX1 + 0.01, 0.12, FH, SZ0, IZ0, C.plinth);   // section cap of the back wall
   // left wall: the Order block's wall, plastered warm inside
-  box(SX0, IN0, 0.12, FH, IZ0, IZ1, oatW.c, S.PLASTER);
+  box(SX0, IN0, 0.12, FH, IZ0, IZ1, oatW.c, oatW.t, { a: 0.4, b: 0.2 });
   // the street wall: piers, the header over the shutter, and past x = 3 a low wall cut down (the second cut)
-  const dark = '#5A4636';   // the street wall: a warm dark timber, not black
+  const dark = has('facade') ? '#5A4636' : '#7E8183';   // the street wall: a warm dark timber, not black (bare: grey render)
   {  // one outline: an arched opening (a cup lid's curve), a soft step down to the low wall, a rounded shoulder
     const AT = 2.62, AR = 0.75, st = 0.28, sh = 0.38, bv = 0.025;
     const w = new THREE.Shape();
@@ -437,6 +710,7 @@ function buildShop() {
     w.absarc(3.0 + st, 0.95 + st, st, -Math.PI / 2, -Math.PI, true); w.lineTo(3.0, FH - sh);
     w.absarc(3.0 - sh, FH - sh, sh, 0, Math.PI / 2); w.lineTo(SX0, FH); w.lineTo(SX0, 0);
     ext(w, SZ1 - IZ1 - 2 * bv, dark, M(0, 0, IZ1 + bv), { t: S.CONC, seg: 10 }, bv);
+    if (!has('facade')) paint('graffiti', 1.9, 0.63, M(4.02, 0.5, SZ1 + 0.008));
   }
   box(3.0, SX1, 0.95, 1.0, IZ1 - 0.25, SZ1 + 0.06, C.wood, S.WOOD, { r: 0.025 });   // its top is a ledge: the window bar
   box(SX1 - 0.02, SX1 + 0.01, 0, 0.95, IZ1, SZ1, C.plinth);
@@ -444,14 +718,36 @@ function buildShop() {
     geo(g, '#2A2D31', M((OPEN0 + OPEN1) / 2, 2.74, SZ1 + 0.15)); }
   for (const x of [OPEN0 - 0.07, OPEN1 + 0.07]) v.cyl(x, 2.6, 2.88, SZ1 + 0.15, 0.06, { c: '#2A2D31' }, 10);
   // milk running off the wall top, and off the window bar
-  ext(drips(SX0 - 0.02, 2.7, FH + 0.01, 0.13, [[-1.52, 0.5, 0.11], [-1.3, 0.24, 0.08], [-0.55, 0.06, 0.07], [0.9, 0.05, 0.08], [2.05, 0.07, 0.07], [2.45, 0.36, 0.1]]), 0.025, C.foam, M(0, 0, SZ1 + 0.005), { seg: 6 });
-  ext(drips(3.25, SX1, 0.95, 0.05, [[3.55, 0.3, 0.1], [4.2, 0.14, 0.07], [4.7, 0.42, 0.11]]), 0.02, C.foam, M(0, 0, SZ1 + 0.005), { seg: 6 });
-  paint('swash', 1.62, 0.3, M(4.02, 0.42, SZ1 + 0.008));   // a whisk stroke on the low wall
+  if (has('facade')) {
+    ext(drips(SX0 - 0.02, 2.7, FH + 0.01, 0.13, [[-1.52, 0.5, 0.11], [-1.3, 0.24, 0.08], [-0.55, 0.06, 0.07], [0.9, 0.05, 0.08], [2.05, 0.07, 0.07], [2.45, 0.36, 0.1]]), 0.025, C.foam, M(0, 0, SZ1 + 0.005), { seg: 6 });
+    ext(drips(3.25, SX1, 0.95, 0.05, [[3.55, 0.3, 0.1], [4.2, 0.14, 0.07], [4.7, 0.42, 0.11]]), 0.02, C.foam, M(0, 0, SZ1 + 0.005), { seg: 6 });
+    paint('swash', 1.62, 0.3, M(4.02, 0.42, SZ1 + 0.008));   // a whisk stroke on the low wall
+  } else {   // rust running down from the coping and from the bolts an older sign hung on; render knocked off a pier
+    const run = (x, y, L, w, sd) => {   // a tapering run that wanders a little as it goes down, darker in its core
+      const n = 8, pts = [], ws = [], core = [];
+      for (let i = 0; i <= n; i++) { const t = i / n; pts.push([x + Math.sin(t * 5 + sd) * 0.012, y - t * L]); ws.push(w * (1 - t * 0.75) * (0.85 + 0.3 * hsh(sd + i))); core.push(ws[i] * 0.4); }
+      ribbon(pts, ws, '#A9805C', M(0, 0, SZ1 + 0.004)); ribbon(pts.slice(0, 5), core.slice(0, 5), '#946446', M(0, 0, SZ1 + 0.005));
+    };
+    for (const [x, L, w] of [[-1.45, 0.9, 0.05], [-0.35, 0.5, 0.04], [1.6, 0.7, 0.045], [2.4, 1.1, 0.05]]) run(x, FH - 0.01, L, w, x * 7);
+    for (const [x, L] of [[3.5, 0.5], [4.6, 0.3]]) run(x, 0.94, L, 0.04, x * 5);   // the low wall's top
+    for (const [x, y] of [[-0.75, 3.33], [-0.75, 2.92], [1.95, 3.33], [1.95, 2.92]]) {   // where the old sign was bolted: the stubs, the plugs, the rust
+      geo(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 6), '#5C4A3E', M(x, y, SZ1 + 0.006, 0, Math.PI / 2), { t: S.STEEL });
+      geo(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 5), '#6E5A4A', M(x, y, SZ1 + 0.03, 0, Math.PI / 2), { t: S.STEEL });
+      run(x, y - 0.015, 0.22 + 0.2 * hsh(x + y), 0.03, x + y);
+    }
+    scar(M((SX0 + OPEN0) / 2, 1.95, SZ1 + 0.001), 0.17, 0.24, 31, dark);
+    crack(M(0, 0, SZ1 + 0.003), 2.42, 2.35, 0.95, 0.8, 0.012, 32, '#55575A');   // from the arch's shoulders
+    crack(M(0, 0, SZ1 + 0.003), -1.02, 2.35, 2.25, 0.6, 0.011, 33, '#55575A');
+  }
   // the fascia: a stadium, like the side of a cup sleeve
-  ext(stadium(3.3, 0.46), 0.06, '#1E1814', M(0.68, 3.12, SZ1 + 0.01), { seg: 10 }, 0.012);
-  paint('fascia', 2.9, 0.37, M(0.68, 3.12, SZ1 + 0.085), 0.55);
-  paint('mark', 0.42, 0.42, M((SX0 + OPEN0) / 2, 1.45, SZ1 + 0.005));   // the mark on the left pier
-  paint('stickers', 0.36, 0.36, M((SX0 + OPEN0) / 2, 0.75, SZ1 + 0.006, 0, 0, 0.1));
+  if (has('sign')) {
+    ext(stadium(3.3, 0.46), 0.06, '#1E1814', M(0.68, 3.12, SZ1 + 0.01), { seg: 10 }, 0.012);
+    paint('fascia', 2.9, 0.37, M(0.68, 3.12, SZ1 + 0.085), 0.55);
+  } else { const m = M(0.1, 3.08, SZ1 + 0.016, 0, 0, 0.04); cardBack(m, 1.1, 0.41); paint('cardsign', 1.1, 0.41, m); }   // a cardboard sign, taped up
+  if (has('facade')) {
+    paint('mark', 0.42, 0.42, M((SX0 + OPEN0) / 2, 1.45, SZ1 + 0.005));   // the mark on the left pier
+    paint('stickers', 0.36, 0.36, M((SX0 + OPEN0) / 2, 0.75, SZ1 + 0.006, 0, 0, 0.1));
+  }
   paint('open', 0.36, 0.18, M(2.8, 1.85, SZ1 + 0.005), 0.9);
   paint('licence', 0.27, 0.36, M(2.8, 1.3, SZ1 + 0.005), 0.25);
   // roof over the left part, its cut edge, a rail along the street
@@ -465,9 +761,40 @@ function buildShop() {
   // ---- inside: the walk-up counter at the opening --------------------------------------------------------------
   const CZ0 = 0.42, CZ1 = SZ1 - 0.1, CT = 1.05;
   const CCX = (OPEN0 + 0.05 + 1.45) / 2, CCZ = (CZ0 + CZ1) / 2, CD = CZ1 - CZ0;
-  ext(stadium(1.45 - OPEN0 - 0.05, CD), CT - 0.12, C.wood, FLAT(CCX, 0.12, CCZ), { seg: 10, t: S.WOOD, b: 1 });   // a capsule counter
-  for (let x = OPEN0 + 0.05 + CD / 2 + 0.06; x < 1.45 - CD / 2; x += 0.14) v.cyl(x, 0.2, CT - 0.08, CZ1, 0.035, { c: C.woodDk }, 6);   // reeded front
-  ext(stadium(1.5 - OPEN0 - 0.02, CD + 0.15), 0.05, C.foam, FLAT(CCX, CT, CCZ + 0.025), { seg: 10 }, 0.01);
+  if (has('counter')) {
+    ext(stadium(1.45 - OPEN0 - 0.05, CD), CT - 0.12, C.wood, FLAT(CCX, 0.12, CCZ), { seg: 10, t: S.WOOD, b: 1 });   // a capsule counter
+    for (let x = OPEN0 + 0.05 + CD / 2 + 0.06; x < 1.45 - CD / 2; x += 0.14) v.cyl(x, 0.2, CT - 0.08, CZ1, 0.035, { c: C.woodDk }, 6);   // reeded front
+    ext(stadium(1.5 - OPEN0 - 0.02, CD + 0.15), 0.05, C.foam, FLAT(CCX, CT, CCZ + 0.025), { seg: 10 }, 0.01);
+  } else {   // an old panelled door across two oil drums: stiles and rails, two fielded panels, the hinges still on
+    // its edge, the knob and its rose on top; old cream paint hangs on in flakes
+    drum(-0.75, CCZ, 0.12, CT - 0.14, 0.27, '#4C6A78', 1);
+    drum(1.05, CCZ, 0.12, CT - 0.14, 0.27, '#8A5A3E', 2, '#6E4128');
+    if (!has('floor')) for (const [x, sd] of [[-0.75, 3], [1.05, 4]]) ext(blob(0.36, 0.32, 9, sd, 0.2), 0.002, '#7E7B74', FLAT(x + 0.06, 0.1209, CCZ + 0.05), { seg: 4 });   // the ring it left
+    const x0 = OPEN0 + 0.1, x1 = 1.5, z0 = CZ0 - 0.02, z1 = CZ1 + 0.04, y0 = CT - 0.02, y1 = CT + 0.06, pc = '#A8916E', pd = '#9A8462';
+    const sw = 0.11, rw = 0.13, xm = 0.2, W = { t: S.WOOD }, Wz = { t: S.WOOD, b: 1 };
+    box(x0 + 0.01, x1 - 0.01, y0, y0 + 0.04, z0 + 0.01, z1 - 0.01, pd, S.WOOD, { r: 0 });   // the panels' level
+    for (const [a, b] of [[z0, z0 + sw], [z1 - sw, z1]]) box(x0, x1, y0, y1, a, b, pc, S.WOOD, { r: 0.008 });   // stiles
+    for (const [a, b] of [[x0 + 0.004, x0 + rw], [xm - rw / 2, xm + rw / 2], [x1 - rw, x1 - 0.004]]) box(a, b, y0, y1 - 0.002, z0 + sw - 0.004, z1 - sw + 0.004, pc, 0, { r: 0.006, ...Wz });   // rails
+    for (const [a, b] of [[x0 + rw, xm - rw / 2], [xm + rw / 2, x1 - rw]]) {   // the fielded panels: a raised middle, bevelled down to the frame
+      box(a + 0.045, b - 0.045, y0 + 0.04, y1 - 0.022, z0 + sw + 0.045, z1 - sw - 0.045, pd, 0, { r: 0.012, rs: 1, ...W });
+    }
+    for (let i = 0; i < 7; i++) {   // the last of the cream paint
+      const fx = x0 + 0.1 + (x1 - x0 - 0.2) * hsh(i * 3 + 40), fz = hsh(i + 41) > 0.5 ? z1 - sw / 2 : z0 + sw / 2;
+      ext(blob(0.03 + 0.04 * hsh(i + 42), 0.02 + 0.02 * hsh(i + 43), 6, i + 44, 0.45), 0.002, '#D3C8AC', FLAT(fx, y1, fz, hsh(i) * 3), { seg: 1 });
+    }
+    for (const hx of [x0 + 0.28, xm - 0.25, x1 - 0.3]) {   // hinges on the street edge: two leaves, the knuckle, the screws
+      box(hx - 0.045, hx + 0.045, y0 + 0.012, y1 - 0.012, z1, z1 + 0.004, '#77706A', S.STEEL, { r: 0 });
+      geo(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 6), '#77706A', M(hx, (y0 + y1) / 2, z1 + 0.007, 0, 0, Math.PI / 2), { t: S.STEEL });
+      for (const sx of [-0.025, 0.025]) geo(new THREE.CylinderGeometry(0.005, 0.005, 0.003, 6), '#4F4A45', M(hx + sx, (y0 + y1) / 2 - 0.016, z1 + 0.005, 0, Math.PI / 2));
+    }
+    const kz = z0 + 0.06;   // the knob, on the latch side: a rose, a neck, the knob; the keyhole plate under it
+    v.cyl(xm, y1, y1 + 0.008, kz, 0.028, { c: '#B39444', t: S.STEEL }, 10);
+    v.cyl(xm, y1 + 0.008, y1 + 0.03, kz, 0.009, { c: '#B39444', t: S.STEEL }, 6);
+    { const k = new THREE.SphereGeometry(0.026, 10, 6); k.scale(1, 0.8, 1); geo(k, '#C9A646', M(xm, y1 + 0.045, kz), { t: S.STEEL }); }
+    box(xm + 0.07, xm + 0.13, y1, y1 + 0.003, kz - 0.016, kz + 0.016, '#B39444', 0, { r: 0 });
+    box(xm + 0.09, xm + 0.11, y1 + 0.003, y1 + 0.004, kz - 0.004, kz + 0.004, '#2A2622', 0, { r: 0 });
+    box(xm - 0.04, xm + 0.04, (y0 + y1) / 2 - 0.012, (y0 + y1) / 2 + 0.012, z0 - 0.004, z0, '#B39444', 0, { r: 0 });   // the latch plate on its edge
+  }
   const top = CT + 0.06;
   // POS with its screen toward the barista, the sticker printer and a strip of stickers
   box(-0.95, -0.55, top, top + 0.06, 0.55, 0.85, C.dark, 0, { r: 0.02 });
@@ -494,7 +821,7 @@ function buildShop() {
   box(BCX0, BCX1, 0.12, BT2, BZ, BZf, '#E4DED2', 0, { r: 0.09, rs: 2 });
   for (let x = BCX0 + 0.35; x < BCX1; x += 0.6) box(x, x + 0.02, 0.2, BT2 - 0.06, BZf, BZf + 0.01, '#BDB5A6');
   box(BCX0 - 0.02, BCX1 + 0.02, BT2, BT2 + 0.05, BZ, BZf + 0.04, C.foam, 0, { r: 0.025 });
-  box(BCX0 - 0.08, BCX1 + 0.08, BT2 + 0.05, 2.32, IZ0, IZ0 + 0.012, '#DCE7DF', S.TILE, { a: 0.15, b: 0.075, r: 0 });   // a tiled splashback
+  if (has('wall')) box(BCX0 - 0.08, BCX1 + 0.08, BT2 + 0.05, 2.32, IZ0, IZ0 + 0.012, '#DCE7DF', S.TILE, { a: 0.15, b: 0.075, r: 0 });   // a tiled splashback
   const bt = BT2 + 0.05;
   // the lever machine: a steel body, a copper dome, two levers
   box(-0.75, 0.05, bt, bt + 0.55, BZ + 0.05, BZ + 0.5, C.steelL, S.STEEL, { r: 0.05, rs: 2 });
@@ -512,6 +839,7 @@ function buildShop() {
   // cup tower
   for (let i = 0; i < 2; i++) v.add(new THREE.CylinderGeometry(0.08, 0.065, 0.5, 10), { c: '#F4F6F6' }, M(1.72 - i * 0.18, bt + 0.25, BZ + 0.35));
   // shelves: jars of matcha, strawberry, caramel; stacked cups; a small plant
+  if (has('shelf')) {
   for (const y of [1.55, 2.0]) {
     box(BCX0, BCX1, y, y + 0.04, BZ, BZ + 0.3, C.wood, S.WOOD);
     for (const x of [BCX0 + 0.1, BCX1 - 0.1]) box(x - 0.02, x + 0.02, y - 0.12, y, BZ, BZ + 0.05, C.dark);
@@ -526,6 +854,44 @@ function buildShop() {
   // the menu light box
   ext(rr(-1.0, 2.36, 1.9, 3.38, 0.16), 0.1, '#1E1814', M(0, 0, IZ0), { seg: 6 });
   paint('menu', 2.6, 0.97, M(0.45, 2.87, IZ0 + 0.105), 0.9);
+  } else {   // a bolted slotted-angle rack beside the machine: L uprights punched with holes, sheet shelves with angle
+    // lips, corner gussets and their bolts, X braces at the back and the ends; cartons, tape, a paint tin on it.
+    // The menu is a piece of cardboard taped to the wall.
+    const sc = '#A3A8AB', sd = '#7E8488', rx0 = 0.12, rx1 = 1.84, rz0 = BZ + 0.012, rz1 = BZ + 0.34, ry0 = bt, ry1 = 2.66, SH = [1.62, 2.08, 2.54];
+    for (const [ux, sx] of [[rx0, 1], [rx1, -1]]) for (const [uz, sz] of [[rz0, 1], [rz1, -1]]) {
+      box(ux, ux + sx * 0.04, ry0, ry1, uz, uz + sz * 0.004, sc, S.PEG, { r: 0, a: 0.03 });   // the two flanges of an angle
+      box(ux, ux + sx * 0.004, ry0, ry1, uz, uz + sz * 0.04, sc, S.PEG, { r: 0, a: 0.03 });
+      box(ux - sx * 0.01, ux + sx * 0.06, ry0, ry0 + 0.006, uz - sz * 0.01, uz + sz * 0.06, sd, 0, { r: 0 });   // its foot plate
+    }
+    for (const y of SH) {
+      box(rx0 + 0.004, rx1 - 0.004, y - 0.004, y, rz0 + 0.004, rz1 - 0.004, sc, S.STEEL, { r: 0 });   // the sheet
+      for (const z of [rz0, rz1]) box(rx0, rx1, y - 0.035, y, z, z + (z === rz0 ? 0.004 : -0.004), sc, S.STEEL, { r: 0 });   // its lips
+      for (const x of [rx0, rx1]) box(x, x + (x === rx0 ? 0.004 : -0.004), y - 0.035, y, rz0, rz1, sc, S.STEEL, { r: 0 });
+      for (const [ux, sx] of [[rx0, 1], [rx1, -1]]) {   // a gusset at the front corners, two bolts through it
+        const gs = new THREE.Shape(V2([[0, 0], [0.07, 0], [0, 0.07]]));
+        ext(gs, 0.003, sd, M(ux + sx * 0.002, y - 0.035, rz1 + 0.001, sx > 0 ? 0 : Math.PI, Math.PI), { seg: 1 });
+        for (const [bx_, by] of [[0.014, -0.018], [0.034, -0.018], [0.014, -0.05]]) geo(new THREE.CylinderGeometry(0.0065, 0.0065, 0.008, 6), '#5E6468', M(ux + sx * bx_, y + by, rz1 + 0.006, 0, Math.PI / 2), { t: S.STEEL });
+      }
+    }
+    for (const [a, b] of [[[rx0 + 0.02, SH[0]], [rx1 - 0.02, SH[2] - 0.04]], [[rx0 + 0.02, SH[2] - 0.04], [rx1 - 0.02, SH[0]]]])   // X brace across the back
+      rod(V(a[0], a[1], rz0 + 0.008), V(b[0], b[1], rz0 + 0.008), 0.006, sd, 4);
+    for (const x of [rx0 + 0.006, rx1 - 0.006]) for (const [ya, yb] of [[ry0 + 0.03, SH[0] - 0.04], [SH[0] - 0.04, ry0 + 0.03]])   // and across each end
+      rod(V(x, ya, rz0 + 0.02), V(x, yb, rz1 - 0.02), 0.005, sd, 4);
+    carton(0.5, SH[0], BZ + 0.18, 0.06, 0.42, 0.28, 0.27, '#B98F5A', true, 51);
+    carton(1.45, SH[1], BZ + 0.17, -0.1, 0.32, 0.22, 0.26, '#C79E68', false, 52);
+    carton(1.5, SH[1] + 0.22, BZ + 0.17, 0.12, 0.24, 0.16, 0.2, '#B48A56', false, 53);
+    { const g = new THREE.TorusGeometry(0.052, 0.022, 6, 14); geo(g, '#D9CFA8', M(1.05, SH[0] + 0.022, BZ + 0.16, 0, Math.PI / 2));   // tape, on its cardboard core
+      const core = new THREE.CylinderGeometry(0.032, 0.032, 0.045, 12, 1, true); geo(core, '#A88458', M(1.05, SH[0] + 0.022, BZ + 0.16)); }
+    { const y = SH[2], x = 0.55, z = BZ + 0.17;   // a paint tin: rolled rims, a wire handle, the colour run down its side
+      v.cyl(x, y, y + 0.17, z, 0.08, { c: '#9FA6A8', t: S.STEEL }, 14);
+      for (const yy of [y + 0.004, y + 0.166]) geo(new THREE.TorusGeometry(0.08, 0.005, 4, 16), '#8C9294', M(x, yy, z, 0, Math.PI / 2), { t: S.STEEL });
+      geo(new THREE.TorusGeometry(0.083, 0.003, 3, 12, Math.PI), '#5E6468', M(x, y + 0.13, z, 0.3, 0, 0.35));
+      for (const [th, L] of [[0.9, 0.09], [1.25, 0.05], [0.4, 0.12]]) geo(new THREE.CylinderGeometry(0.0815, 0.0815, L, 1, 1, true, th, 0.12), '#D8E3D0', M(x, y + 0.17 - L / 2, z));
+      ext(blob(0.03, 0.022, 6, 3, 0.3), 0.003, '#D8E3D0', FLAT(x + 0.1, y, z + 0.05), { seg: 1 });
+    }
+    { const m = M(1.2, SH[2] + 0.02, BZ + 0.2, 0.3); for (let i = 0; i < 4; i++) bx2(m, -0.13, 0.13, i * 0.006, i * 0.006 + 0.005, -0.09, 0.09, i % 2 ? '#E9E4D8' : '#DCD6C7'); }   // a stack of paper
+    const mm = M(-0.42, 2.42, IZ0 + 0.016, 0, 0, -0.03); cardBack(mm, 0.86, 0.57); paint('cardmenu', 0.86, 0.57, mm);
+  }
   // the partition: the legal front (the repair counter) and, behind it, the kitchen and the room for the regulars.
   // In the world it is a full wall; the cut keeps it waist-high so the player sees both halves.
   const FX0 = 1.95, FX1 = 2.65, FD = 0.55;
@@ -583,32 +949,87 @@ function buildShop() {
   }
   geo(new THREE.BoxGeometry(0.5, 0.18, 0.22), '#fff', M(4.55, 0.21, 0.4, 0.4), { t: S.HAZARD });   // its additive cartridge, pulled out
   // the regulars' room, behind the fridge: a capsule table on a rug like a spill of matcha foam
-  const TX = 3.5, TZ = -2.6;
-  ext(blob(1.35, 0.85, 9, 3), 0.012, '#C9D7A0', FLAT(TX, 0.12, TZ), { seg: 4, t: S.CANVAS });
-  ext(stadium(2.2, 0.62), 0.05, C.wood, FLAT(TX, 0.75, TZ), { seg: 10, t: S.WOOD }, 0.01);
-  for (const x of [TX - 0.65, TX + 0.65]) { v.cyl(x, 0.12, 0.75, TZ, 0.04, { c: C.dark }, 8); ext(stadium(0.48, 0.12), 0.03, C.dark, FLAT(x, 0.13, TZ), { seg: 6 }); }
-  for (const [x, z] of [[2.75, TZ - 0.68], [3.95, TZ - 0.68], [2.95, TZ + 0.68], [4.2, TZ + 0.68]]) stool(x, z, 0.5, x > 3.5 ? '#E3DED3' : '#C6764A');
-  drink(TX - 0.55, 0.8, TZ + 0.05, 0.065, '#5A3B28', '#F4EAD6');
-  drink(TX + 0.5, 0.8, TZ - 0.1, 0.065, '#F4EFE2', '#8FAE4E');
-  drink(TX + 0.05, 0.8, TZ + 0.12, 0.065, '#F7E3E6', C.berry);
+  const TX = 3.5, TZ = -2.6, SEATS = [[2.75, TZ - 0.68], [3.95, TZ - 0.68], [2.95, TZ + 0.68], [4.2, TZ + 0.68]];
+  let tt = 0.8;   // the table's top
+  if (has('table')) {
+    ext(blob(1.35, 0.85, 9, 3), 0.012, '#C9D7A0', FLAT(TX, 0.12, TZ), { seg: 4, t: S.CANVAS });
+    ext(stadium(2.2, 0.62), 0.05, C.wood, FLAT(TX, 0.75, TZ), { seg: 10, t: S.WOOD }, 0.01);
+    for (const x of [TX - 0.65, TX + 0.65]) { v.cyl(x, 0.12, 0.75, TZ, 0.04, { c: C.dark }, 8); ext(stadium(0.48, 0.12), 0.03, C.dark, FLAT(x, 0.13, TZ), { seg: 6 }); }
+    for (const [x, z] of SEATS) stool(x, z, 0.5, x > 3.5 ? '#E3DED3' : '#C6764A');
+  } else {   // a block pallet on two slatted fruit crates; bottle crates turned upside down to sit on
+    const PY = 0.56, PL = 1.7, t = 0.022;
+    // a fruit crate: corner posts, three slats a side with gaps between, solid ends with a hand hole
+    const wcrate = (x, z, ry, w, h, d, c, sd) => {
+      const m = M(x, 0.12, z, ry), hw = w / 2, hd = d / 2, p = 0.036, st = 0.012, W = { t: S.WOOD };
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx2(m, sx * (hw - st), sx * (hw - st - p), 0, h, sz * (hd - st), sz * (hd - st - p), shade(c, 0.82), W);
+      for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) { const y0 = 0.012 + k * (h / 3), m2 = at(m, 0, y0 + h / 6 - 0.012, sz * (hd - st / 2)); geo(new THREE.BoxGeometry(w - 0.004 * hsh(sd + k), h / 3 - 0.045, st), shade(c, 0.94 + 0.12 * hsh(sd * 3 + k + sz)), m2, { t: S.WOOD }); if (sz > 0) for (const e of [-1, 1]) nail(m2, e * (hw - st - p / 2), 0, st / 2 + 0.002); }
+      for (const sx of [-1, 1]) {
+        bx2(m, sx * hw, sx * (hw - st), 0, h, -hd + st, hd - st, shade(c, 0.9), { t: S.WOOD, b: 1 });
+        bx2(m, sx * (hw + 0.0015), sx * (hw - 0.0005), h - 0.11, h - 0.065, -0.07, 0.07, '#3A2E24');   // the hand hole
+      }
+    };
+    // a bottle crate, upside down: its mouth's rim on the floor, corner posts, two bands with the slots between, the
+    // perforated base on top
+    const pcrate = (x, z, ry, w, h, d, c) => {
+      const m = M(x, 0.12, z, ry), hw = w / 2, hd = d / 2, q = 0.018, dk = shade(c, 0.8);
+      for (const s of [-1, 1]) { bx2(m, -hw, hw, 0, 0.05, s * hd, s * (hd - q), c); bx2(m, s * hw, s * (hw - q), 0, 0.05, -hd + q, hd - q, c); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx2(m, sx * hw, sx * (hw - 0.05), 0.05, h - 0.03, sz * hd, sz * (hd - 0.05), c);
+      for (const y of [h * 0.42, h * 0.66]) for (const s of [-1, 1]) { bx2(m, -hw + 0.05, hw - 0.05, y, y + 0.035, s * (hd - 0.003), s * (hd - q), c); bx2(m, s * (hw - 0.003), s * (hw - q), y, y + 0.035, -hd + 0.05, hd - 0.05, c); }
+      geo(RB(w, 0.03, d, 0.008, 1), c, at(m, 0, h - 0.015, 0), { t: S.PEG, a: 0.045 });
+      bx2(m, -hw + q, hw - q, 0.05, 0.052, -hd + q, hd - q, dk);   // the dark inside, seen through the slots
+    };
+    for (const [x, ry, c, sd] of [[TX - 0.55, 0.06, '#B59A70', 61], [TX + 0.55, -0.04, '#A88B62', 62]]) wcrate(x, TZ, ry, 0.5, PY - 0.12, 0.4, c, sd);
+    const pm = M(TX, 0, TZ, 0.02), WD = '#A08660', BL = '#8F7552';
+    for (const z of [-0.36, 0, 0.36]) board(at(pm, 0, PY + t / 2, z, 0, -Math.PI / 2), PL, 0.1, t, shade(WD, 0.92));   // bottom deck
+    for (const x of [-0.75, 0, 0.75]) for (const z of [-0.36, 0, 0.36]) geo(new THREE.BoxGeometry(0.13, 0.078, 0.1), BL, at(pm, x, PY + t + 0.039, z), { t: S.WOOD });   // blocks
+    for (const x of [-0.75, 0, 0.75]) board(at(pm, x, PY + t + 0.078 + t / 2, 0, Math.PI / 2, -Math.PI / 2), 0.9, 0.145, t, WD, { b: 1 });   // stringer boards
+    const ty = PY + 2 * t + 0.078;
+    [[-0.375, 0.145, 0, PL], [-0.19, 0.1, 0.18, PL - 0.36], [0, 0.145, 0, PL], [0.19, 0.1, -0.05, PL - 0.1], [0.375, 0.145, 0, PL]].forEach(([z, w, dx, L], i) => {
+      const m = at(pm, dx, ty + t / 2, z, 0, -Math.PI / 2);
+      board(m, L, w, t, shade('#BCA175', 0.92 + 0.14 * hsh(i + 70)));
+      for (const x of [-0.75, 0, 0.75]) if (Math.abs(x - dx) < L / 2 - 0.03) for (const k of [-1, 1]) nail(m, x - dx + k * 0.035, k * w * 0.22, t / 2 + 0.002);
+    });
+    tt = ty + t;
+    SEATS.forEach(([x, z], i) => pcrate(x, z, i * 0.4, 0.42, 0.38, 0.36, ['#C8423A', '#7E9450', '#5A7FA8', '#C9A94E'][i]));
+  }
+  drink(TX - 0.55, tt, TZ + 0.05, 0.065, '#5A3B28', '#F4EAD6');
+  drink(TX + 0.5, tt, TZ - 0.1, 0.065, '#F4EFE2', '#8FAE4E');
+  drink(TX + 0.05, tt, TZ + 0.12, 0.065, '#F7E3E6', C.berry);
   // pendants from the back beam
-  for (const x of [2.4, 3.3, 4.2]) {
+  if (has('lights')) for (const x of [2.4, 3.3, 4.2]) {
     v.cyl(x, 2.55, FH - 0.2, -2.5, 0.008, { c: C.dark }, 4);
     v.add(new THREE.SphereGeometry(0.19, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2), { c: x === 3.3 ? C.matcha : '#EDE5D4' }, M(x, 2.4, -2.5));
     v.add(new THREE.SphereGeometry(0.07, 8, 5), { c: C.bulb, g: 2.2 }, M(x, 2.37, -2.5));
+  } else for (const [x, z, y, top, sd] of [[3.3, -2.5, 2.2, FH - 0.14, 1], [0.3, -0.5, 2.6, FH, 2]]) {   // bare bulbs on their flex
+    // a ceiling rose, a cloth flex hanging in a slight curve with a knot to shorten it, a bakelite lampholder with its
+    // shade ring, a pear-shaped bulb with its glass neck
+    v.cyl(x, top - 0.022, top, z, 0.045, { c: '#E4DFD4' }, 12);
+    v.cyl(x, top - 0.032, top - 0.022, z, 0.016, { c: '#D6D0C3' }, 8);
+    const hy = y + 0.13, sw = 0.025 + 0.02 * hsh(sd), cv = new THREE.CatmullRomCurve3([V(x, top - 0.03, z), V(x + sw, (top + hy) / 2 + 0.2, z + sw * 0.5), V(x + sw * 0.4, (top + hy) / 2 - 0.2, z), V(x, hy, z)]);
+    v.add(new THREE.TubeGeometry(cv, 12, 0.0075, 4, false), { c: '#3A3530' });
+    const kp = cv.getPointAt(0.3); geo(new THREE.SphereGeometry(0.016, 6, 4), '#3A3530', M(kp.x, kp.y, kp.z));
+    const L = new THREE.LatheGeometry(V2([[0.019, 0.0], [0.019, 0.012], [0.027, 0.014], [0.027, 0.028], [0.022, 0.03], [0.022, 0.062], [0.013, 0.07], [0.001, 0.07]]), 12);
+    geo(L, '#2E2A27', M(x, hy - 0.07, z));   // the holder
+    const B = new THREE.LatheGeometry(V2([[0.001, -0.09], [0.022, -0.086], [0.04, -0.072], [0.046, -0.048], [0.042, -0.02], [0.028, 0.012], [0.014, 0.04], [0.012, 0.06]]), 12);
+    v.add(B, { c: C.bulb, g: 1.4 }, M(x, hy - 0.07, z));
   }
   // the back window's shelf: plants; a tall plant in the corner
-  pot(2.8, IZ0 + 0.15, 0.09, 0.18, C.terracotta, 2, 2, 1.06);
-  pot(3.4, IZ0 + 0.15, 0.07, 0.15, '#E3DED3', 2, 3, 1.06);
-  pot(4.1, IZ0 + 0.15, 0.09, 0.18, C.terracotta, 3, 4, 1.06);
-  pot(4.7, -1.75, 0.22, 0.5, C.terracotta, 5, 5);
-  // hanging plants and a string of bulbs along the front beam
-  for (const x of [1.9, 2.9]) { v.cyl(x, 2.75, FH - 0.2, -0.5, 0.006, { c: C.dark }, 3); v.cyl(x, 2.6, 2.75, -0.5, 0.12, { c: '#E3DED3' }, 10); leafBall(x, 2.55, -0.5, 0.16, 3, x); }
-  string(V(RX, FH - 0.25, -0.42), V(SX1 - 0.2, FH - 0.25, -0.42), 0.25);
+  if (has('plants') && has('window')) {
+    pot(2.8, IZ0 + 0.15, 0.09, 0.18, C.terracotta, 2, 2, 1.06);
+    pot(3.4, IZ0 + 0.15, 0.07, 0.15, '#E3DED3', 2, 3, 1.06);
+    pot(4.1, IZ0 + 0.15, 0.09, 0.18, C.terracotta, 3, 4, 1.06);
+  }
+  if (has('plants')) {
+    pot(4.7, -1.75, 0.22, 0.5, C.terracotta, 5, 5);
+    for (const x of [1.9, 2.9]) { v.cyl(x, 2.75, FH - 0.2, -0.5, 0.006, { c: C.dark }, 3); v.cyl(x, 2.6, 2.75, -0.5, 0.12, { c: '#E3DED3' }, 10); leafBall(x, 2.55, -0.5, 0.16, 3, x); }
+  }
+  // a string of bulbs along the front beam
+  if (has('lights')) string(V(RX, FH - 0.25, -0.42), V(SX1 - 0.2, FH - 0.25, -0.42), 0.25);
 
   // ---- outside the shop: awning, A-frame, queue board, stools and crates, plants, bollards -------------------------
   const az0 = SZ1 + 0.2, az1 = 2.3, ay0 = 2.92, ay1 = 2.48, tilt = Math.atan2(ay0 - ay1, az1 - az0), L = Math.hypot(az1 - az0, ay0 - ay1);
   const nS = 8;
+  if (has('awning')) {
   for (let i = 0; i < nS; i++) {
     const w = (OPEN1 - OPEN0 + 0.2) / nS, x = OPEN0 - 0.1 + w * (i + 0.5);
     geo(new THREE.BoxGeometry(w, 0.05, L), i % 2 ? C.foam : C.matcha, M(x, (ay0 + ay1) / 2, (az0 + az1) / 2, 0, tilt), { t: S.CANVAS });
@@ -620,6 +1041,20 @@ function buildShop() {
     ext(sc, 0.03, i % 2 ? C.foam : C.matcha, M(0, 0, az1 - 0.015), { seg: 8, t: S.CANVAS });
   }
   for (const x of [OPEN0 - 0.05, OPEN1 + 0.05]) rod(V(x, 2.7, SZ1 + 0.05), V(x, ay1 - 0.05, az1 - 0.05), 0.02, C.steel);
+  string(V(OPEN0 - 0.1, ay1 - 0.04, az1 + 0.05), V(OPEN1 + 0.1, ay1 - 0.04, az1 + 0.05), 0.16, 0.36);   // along the valance
+  } else for (const [x, sd] of [[OPEN0 + 0.2, 1], [0.7, 2], [OPEN1 - 0.2, 3]]) {   // the old awning's brackets, bare: a wall plate
+    // with its bolts, the arm, a strut under it; rust run down from each; the middle arm bent where something hit it
+    const bc = '#5E5A56', y = 2.9, L = 0.36;
+    box(x - 0.04, x + 0.04, y - 0.2, y + 0.04, SZ1, SZ1 + 0.008, bc, S.STEEL, { r: 0 });
+    for (const by of [y - 0.17, y + 0.01]) geo(new THREE.CylinderGeometry(0.011, 0.011, 0.012, 6), '#4A4643', M(x, by, SZ1 + 0.012, 0, Math.PI / 2), { t: S.STEEL });
+    const bend = sd === 2 ? 0.28 : 0;
+    box(x - 0.018, x + 0.018, y - 0.04, y, SZ1 + 0.008, SZ1 + 0.008 + L * 0.55, bc, S.STEEL, { r: 0 });   // the arm, an angle
+    geo(new THREE.BoxGeometry(0.036, 0.04, L * 0.45), bc, M(x, y - 0.02 - Math.sin(bend) * L * 0.22, SZ1 + 0.008 + L * 0.55 + Math.cos(bend) * L * 0.225, 0, bend), { t: S.STEEL });
+    rod(V(x, y - 0.18, SZ1 + 0.01), V(x, y - 0.03, SZ1 + L * 0.52), 0.008, bc, 4);
+    const pts = [], ws = []; for (let i = 0; i <= 6; i++) { pts.push([x + Math.sin(i + sd) * 0.006, y - 0.2 - i * 0.07]); ws.push(0.03 * (1 - i / 7)); }
+    ribbon(pts, ws, '#A9805C', M(0, 0, SZ1 + 0.004));
+  }
+  if (has('porch')) {
   {  // the shop leaks onto the walk: a terrazzo patch, irregular, with chips of what it serves
     ext(blob(2.05, 0.82, 11, 5, 0.12), 0.014, '#E8DFD0', FLAT(0.95, 0, 2.35), { seg: 4, t: S.TERRAZZO });
   }
@@ -628,6 +1063,7 @@ function buildShop() {
     const m = M(3.55, 0.55, 2.15 + s * 0.13, 0.2 + (s > 0 ? 0 : Math.PI), -0.2 * s * s);
     geo(new THREE.BoxGeometry(0.62, 1.05, 0.04), C.wood, m, { t: S.WOOD, b: 1 });
     v.paint(0.56, 0.95, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.022)), { uv: A.chalk });
+  }
   }
   // the queue post with its board of cup stickers
   v.cyl(-0.65, 0, 1.6, 2.95, 0.035, { c: C.dark }, 6);
@@ -639,16 +1075,13 @@ function buildShop() {
   geo(RB(0.5, 0.42, 0.42, 0.03), '#C9A06A', M(-1.25, 0.21, 1.6, 0.25));
   geo(RB(0.38, 0.3, 0.34, 0.03), '#D8B47E', M(-1.2, 0.57, 1.58, -0.1));
   // plants by the piers (one leaning)
-  pot(-1.5, 1.55, 0.2, 0.42, C.terracotta, 4, 7);
-  pot(2.82, 1.5, 0.16, 0.36, '#E3DED3', 3, 8);
+  if (has('plants')) { pot(-1.5, 1.55, 0.2, 0.42, C.terracotta, 4, 7); pot(2.82, 1.5, 0.16, 0.36, '#E3DED3', 3, 8); }
   // smart bollards along the kerb, each with a cold ring of light; the Order's light pylon (no poles, no wires)
   for (const x of [-1.6, 0.6, 2.1, 5.0]) { v.cyl(x, 0, 0.8, zW1 - 0.35, 0.09, { c: '#3A3D42' }, 10); v.cyl(x, 0.6, 0.66, zW1 - 0.35, 0.095, { c: '#8FE3F0', g: 1.4 }, 10); }
   const lx = -6.0, lz = zW1 - 0.4;
   sbox(lx - 0.1, lx + 0.1, 0, 4.2, lz - 0.1, lz + 0.1, C.white, S.CONC);
   for (const [dx, dz] of [[0.1, 0], [0, 0.1]]) sbox(lx + dx * 1.0 - (dx ? 0 : 0.03), lx + dx * 1.01 + (dx ? 0 : 0.03), 0.5, 4.0, lz + dz - (dz ? 0 : 0.03), lz + dz * 1.01 + (dz ? 0 : 0.03), '#CFEFF7', 0, { g: 1.6 });
   sbox(lx - 0.16, lx + 0.16, 4.2, 4.32, lz - 0.16, lz + 0.16, C.slate);
-  // string lights along the valance
-  string(V(OPEN0 - 0.1, ay1 - 0.04, az1 + 0.05), V(OPEN1 + 0.1, ay1 - 0.04, az1 + 0.05), 0.16, 0.36);   // along the valance
 
   // ---- the alley past the cut (kept low: it must not hide the room) ------------------------------------------------
   box(SX1 + 0.35, SX1 + 1.05, 0, 0.6, -3.6, -2.7, '#E4E4DE', S.CONC, { r: 0.05, rs: 2 });   // AC unit
@@ -666,9 +1099,39 @@ function buildShop() {
 
   // ---- on the roof: the giant cup sign at the front, the empty greenhouse frame behind it, an AC unit -------------
   const rt = FH + 0.2, cx = -0.6, cz = 0.15;
-  for (const [dx, dz] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) box(cx + dx - 0.04, cx + dx + 0.04, rt, rt + 0.5, cz + dz - 0.04, cz + dz + 0.04, C.steel, S.STEEL);
-  box(cx - 0.45, cx + 0.45, rt + 0.45, rt + 0.52, cz - 0.45, cz + 0.45, C.steel, S.STEEL);
-  { const y = rt + 0.52, H = 2.9, r0 = 0.6, r1 = 0.95, g = 0.35;
+  if (has('cup')) {
+    for (const [dx, dz] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) box(cx + dx - 0.04, cx + dx + 0.04, rt, rt + 0.5, cz + dz - 0.04, cz + dz + 0.04, C.steel, S.STEEL);
+    box(cx - 0.45, cx + 0.45, rt + 0.45, rt + 0.52, cz - 0.45, cz + 0.45, C.steel, S.STEEL);
+  } else {   // the empty stand, rusted: angle legs on bolted foot plates, a ring of rails and X braces, a deck of slats with
+    // one gone, the flange the last sign was bolted to, rust bled onto the roof round each foot
+    const rc = '#7A5A44', rd = '#5E4434', h0 = rt, h1 = rt + 0.52, e = 0.4;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = cx + sx * e, z = cz + sz * e;
+      box(x, x - sx * 0.08, h0, h1 - 0.02, z, z - sz * 0.008, rc, S.STEEL, { r: 0 });   // the angle's two flanges
+      box(x, x - sx * 0.008, h0, h1 - 0.02, z, z - sz * 0.08, rc, S.STEEL, { r: 0 });
+      box(x + sx * 0.03, x - sx * 0.13, h0, h0 + 0.012, z + sz * 0.03, z - sz * 0.13, rd, 0, { r: 0 });   // foot plate
+      for (const [px, pz] of [[0.0, -0.1], [-0.1, 0.0]]) geo(new THREE.CylinderGeometry(0.012, 0.012, 0.014, 6), '#4A3A30', M(x + sx * (px + 0.015), h0 + 0.018, z + sz * (pz + 0.015)), { t: S.STEEL });
+      ext(blob(0.16, 0.11, 8, sx * 3 + sz, 0.35), 0.002, '#8A6A52', FLAT(x + sx * 0.04, h0 + 0.001, z + sz * 0.04, sx * sz), { seg: 1 });   // rust bled onto the roof
+    }
+    for (const y of [h0 + 0.2, h1 - 0.04]) for (const s of [-1, 1]) {   // rails, angles too
+      box(cx - e, cx + e, y - 0.04, y, cz + s * e, cz + s * (e - 0.008), rc, S.STEEL, { r: 0 });
+      box(cx - e, cx + e, y - 0.008, y, cz + s * e, cz + s * (e - 0.05), rc, S.STEEL, { r: 0 });
+      box(cx + s * e, cx + s * (e - 0.008), y - 0.04, y, cz - e, cz + e, rc, S.STEEL, { r: 0 });
+      box(cx + s * e, cx + s * (e - 0.05), y - 0.008, y, cz - e, cz + e, rc, S.STEEL, { r: 0 });
+    }
+    for (const s of [1, -1]) {   // X braces on the two faces the street sees
+      rod(V(cx - s * (e - 0.05), h0 + 0.03, cz + e + 0.004), V(cx + s * (e - 0.05), h0 + 0.17, cz + e + 0.004), 0.007, rd, 4);
+      rod(V(cx + e + 0.004, h0 + 0.03, cz - s * (e - 0.05)), V(cx + e + 0.004, h0 + 0.17, cz + s * (e - 0.05)), 0.007, rd, 4);
+    }
+    for (let i = 0; i < 7; i++) if (i !== 4) {   // deck slats
+      const z = cz - e + 0.06 + i * 0.113, sag = i === 5 ? -0.025 : 0;
+      box(cx - e + 0.01, cx + e - 0.01, h1 - 0.012 + sag, h1 + sag, z - 0.04, z + 0.04, i % 3 ? rc : '#86644C', S.STEEL, { r: 0 });
+    }
+    geo(new THREE.TorusGeometry(0.22, 0.022, 4, 18), rd, M(cx, h1 + 0.012, cz, 0, Math.PI / 2), { t: S.STEEL });   // the old flange
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; geo(new THREE.CylinderGeometry(0.009, 0.009, i === 2 ? 0.01 : 0.04, 6), '#4A3A30', M(cx + Math.cos(a) * 0.22, h1 + 0.03, cz + Math.sin(a) * 0.22), { t: S.STEEL }); }
+    geo(new THREE.BoxGeometry(0.16, 0.012, 0.1), '#6B4F3C', M(cx + 0.55, rt + 0.006, cz + 0.2, 0.7));   // a bit of plate that fell off
+  }
+  if (has('cup')) { const y = rt + 0.52, H = 2.9, r0 = 0.6, r1 = 0.95, g = 0.35;
     const lay = (t0, t1, c, gg = g) => v.add(new THREE.CylinderGeometry(r0 + (r1 - r0) * t1, r0 + (r1 - r0) * t0, H * (t1 - t0), 18), { c, g: gg }, M(cx, y + H * (t0 + t1) / 2, cz));
     lay(0, 0.42, '#F4EFE2'); lay(0.42, 0.5, '#C9D7A0'); lay(0.5, 0.9, '#8FAE4E'); lay(0.9, 1, '#E8EDD0');
     for (let i = 0; i < 4; i++) geo(RB(0.26, 0.24, 0.26, 0.04), '#EAF4F2', M(cx + Math.cos(i * 1.6) * 0.48, y + H * 0.93, cz + Math.sin(i * 1.6) * 0.38, i), { g: 0.2 });
@@ -694,6 +1157,62 @@ function buildShop() {
   }
   box(0.2, 0.95, rt, rt + 0.55, -1.3, -0.7, '#E4E4DE', S.CONC, { r: 0.12, rs: 2 });
 
+  if (!has('clean')) {   // what the last tenant left: cartons, rubbish bags, planks, rubble, a chair on its back, a tyre
+    [[4.45, 0.12, -3.65, 0.0, 0.62, 0.44, true], [4.2, 0.56, -3.7, 0.3, 0.5, 0.36], [4.75, 0.12, -3.2, -0.2, 0.5, 0.4], [1.0, 0.12, -1.55, 0.5, 0.46, 0.34, true], [-0.9, 0.12, -1.4, -0.3, 0.5, 0.4]]
+      .forEach(([x, y, z, ry, w, h, open], i) => carton(x, y, z, ry, w, h, w * 0.8, i % 2 ? '#C79E68' : '#B48A56', !!open, 80 + i));
+    [[0.15, 2.05, 0.15, '#9C8566'], [0.12, 1.85, 0.12, '#8A7558'], [0.17, 2.2, 0.1, '#A8916E'], [0.13, 1.7, 0.14, '#7E6A50']].forEach(([w, L, rz, c], i) => {
+      // boards leant on the wall, each resting on the one behind; nails left in one, bent over
+      const t = 0.028, xt = IN0 + 0.016 + i * 0.03, xb = IN0 + 0.08 + i * 0.07, a = Math.asin((xb - xt) / L), z = -2.14 - i * 0.075;
+      board(M((xt + xb) / 2, 0.12 + (L * Math.cos(a)) / 2 + 0.004, z, 0, 0, a).multiply(M(0, 0, 0, Math.PI / 2, 0, Math.PI / 2)), L, w, t, c, { b: 1 });
+      if (i === 3) for (const f of [0.8, 0.45, 0.12]) geo(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4), '#5A5450', M(xb - f * (xb - xt) + 0.03, 0.12 + f * L * Math.cos(a), z + 0.02, 0, 0, Math.PI / 2 + 0.6));
+    });
+    for (const [x, z, sd, r] of [[-1.25, 2.05, 1, 0.22], [-0.95, 1.92, 2, 0.19], [-1.45, 2.3, 3, 0.2], [5.25, 1.0, 4, 0.23]]) bag(x, z, r, sd % 2 ? '#34393A' : '#2E3438', sd, sd * 1.3);
+    {   // rubble from the hole over the beams: lumps of concrete, broken brick, flakes of render, the dust they came down in
+      ext(blob(0.75, 0.5, 10, 9, 0.3), 0.003, '#AFAAA0', FLAT(2.35, 0.1212, -1.9, 0.4), { seg: 4 });
+      for (let i = 0; i < 14; i++) {
+        const r = 0.035 + (i % 4) * 0.02, a = i * 2.39, g = new THREE.IcosahedronGeometry(r, 0);
+        g.scale(1 + 0.5 * hsh(i + 90), 0.6 + 0.4 * hsh(i + 91), 1 + 0.4 * hsh(i + 92));
+        geo(g, i % 3 ? '#9B9891' : '#B8B3A8', M(2.3 + Math.cos(a) * (0.3 + i * 0.05), 0.12 + r * 0.45, -1.9 + Math.sin(a) * (0.25 + i * 0.03), a, hsh(i) * 0.5), { t: S.CONC });
+      }
+      for (let i = 0; i < 4; i++) geo(RB(0.1 + 0.08 * hsh(i + 93), 0.06, 0.09, 0.008, 1), BRICK[i], M(2.0 + i * 0.22, 0.15, -1.6 - 0.25 * hsh(i + 94), i * 1.3, 0, hsh(i + 95) * 0.3), { t: S.CONC });
+      for (let i = 0; i < 5; i++) ext(blob(0.05, 0.035, 6, i + 96, 0.4), 0.012, '#A3A29C', FLAT(2.6 + Math.cos(i * 1.9) * 0.5, 0.122, -2.05 + Math.sin(i * 1.9) * 0.35, i), { seg: 1 });
+    }
+    {  // a wooden chair on its back: seat, tapered legs, stretchers, a back with its top rail and spindles (one snapped)
+      const cm = M(1.95, 0.12 + 0.198, -3.72, -Math.PI / 2 + 0.15, -Math.PI / 2), cw = '#6B4E36', cl = '#5A4130';
+      geo(RB(0.42, 0.035, 0.4, 0.01, 1), cw, at(cm, 0, 0.45, 0), { t: S.WOOD });
+      for (const sx of [-1, 1]) {
+        geo(new THREE.CylinderGeometry(0.016, 0.012, 0.44, 6), cl, at(cm, sx * 0.18, 0.22, 0.17));
+        geo(new THREE.CylinderGeometry(0.018, 0.013, 0.9, 6), cl, at(cm, sx * 0.18, 0.45, -0.18));
+        bx2(cm, sx * 0.17, sx * 0.19, 0.14, 0.16, -0.17, 0.17, cl);
+      }
+      bx2(cm, -0.17, 0.17, 0.1, 0.12, 0.165, 0.175, cl);
+      geo(RB(0.4, 0.08, 0.024, 0.008, 1), cw, at(cm, 0, 0.85, -0.18), { t: S.WOOD });
+      bx2(cm, -0.17, 0.17, 0.6, 0.63, -0.19, -0.17, cw);
+      for (const [sx, h] of [[-0.06, 0.22], [0.06, 0.08]]) v.add(new THREE.CylinderGeometry(0.01, 0.01, h, 5), { c: cl }, at(cm, sx, 0.63 + h / 2, -0.18));
+    }
+    {   // a tyre: sidewalls bulging from the bead, a tread of blocks round the crown
+      const P = [[0.19, -0.06], [0.22, -0.09], [0.28, -0.1], [0.34, -0.094], [0.37, -0.074], [0.382, -0.04], [0.382, 0.0], [0.382, 0.04], [0.37, 0.074], [0.34, 0.094], [0.28, 0.1], [0.22, 0.09], [0.19, 0.06], [0.178, 0.0], [0.19, -0.06]];
+      let g = new THREE.LatheGeometry(V2(P), 36);
+      const p = g.attributes.position, np = P.length;
+      for (let i = 0; i < p.count; i++) {
+        const seg = Math.floor(i / np), j = i % np, rr = Math.hypot(p.getX(i), p.getZ(i));
+        if (rr < 0.375) continue;
+        const k = 1 - 0.035 * ((seg + (P[j][1] > 0.02 ? 1 : 0)) % 2);   // blocks, staggered either side of the centre
+        p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
+      }
+      g = smooth(g);
+      geo(g, '#26292C', M(SX1 + 0.75, 0.1, -0.45));
+    }
+    {   // a dead cable out of a junction box on the beam: the box's lid hanging open, the flex, its frayed end
+      const jx = 1.6, jy = FH - 0.14, jz = -2.5;
+      box(jx - 0.07, jx + 0.07, jy - 0.06, jy, jz - 0.07, jz + 0.07, '#9A9C99', 0, { r: 0.01 });
+      geo(new THREE.BoxGeometry(0.14, 0.006, 0.14), '#8A8C89', M(jx + 0.07, jy - 0.06, jz, 0, 0, -1.35).multiply(M(0.07, 0, 0)));
+      const cv = new THREE.CatmullRomCurve3([V(jx, jy - 0.05, jz), V(jx + 0.12, 2.75, jz + 0.08), V(2.0, 2.1, -2.25), V(2.2, 1.62, -2.1)]);
+      v.add(new THREE.TubeGeometry(cv, 18, 0.012, 4, false), { c: C.dark });
+      const e = cv.getPointAt(1), tg = cv.getTangentAt(1);
+      [['#C8423A', 0.5], ['#3B6FD9', -0.4], ['#C9A94E', 0.1]].forEach(([c, s]) => { const d = tg.clone().add(V(s * 0.6, 0, s * 0.4)).normalize(); rod(e, e.clone().addScaledVector(d, 0.05), 0.004, c, 4); rod(e.clone().addScaledVector(d, 0.05), e.clone().addScaledVector(d, 0.065), 0.0025, '#C98A4A', 3); });
+    }
+  }
   const g = v.build();
   return { geo: g, tris: v.tris };
 }
@@ -837,15 +1356,61 @@ const scene = new THREE.Scene();
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
 
 const atlas = shopAtlas();
+// what is bought: the loop sends it; standalone shows the finished shop unless ?decor=none or ?decor=sign,floor,...
+const dq = q.get('decor');
+let own = new Set(EMBED || dq === 'none' ? [] : dq ? dq.split(',') : DECOR);
 const t0 = performance.now();
-const shop = buildShop();
-const buildMs = performance.now() - t0;
+let shop = buildShop(own);
+let buildMs = performance.now() - t0;
 const mat = vbToonMaterial();
 mat.uniforms.tDecal = { value: atlas };
 const mesh = new THREE.Mesh(shop.geo, mat);
 const shutter = new THREE.Mesh(buildShutter(), mat);
 shutter.position.y = 2.6;
 scene.add(mesh, shutter);
+function rebuild(next) {   // the whole shop is one merged mesh: build it again with the new list
+  own = new Set(next);
+  const t = performance.now(), old = mesh.geometry;
+  shop = buildShop(own); mesh.geometry = shop.geo; old.dispose();
+  buildMs = performance.now() - t;
+}
+// where each purchase lands: the camera goes there, the part appears in a puff of dust, then the camera goes home
+const FOCUS = {
+  clean: [1.8, 1.0, -1.8, 9, 7], wall: [1.5, 1.6, -2.8, 7, 5.5], floor: [1.8, 0.4, -1.4, 8, 6], facade: [1.0, 1.6, 1.3, 8, 6],
+  sign: [0.5, 3.0, 1.3, 4.5, 3.4], awning: [0.7, 2.5, 2.0, 5.5, 4.2], porch: [1.6, 0.6, 2.3, 6, 4.5], counter: [0.25, 1.0, 0.7, 4.2, 3.2],
+  shelf: [0.45, 2.0, -3.6, 4.2, 3.2], lights: [2.6, 2.4, -1.6, 6, 4.5], plants: [3.0, 1.4, -1.2, 7, 5.5], table: [3.5, 0.8, -2.6, 4.2, 3.2],
+  window: [3.6, 1.9, -3.9, 3.6, 2.8], cup: [-0.6, 6.0, 0.15, 5.5, 5.0],
+};
+const puffs = [], puffMat = new THREE.MeshBasicMaterial({ color: '#F4EFE6', transparent: true, depthWrite: false });
+function puff(x, y, z) {
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 0), puffMat.clone());
+    const a = i * 2.39, r = 0.4 + (i % 4) * 0.25;
+    m.position.set(x + Math.cos(a) * r * 0.5, y + (i % 3) * 0.3 - 0.3, z + Math.sin(a) * r * 0.5);
+    m.userData = { v: V(Math.cos(a) * r, 0.6 + (i % 5) * 0.25, Math.sin(a) * r), t: 0 };
+    fx(m); puffs.push(m);
+  }
+}
+function puffFrame(dt) {
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const m = puffs[i], u = m.userData; u.t += dt;
+    m.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * 2.5);
+    m.scale.setScalar(1 + u.t * 2.2); m.material.opacity = Math.max(0, 0.9 - u.t * 1.1);
+    if (u.t > 0.85) { scene.remove(m); pipe.fx.splice(pipe.fx.indexOf(m), 1); m.geometry.dispose(); m.material.dispose(); puffs.splice(i, 1); }
+  }
+}
+let decorJob = null;
+function buy(next, focus) {
+  const f = FOCUS[focus];
+  if (!f) { rebuild(next); return; }
+  clearTimeout(decorJob);
+  if (typeof pan !== 'undefined') pan.set(0, 0, 0);
+  yawOff = 0; Object.assign(goal, { t: [f[0], f[1], f[2]], fit: [f[3], f[4]], zoom: 1 });
+  decorJob = setTimeout(() => {
+    rebuild(next); puff(f[0], f[1], f[2]);
+    decorJob = setTimeout(() => setView(EMBED ? 'loop' : 'full'), 2200);
+  }, 900);
+}
 
 const pipe = new ToonPipeline(gl, scene, cam);
 // the tilt-shift blur reads as mush once the whole diorama is a few hundred px wide (a phone, the loop): off there; ?dof=0/1
@@ -1015,6 +1580,8 @@ function patrolState(t) {   // t: seconds into the patrol (null: idle)
   const d = e(0.6, 2.2) * (1 - e(7.2, 8.8));
   return { p, d, cone: e(2.4, 3.0) * (1 - e(6.6, 7.1)), yaw: e(2.2, 2.8) * (1 - e(6.8, 7.4)) };
 }
+document.getElementById('d-none').onclick = () => rebuild([]);
+document.getElementById('d-all').onclick = () => rebuild(DECOR);
 document.getElementById('shut').onclick = () => { openT = 0; opening = 0; tap.classList.remove('off'); };
 // ---- looking closer: pinch (or the wheel) zooms toward the fingers / cursor; one finger turns the shop at the whole-
 // shop zoom and pans once zoomed in; two fingers twist to turn at any zoom (desktop: right- or shift-drag turns);
@@ -1064,7 +1631,7 @@ addEventListener('pointermove', (e) => {
     const f = twoF();
     zoomAt(pinch.z * f.d / pinch.d, f.mx, f.my);
     panPx(f.mx - pinch.mx, f.my - pinch.my);   // two fingers also carry it
-    let da = f.a - pinch.a; da = Math.atan2(Math.sin(da), Math.cos(da)); turn(-da);   // and twist it round
+    let da = f.a - pinch.a; da = Math.atan2(Math.sin(da), Math.cos(da)); turn(da);   // and twist it round (the shop turns with the fingers)
     Object.assign(pinch, { mx: f.mx, my: f.my, a: f.a });
     return;
   }
@@ -1110,7 +1677,7 @@ function frame(now) {
   scan.quaternion.setFromUnitVectors(V(0, -1, 0), V(Math.sin(sec * 1.4) * 0.25, -0.55, -1).normalize());
   hide = P.d;
   holoSkin.uniforms.uAmt.value = P.d;
-  skin.visible = tank.visible = holoSkin.uniforms.uAmt.value > 0.01;
+  skin.visible = holoSkin.uniforms.uAmt.value > 0.01; tank.visible = skin.visible && own.has('cup');
   pools(s(0.5, 2.0) * (1 - 0.45 * hide)); seep = s(0.8, 2.5); applyAwake();
   // the maglev: a train every 24 s, slowing into the station inside the Order block
   const tu = freezeTrain !== null ? null : (sec % 24) / 7;
@@ -1128,7 +1695,7 @@ function frame(now) {
   const ctr = V(...o.t).add(pan);   // turning spins round what the screen centre looks at
   cam.position.copy(ctr).addScaledVector(dir, 200); cam.lookAt(ctr);
   pipe.focus.copy(ctr);
-  castFrame(dt, sec);
+  castFrame(dt, sec); puffFrame(dt);
   pipe.render(CENTRE);
   hud.innerHTML = `飲料店 · 店面盆景 v3<br><b>${shop.tris | 0}</b> 三角形 · <b>4</b> mesh · 建模 <b>${buildMs.toFixed(0)}</b> ms`;
   requestAnimationFrame(frame);
@@ -1143,7 +1710,8 @@ if (EMBED) {
     else if (m.cmd === 'view') setView(m.v);
     else if (m.cmd === 'patrol') patrolAt = performance.now() / 1000;
     else if (m.cmd === 'pause') { paused = !!m.on; last = performance.now(); }
+    else if (m.cmd === 'decor') buy(m.own || [], m.focus);
   });
   parent.postMessage({ type: 'ready', who: 'shop' }, '*');
 }
-window.__shop = { pipe, scene, setView, setTime, setMode, POOLS, setYaw: (v) => { yawOff = v; }, goal, pan, open: () => { openT = 1; opening = null; tap.classList.add('off'); } };
+window.__shop = { pipe, scene, setView, setTime, setMode, POOLS, setYaw: (v) => { yawOff = v; }, goal, pan, buy, DECOR, get own() { return [...own]; }, open: () => { openT = 1; opening = null; tap.classList.add('off'); } };

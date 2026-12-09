@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="design/ui-explore/v2/kit/tokens.css">
 <link rel="stylesheet" href="proto/loop/loop.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
 <body>
 <!-- the two prototypes, each in its own frame: the shop diorama underneath, the making counter over it (iris) -->
@@ -33,6 +34,27 @@
   <svg class="lid" viewBox="0 0 236 178"><path d="M14 40c0-22 20-30 40-30h130c22 0 40 8 40 30v14H14z" fill="var(--ink)"/><path d="M6 54h226v70c0 8-6 10-12 10h-60c-6 0-8 4-8 10v16c0 7-4 10-9 10s-9-3-9-10v-8c0-6-3-8-8-8H74c-5 0-7 4-7 10v24c0 7-4 10-9 10s-9-3-9-10v-26c0-6-3-8-8-8H18c-8 0-12-4-12-12z" fill="var(--matcha)" stroke="var(--ink)" stroke-width="4"/><rect x="86" y="0" width="18" height="26" rx="4" fill="var(--ink)"/></svg>
   <span class="lbl cond">MAKE</span><span class="sub" id="makesub">等客人上門…</span>
 </button>
+
+<button id="fixbtn" class="ui"><svg viewBox="0 0 40 40"><path d="M8 32l14-14M20 8l8-2 6 6-2 8-6-6z" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="cond">FIX</b><span>裝修</span><i></i></button>
+
+<!-- the four other tabs: their kit mocks for now (sample data), under the nav -->
+<section id="tabview" hidden><iframe id="tabf" title="分頁"></iframe><div class="pv crt mono">PREVIEW · 介面草稿，資料是假的</div></section>
+
+<!-- 菜單: the real menu page (kit/tabs.html "menu" layout), drawn from the save by renderMenu() in loop.js -->
+<section id="menuv" hidden>
+  <div class="grid"></div>
+  <div class="title">
+    <svg class="brush" viewBox="0 0 260 60"><path d="M6 38c40-16 90-24 150-22 30 1 60 6 96 4-30 10-70 16-110 18-50 2-90 6-136 12z" fill="var(--matcha)"/></svg>
+    <div class="w cond">MENU</div><span class="tag">菜單</span>
+  </div>
+  <div class="tot cond" id="mn-tot"></div>
+  <div class="subs"><button class="on">飲品</button><button data-lock="食物">食物</button><button data-lock="機器">機器</button></div>
+  <div class="cards" id="mn-cards"></div>
+  <div class="std crt mono" id="mn-std"></div>
+</section>
+
+<!-- the bottom nav, UI v2 "D slab" (proto/loop/nav.js) -->
+<nav id="nav" class="ui"><div class="tape"></div><div class="sl"></div><div class="shadow"></div><canvas></canvas></nav>
 
 <div id="patrolbar" class="ui crt mono" hidden><b>ORDER // PATROL</b><span>無人機巡邏 · 抹茶巷 5-07 · 店面切換成維修站外觀</span></div>
 
@@ -91,6 +113,17 @@
     <div class="rowx"><small class="cond">感覺訂單</small><span>還是只有你能做</span></div>
   </div>
   <button class="go" id="cd-go"><span class="cond">OPEN</span><span>回店裡 →</span></button>
+</section>
+
+<!-- renovating: the shop starts as a disused warehouse; what the drinks earn buys it back piece by piece -->
+<section id="fix" class="layer" hidden>
+  <div class="sheet">
+    <div class="band cond"><span>RENOVATE</span><span id="fx-n">0/14</span></div>
+    <div class="sub"><b>廢棄倉庫</b> → 你的店 <span class="have" id="fx-have"></span></div>
+    <div class="track"><i id="fx-bar"></i></div>
+    <ul id="fx-list"></ul>
+  </div>
+  <button class="go" id="fx-go"><span class="cond">BACK</span><span>回店裡 →</span></button>
 </section>
 
 <div id="tap" class="layer"><div><b class="cond">REFILLIT</b><span>點一下，拉開鐵捲門</span><small id="tap-sub"></small></div></div>

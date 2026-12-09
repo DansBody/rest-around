@@ -7,6 +7,7 @@
 // Rules it follows (design/core/CORE_DIRECTION.md 玩家要一直有事做): feeling orders are only yours; regulars only make
 // what they know and only take routine orders; the inspector now and then wants Order's standard drink.
 // State is kept in localStorage 'refillit.loopProto'; ?reset clears it. window.__loop for scripted runs.
+import { makeNav } from './nav.js';
 const $ = (s, r = document) => r.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -43,13 +44,38 @@ const OPT = {
   strength: ['淡', '標準', '濃'], pulp: ['多果粒', '綿密'],
   sweet: ['無糖', '微糖', '半糖', '全糖'], ice: ['去冰', '少冰', '正常冰', '多冰'],
 };
-const WAKE_AT = 0.7;   // the awakening bar's threshold: 55% the making, 45% the reading
+const WAKE_AT = 0.7;
+// The shop starts as a disused warehouse (proto/shop DECOR); each of these swaps one part for the finished shop.
+// Ordered by price: the clean-up is the first drink's worth, the cup on the roof is the long goal.
+const FIX = [
+  ['clean', '大掃除', '把上一任房客留下的紙箱、垃圾袋、倒掉的椅子清出去', 3000],
+  ['window', '拆掉封窗木板', '後牆的圓窗重新見光，窗台可以放東西', 4000],
+  ['plants', '綠植', '門口、窗台、天花板吊盆，都放上植物', 5000],
+  ['sign', '招牌', '手寫紙板換成 REFILLIT 招牌', 6000],
+  ['lights', '吊燈和燈串', '裸燈泡換成吊燈，天花板拉一串燈泡', 6000],
+  ['porch', '門口磨石地和黑板', '人行道鋪一片磨石，擺黑板立牌', 7000],
+  ['wall', '牆面粉刷', '發霉的灰磚牆刷上燕麥色灰泥，吧台後貼磁磚', 8000],
+  ['awning', '條紋遮雨棚', '抹茶綠白條紋，花邊下掛燈串', 9000],
+  ['shelf', '層架和菜單燈箱', '空鐵架換成木層架擺滿罐子，紙板菜單換成燈箱', 9000],
+  ['floor', '木地板', '裂掉、有水漬的水泥地鋪上木地板', 10000],
+  ['facade', '外牆木作', '灰牆換成深色木作，牆頂流下牛奶', 12000],
+  ['table', '常客長桌', '棧板和木箱換成長桌、地毯和高腳椅', 14000],
+  ['counter', '膠囊吧台', '油桶上的舊門板換成木作膠囊吧台', 15000],
+  ['cup', '屋頂巨杯', '頂樓生鏽的架子上，立起一杯抹茶拿鐵', 30000],
+];   // the awakening bar's threshold: 55% the making, 45% the reading
 
 // ---------------------------------------------------------------- state
 const KEY = 'refillit.loopProto';
 if (q.has('reset')) localStorage.removeItem(KEY);
-const st = Object.assign({ won: 0, sus: 40, served: 0, no: 0, regs: [], sinceInsp: 0, lastFeel: -9, feelTries: {} }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const st = Object.assign({ won: 0, sus: 40, served: 0, no: 0, regs: [], sinceInsp: 0, lastFeel: -9, feelTries: {}, decor: [], sold: {}, best: {}, byRegs: {} }, JSON.parse(localStorage.getItem(KEY) || '{}'));
 const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+// what the menu page shows: cups sold per drink (yours and the regulars'), and the best hand-made grade
+const GRADES = ['S', 'A', 'B', 'C', 'D'];
+function sold(kind, grade, byReg) {
+  st.sold[kind] = (st.sold[kind] || 0) + 1;
+  if (byReg) st.byRegs[kind] = (st.byRegs[kind] || 0) + 1;
+  if (grade && GRADES.includes(grade) && (!st.best[kind] || GRADES.indexOf(grade) < GRADES.indexOf(st.best[kind]))) st.best[kind] = grade;
+}
 const queue = [];   // { no, type: 'feel'|'named'|'std', f (feeler), g (named guest), order, by (regular code), t, dur }
 let making = null, opened = false, clock = 0, nextArrive = 2.5, nextPatrol = 120, patrolT = 0;
 
@@ -78,6 +104,7 @@ function tapReady() {
 }
 tapReady();
 function syncShop() {
+  toShop({ cmd: 'decor', own: st.decor });
   toShop({ cmd: 'awake', n: st.regs.length });
   const c = st.regs.includes('c'), atCounter = queue.some((x) => x.by === 'R-01');
   toShop({ cmd: 'cast', show: { sit: c && !atCounter, counter: c && atCounter } });
@@ -141,7 +168,7 @@ function regsWork(dt) {
     it.prog = Math.min(1, it.prog + dt / it.dur);
     if (it.prog >= 1) {
       const pay = Math.round(PRICE[it.order.kind] * 0.9);
-      st.won += pay; st.served++; st.sinceInsp++;
+      st.won += pay; st.served++; st.sinceInsp++; sold(it.order.kind, null, true);
       leave(it); toast(`${it.by} 做好了 #${String(it.no).padStart(2, '0')} ${DRINK[it.order.kind]} <b>+${won(pay)}</b>`);
       bumpMoney(); save(); syncShop();
     }
@@ -221,12 +248,109 @@ function render() {
   const pips = Math.ceil(st.sus / 20);
   $('#sus span').innerHTML = '<i class="on"></i>'.repeat(pips) + '<i></i>'.repeat(5 - pips);
   $('#sus').classList.toggle('hot', pips >= 4);
+  if (render.regs !== st.regs.length) { render.regs = st.regs.length; nav.paint(); }
+  if (!$('#menuv').hidden) renderMenu();
+  $('#fixbtn').classList.toggle('can', FIX.some(([id, , , p]) => !st.decor.includes(id) && st.won >= p));
   // regulars
   $('#regs').innerHTML = st.regs.map((id) => {
     const f = FEELERS.find((x) => x.id === id), busy = queue.find((x) => x.by === f.code);
     return `<div class="reg" style="--g:var(--${f.col})"><img src="${CUT}${f.img}_head.png" alt=""><div>${f.code} ${f.name}<small>${busy ? `在做 #${String(busy.no).padStart(2, '0')}` : `會做${DRINK[f.truth.kind]} · 待命`}</small></div></div>`;
   }).join('');
 }
+// ---------------------------------------------------------------- 菜單: the real menu page
+// Each drink: price, mastery (from cups sold, yours and the regulars'), its real steps at the counter (proto/matcha
+// STEPS_N / STEPS_B), the best hand-made grade, and which regulars know it. The best seller wears the 招牌 tag.
+// The third drink waits on the expedition (LIVE_OPS_PLAN stage 1: three drinks); Order's STD-07 is never on the menu.
+const MENU = [
+  { kind: 'matcha', img: 'cup_matcha', tint: 'matcha', steps: '冰·糖·奶·篩·刷·分·封' },
+  { kind: 'berry', img: 'cup_straw', tint: 'cherry', steps: '莓·糖·搗·冰·奶·封' },
+];
+const MASTER = [0, 3, 8, 16, 30];   // cups for 熟練 1..5
+function mastery(n) {
+  let lv = 0; while (lv < MASTER.length - 1 && n >= MASTER[lv + 1]) lv++;
+  const max = lv === MASTER.length - 1;
+  return { lv: lv + 1, max, p: max ? 1 : (n - MASTER[lv]) / (MASTER[lv + 1] - MASTER[lv]), need: max ? 0 : MASTER[lv + 1] - n };
+}
+function renderMenu() {
+  const top = MENU.map((d) => st.sold[d.kind] || 0), sig = Math.max(...top) > 0 ? MENU[top.indexOf(Math.max(...top))].kind : null;
+  const total = MENU.reduce((a, d) => a + (st.sold[d.kind] || 0), 0);
+  const tot = `<small>賣出</small>${total} 杯`;
+  if ($('#mn-tot').innerHTML !== tot) $('#mn-tot').innerHTML = tot;
+  const regs3 = Math.min(3, st.regs.length);
+  const html = MENU.map((d) => {
+    const n = st.sold[d.kind] || 0, m = mastery(n), by = st.byRegs[d.kind] || 0;
+    const who = st.regs.map((id) => FEELERS.find((f) => f.id === id)).filter((f) => f.truth.kind === d.kind);
+    return `<div class="card"><div class="bgc" style="background:var(--tint-${d.tint})"></div>
+      <img class="ph sticker" src="${CUT}${d.img}.png" alt="">${sig === d.kind ? '<span class="sig cond">招牌 · 賣最好</span>' : ''}
+      <h3>${DRINK[d.kind]}</h3><div class="pr cond">${won(PRICE[d.kind])}</div>
+      <div class="lv"><span>熟練 ${m.lv}${m.max ? ' MAX' : ''}</span><span class="b" style="--p:${Math.round(m.p * 100)}%"></span><span>${m.max ? '' : `再 ${m.need} 杯`}</span></div>
+      <div class="stp">${d.steps}</div>
+      <div class="num"><span>賣出 <b>${n}</b> 杯${by ? ` · 常客做 ${by}` : ''}</span>${st.best[d.kind] ? `<span class="g">${st.best[d.kind]}</span>` : '<span style="color:var(--roast)">還沒親手做過</span>'}</div>
+      <div class="who">${who.length ? who.map((f) => `<img src="${CUT}${f.img}_head.png" alt="">`).join('') + ' 會做' : '還沒有常客會做'}</div></div>`;
+  }).join('') + `<div class="card lock"><img class="ph" src="${CUT}cup_einspanner.png" alt="">
+      <h3>奶油咖啡</h3><div class="pr cond">₩ ?</div>
+      <ol><li class="${regs3 >= 3 ? 'ok' : ''}"><i>${regs3 >= 3 ? '✓' : ''}</i><span>喚醒 3 位常客，開放遠征 (${regs3}/3)</span></li>
+      <li><i></i><span>遠征：從地下咖啡倉帶回豆子</span></li></ol></div>
+    <div class="card new"><div><b class="cond">+</b><span style="font-size:var(--fs-body)">之後的飲品<br>柚子氣泡飲……</span></div></div>`;
+  const c = $('#mn-cards'); if (c._html !== html) { c.innerHTML = html; c._html = html; }
+  const std = `<b>不在菜單上 · 標準飲料 STD-07</b><br>秩序的巡檢機器人點的規格飲料，照規格做、一杯 ${won(PRICE.std)}。被要求做過 ${st.sold.std || 0} 杯。`;
+  if ($('#mn-std').innerHTML !== std) $('#mn-std').innerHTML = std;
+  $('#menuv .grid').style.setProperty('--h', `${$('#menuv').scrollHeight}px`);
+}
+$('#menuv .subs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-lock]'); if (b) toast(`還沒開放 · ${b.dataset.lock}`);
+});
+
+// ---------------------------------------------------------------- the bottom nav: the shop is home; the other tabs show their kit mocks
+const ALL_TABS = q.get('tabs') === 'all';
+let seenRegs = st.regs.length;
+const nav = makeNav({
+  isOpen: (i) => ALL_TABS || i <= 1 || (i === 2 && st.regs.length > 0),
+  badge: (i) => (i === 2 && st.regs.length > seenRegs ? st.regs.length - seenRegs : 0),
+  onTab: (i, what) => {
+    if (i < 0) { toast(`還沒開放 · ${what}`); return; }
+    const home = i === 0;
+    document.body.classList.toggle('tab', !home);
+    const menu = what === 'menu';
+    $('#menuv').hidden = !menu; $('#tabview').hidden = home || menu;
+    if (menu) { renderMenu(); $('#menuv').scrollTop = 0; }
+    toShop({ cmd: 'pause', on: !home });
+    if (i === 2) { seenRegs = st.regs.length; nav.paint(); }
+    if (!home && !menu) {
+      const f = $('#tabf');
+      f.onload = () => { try { f.contentDocument.head.insertAdjacentHTML('beforeend', '<style>.nav{display:none!important}</style>'); } catch { /* not loaded */ } };
+      f.src = `design/ui-explore/v2/kit/tabs.html?s=${what}`;
+    }
+    ping(home ? 520 : 760, 0.08, 0.06);
+  },
+});
+
+// ---------------------------------------------------------------- renovating
+function openFix() {
+  if (making || !opened) return;
+  const n = st.decor.length, next = FIX.find(([id]) => !st.decor.includes(id));
+  $('#fx-n').textContent = `${n}/${FIX.length}`;
+  $('#fx-have').textContent = won(st.won);
+  $('#fx-bar').style.width = `${(n / FIX.length) * 100}%`;
+  $('#fx-list').innerHTML = FIX.map(([id, nm, ln, p]) => {
+    const done = st.decor.includes(id);
+    return `<li class="${done ? 'done' : ''} ${next && next[0] === id ? 'next' : ''}"><span class="nm">${nm}</span><span class="ln">${ln}</span>
+      <button data-id="${id}" ${done || st.won < p ? 'disabled' : ''}>${done ? '完成 ✓' : won(p)}</button></li>`;
+  }).join('');
+  $('#fix').hidden = false;
+}
+$('#fixbtn').addEventListener('click', openFix);
+$('#fx-go').addEventListener('click', () => { $('#fix').hidden = true; });
+$('#fx-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return;
+  const it = FIX.find(([id]) => id === b.dataset.id); if (!it || st.won < it[3]) return;
+  st.won -= it[3]; st.decor.push(it[0]); save();
+  $('#fix').hidden = true;
+  toShop({ cmd: 'decor', own: st.decor, focus: it[0] });
+  bumpMoney(); ping(660, 0.18, 0.1); setTimeout(() => ping(990, 0.25, 0.1), 900);
+  setTimeout(() => toast(`裝修完成：<b>${it[1]}</b>`, 2200), 950);
+  render();
+});
 function bumpMoney() { const m = $('#money'); m.classList.add('bump'); setTimeout(() => m.classList.remove('bump'), 220); }
 $('#makebtn').addEventListener('click', () => { const b = best(); if (b) begin(b); else toast('還沒有客人'); });
 
@@ -298,14 +422,14 @@ function served(m) {
   closeMake();
   st.served++;
   if (it.type === 'std') {
-    st.sinceInsp = 0; st.won += PRICE.std;
+    st.sinceInsp = 0; st.won += PRICE.std; sold('std');
     toast(`巡檢 ${({ PASS: '通過', WARN: '警告', FLAG: '記一筆' })[m.verdict] || ''} <b>+${won(PRICE.std)}</b>`);
   } else if (it.type === 'named') {
     st.sinceInsp++;
-    const pay = PRICE[it.order.kind] + (TIP[m.grade] || 0); st.won += pay;
+    const pay = PRICE[it.order.kind] + (TIP[m.grade] || 0); st.won += pay; sold(it.order.kind, m.grade);
     toast(`#${String(it.no).padStart(2, '0')} ${m.grade} <b>+${won(pay)}</b>${TIP[m.grade] ? ' · 含小費' : ''}`);
   } else {
-    st.sinceInsp++;
+    st.sinceInsp++; sold(it.guess.kind, m.grade);
     leave(it); save(); bumpMoney();
     setTimeout(() => wake(it, m), 520);
     return;
@@ -403,4 +527,4 @@ function frame(now) {
 render();
 requestAnimationFrame(frame);
 addEventListener('resize', render);
-window.__loop = { st, queue, arrive, begin, served, get making() { return making; }, render, FEELERS, toShop, toMake };
+window.__loop = { st, queue, arrive, begin, served, get making() { return making; }, render, FEELERS, FIX, openFix, renderMenu, toShop, toMake };
