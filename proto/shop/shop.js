@@ -1528,6 +1528,7 @@ function rebuild(next) {   // the whole shop is one merged mesh: build it again 
   own = new Set(next);
   const t = performance.now(), old = mesh.geometry;
   shop = buildShop(own); mesh.geometry = shop.geo; old.dispose(); syncParts();
+  shopSpill.geometry.dispose(); shopSpill.geometry = shopSpills(own); setHalos(own); wets = wetList(own);
   buildMs = performance.now() - t;
 }
 // where each purchase lands: the camera goes there, the part appears in a puff of dust, then the camera goes home
@@ -1593,6 +1594,191 @@ const skin = holoPlane('skin', 6.8, 4.05, (SX0 + SX1) / 2, 2.03, 2.45, 0, holoSk
 const tank = fx(new THREE.Mesh(uvTo(new THREE.CylinderGeometry(1.05, 0.68, 3.05, 24, 1, true), HA.tank), holoSkin));
 tank.position.set(-0.6, FH + 0.72 + 1.525, 0.15);
 const scan = fx(new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.3, 20, 1, true).translate(0, -1.15, 0), scanMat));
+
+// ---- 2026-12-09 soft light on the ground ------------------------------------------------------------------------
+// Each light lays a pool on what is under it: a flat quad with a radial falloff, added on top in the colour pass (a
+// flat colour patch can't fade, it reads as a puddle). The shop's warm pools are one mesh, rebuilt with the shop and
+// following its lights coming up; the city's cold ones another; each bare bulb its own (it stutters with its pool).
+// Faint by day, full at night.
+const spillTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  [[0, 1], [0.2, 0.72], [0.45, 0.32], [0.7, 0.09], [1, 0]].forEach(([t, a]) => r.addColorStop(t, `rgba(255,255,255,${a})`));
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const spillMat = () => new THREE.MeshBasicMaterial({ map: spillTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+function spillGeo(list) {   // [x, y, z, rx, rz, [r, g, b], ry]
+  const P = [], U = [], Cc = [], I = [];
+  list.forEach(([x, y, z, rx, rz, c, ry = 0], n) => {
+    const cs = Math.cos(ry), sn = Math.sin(ry), col = new THREE.Color(...c);
+    for (const [u, w] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      const lx = (u * 2 - 1) * rx, lz = (w * 2 - 1) * rz;
+      P.push(x + lx * cs + lz * sn, y, z - lx * sn + lz * cs); U.push(u, w); Cc.push(col.r, col.g, col.b);
+    }
+    I.push(n * 4, n * 4 + 2, n * 4 + 1, n * 4, n * 4 + 3, n * 4 + 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I);
+  return g;
+}
+const WARM_L = [1.0, 0.62, 0.3], WARM_W = [0.95, 0.72, 0.45], COLD_L = [0.35, 0.6, 0.85], CYAN_L = [0.2, 0.62, 0.7];
+function shopSpills(own) {   // the shop's warm light, by what has been bought
+  const has = (k) => own.has(k), F = 0.124, L = [];
+  const mid = (OPEN0 + OPEN1) / 2;
+  L.push([mid, 0.004, SZ1 + 0.55, (OPEN1 - OPEN0) / 2 + 0.5, 0.75, WARM_L.map((c) => c * (has('lights') ? 0.55 : 0.32))]);   // out of the open front onto the walk
+  if (has('awning')) L.push([0.7, 0.005, 2.25, 2.4, 0.85, WARM_W.map((c) => c * 0.5)]);   // the bulbs along the valance
+  if (has('lights')) {
+    for (const x of [2.4, 3.3, 4.2]) L.push([x, F, -2.5, 0.85, 0.85, WARM_L.map((c) => c * 0.55)]);   // pendants over the table
+    L.push([3.1, F, -0.45, 2.1, 0.75, WARM_W.map((c) => c * 0.4)]);   // the string along the front beam
+    L.push([0.25, F + 0.0005, 0.1, 1.3, 0.8, WARM_L.map((c) => c * 0.45)]);   // behind the counter
+  }
+  L.push([2.25, F + 0.001, -0.35, 0.45, 0.6, WARM_W.map((c) => c * (has('lights') ? 0.4 : 0.22))]);   // through the fridge doorway
+  if (has('porch')) L.push([1.6, 0.006, 2.0, 0.9, 0.6, WARM_W.map((c) => c * 0.3)]);
+  return spillGeo(L);
+}
+const shopSpill = fx(new THREE.Mesh(shopSpills(own), spillMat()));
+const citySpill = fx(new THREE.Mesh(spillGeo([
+  [-6.0, 0.004, 3.2, 1.7, 1.7, COLD_L.map((c) => c * 0.75)],   // the Order's light pylon
+  [-2.85, 0.005, 2.1, 0.85, 0.55, COLD_L.map((c) => c * 0.5)],   // the vending machine's face
+  ...[-1.6, 0.6, 2.1, 5.0].map((x) => [x, 0.006, 3.25, 0.42, 0.42, CYAN_L.map((c) => c * 0.55)]),   // each bollard's ring
+]), spillMat()));
+const bulbSpill = {};
+for (const [k, x, z] of [[1, 3.3, -2.5], [2, 0.3, -0.5]]) bulbSpill[k] = fx(new THREE.Mesh(spillGeo([[x, 0.1245, z, 0.95, 0.95, WARM_L.map((c) => c * 0.6)]]), spillMat()));
+let poolLevel = 0;   // the shop's lights coming up (pools() keeps it)
+function spillFrame() {
+  const n = VB_U.uNight.value, inside = 0.25 + 0.75 * n;
+  shopSpill.material.opacity = inside * poolLevel;
+  citySpill.material.opacity = n;
+  for (const k of [1, 2]) { const o = bulbSpill[k]; o.visible = !!parts['bulb' + k]; o.material.opacity = inside * poolLevel * (k === 1 ? poolK[1] : poolK[0]); }
+  _cr.setFromMatrixColumn(cam.matrixWorld, 0).normalize(); _cu.setFromMatrixColumn(cam.matrixWorld, 1).normalize(); cam.getWorldDirection(_cd);
+  haloFrame(n); wetFrame(n);
+}
+
+// ---- 2026-12-09 halos and the wet street (ref: the dusk konbini, BV1g5Ji6MEnC) ----------------------------------
+// Halos: a soft disc round every light, one quad each in a single mesh, turned to the camera every frame and pushed
+// a little toward it so the wall a bulb hangs by doesn't cut its glow in half. Bulbs on moving parts ride their part.
+const ZW1 = 3.6;
+const haloMat = new THREE.MeshBasicMaterial({ map: spillTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+function haloList(own) {
+  const has = (k) => own.has(k), L = [];
+  const curve = (a, b, sag, step, f) => {   // the bulbs of string(), where it put them
+    const mid = a.clone().lerp(b, 0.5); mid.y -= sag;
+    const c = new THREE.QuadraticBezierCurve3(a, mid, b), len = c.getLength();
+    for (let s = step / 2; s < len; s += step) { const p = c.getPointAt(s / len); p.y -= 0.06; f(p); }
+  };
+  if (has('awning')) curve(V(OPEN0 - 0.1, 2.44, 2.35), V(OPEN1 + 0.1, 2.44, 2.35), 0.16, 0.36, (p) => L.push({ p, r: 0.2, c: WARM_W, g: 'shop', part: 'valance' }));
+  if (has('lights')) {
+    curve(V(RX, FH - 0.25, -0.42), V(SX1 - 0.2, FH - 0.25, -0.42), 0.25, 0.42, (p) => L.push({ p, r: 0.22, c: WARM_W, g: 'shop' }));
+    for (const x of [2.4, 3.3, 4.2]) L.push({ p: V(x, 2.3, -2.5), r: 0.5, c: WARM_L, g: 'shop' });
+  } else for (const [x, z, y, sd] of [[3.3, -2.5, 2.2, 1], [0.3, -0.5, 2.6, 2]]) L.push({ p: V(x, y + 0.015, z), r: 0.45, c: WARM_L, g: 'bulb' + sd, part: 'bulb' + sd });
+  for (const x of [-1.6, 0.6, 2.1, 5.0]) L.push({ p: V(x, 0.63, ZW1 - 0.35), r: 0.18, c: CYAN_L, g: 'city' });   // the bollards' rings
+  L.push({ p: V(-2.85, 1.05, 1.72), r: 0.6, s: 1.4, c: COLD_L, g: 'city' });   // the vending machine's face
+  for (const y of [1.2, 2.3, 3.4]) L.push({ p: V(-6.0, y, 3.2), r: 0.4, c: COLD_L, g: 'city' });   // the Order's pylon
+  return L;
+}
+let halos = [];
+const halo = fx(new THREE.Mesh(new THREE.BufferGeometry(), haloMat));
+halo.frustumCulled = false;
+function setHalos(own) {
+  halos = haloList(own);
+  const n = halos.length, U = [], I = [];
+  for (let i = 0; i < n; i++) { U.push(0, 0, 1, 0, 1, 1, 0, 1); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 12), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 12), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  halo.geometry.dispose(); halo.geometry = g;
+}
+setHalos(own);
+const _hlp = new THREE.Vector3(), _cr = new THREE.Vector3(), _cu = new THREE.Vector3(), _cd = new THREE.Vector3();
+const lightK = (g, n) => (g === 'city' ? n : n * poolLevel * (g === 'bulb1' ? poolK[1] : g === 'bulb2' ? poolK[0] : 1));
+function haloAt(h) {   // where a light is now (a bulb on a part goes with it)
+  _hlp.copy(h.p);
+  const o = h.part && parts[h.part], a = h.part && shop.anim[h.part];
+  if (o && a) { o.updateMatrixWorld(); o.localToWorld(_hlp.sub(a.pivot)); }
+  return _hlp;
+}
+function haloFrame(n) {
+  halo.visible = n > 0.01; if (!halo.visible) return;
+  const pos = halo.geometry.attributes.position, col = halo.geometry.attributes.color;
+  halos.forEach((h, i) => {
+    const p = haloAt(h).addScaledVector(_cd, -h.r), k = lightK(h.g, n) * (h.part && h.g !== 'shop' ? 0.95 : 0.55), sx = h.r, sy = h.r * (h.s || 1);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => {
+      pos.setXYZ(i * 4 + j, p.x + _cr.x * a * sx + _cu.x * b * sy, p.y + _cr.y * a * sx + _cu.y * b * sy, p.z + _cr.z * a * sx + _cu.z * b * sy);
+      col.setXYZ(i * 4 + j, h.c[0] * k, h.c[1] * k, h.c[2] * k);
+    });
+  });
+  pos.needsUpdate = col.needsUpdate = true;
+}
+
+// The wet street: one quad over the road (a faint film all over, standing water in its low spots) and one over the
+// walk (only its puddles), wetness from a puddle noise. Each light's mirror image under the ground is found along the
+// orthographic view line; where it lines up with a pixel, the pixel shows it, smeared down the screen the way wet
+// asphalt stretches a light, wobbling with ripples. No reflection pass, a dozen lights summed per pixel.
+const WET_N = 12;
+const WU = {
+  uLP: { value: Array.from({ length: WET_N }, () => new THREE.Vector4()) },   // xyz, smear across
+  uLS: { value: Array.from({ length: WET_N }, () => new THREE.Vector4()) },   // rgb, smear down
+  uD: { value: new THREE.Vector3() }, uR: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector3() },
+  uSkyT: pipe.comp.uniforms.uSkyTop, uSkyB: pipe.comp.uniforms.uSkyBot, uTime: VB_U.uTime,
+};
+const wetMat = (base) => new THREE.ShaderMaterial({
+  uniforms: { ...WU, uBase: { value: base } },
+  transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+  vertexShader: `varying vec3 vW; varying vec2 vUv;
+    void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform vec4 uLP[${WET_N}], uLS[${WET_N}]; uniform vec3 uD, uR, uU, uSkyT, uSkyB; uniform float uTime, uBase;
+    varying vec3 vW; varying vec2 vUv;
+    float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    void main() {
+      vec2 q = vW.xz;
+      float pn = n(q * 0.85 + 3.7) * 0.62 + n(q * 2.4 + 9.1) * 0.28 + n(q * 7.0) * 0.1;
+      float pud = smoothstep(0.55, 0.59, pn);
+      float edge = smoothstep(0.0, 0.025, vUv.x) * smoothstep(1.0, 0.975, vUv.x) * smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.95, vUv.y);
+      float wet = max(uBase, pud) * edge;
+      float rip = sin(uTime * 1.7 + q.x * 11.0 + q.y * 7.0) + sin(uTime * 2.3 - q.x * 6.0 + q.y * 13.0);
+      vec3 g = vec3(0.0);
+      for (int i = 0; i < ${WET_N}; i++) {
+        vec4 L = uLP[i], S = uLS[i];
+        vec3 v = vec3(L.x, 2.0 * vW.y - L.y, L.z) - vW;   // to the light's mirror image
+        vec3 pp = v - dot(v, uD) * uD;
+        float dx = dot(pp, uR) + rip * 0.008 * (1.0 + 2.0 * pud), dy = dot(pp, uU);
+        g += S.rgb * exp(-dx * dx / (L.w * L.w) - dy * dy / (S.w * S.w));
+      }
+      vec3 sky = mix(uSkyB, uSkyT, 0.6);
+      float a = wet * mix(0.14, 0.42, pud);   // wet asphalt goes darker, standing water darker still, and shows the sky
+      gl_FragColor = vec4(sky * a * 0.6 + g * wet * mix(0.35, 1.0, pud), a);
+    }`,
+});
+const wetQuad = (x0, x1, z0, z1, y, base) => {
+  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+  return fx(new THREE.Mesh(g, wetMat(base)));
+};
+wetQuad(-W + 0.05, W - 0.05, ZW1 + 0.02, W - 0.05, -0.183, 1);   // the road
+wetQuad(-W + 0.05, W - 0.05, SZ1 + 0.05, ZW1 - 0.17, 0.017, 0);   // the walk
+function wetList(own) {   // the lights the street mirrors: [x, y, z, across, down, colour, group]
+  const L = [[(OPEN0 + OPEN1) / 2, 1.3, SZ1 - 0.2, 0.9, 0.55, WARM_L.map((c) => c * 0.9), 'shop']];   // the open front
+  if (own.has('awning')) for (const x of [OPEN0 + 0.4, (OPEN0 + OPEN1) / 2, OPEN1 - 0.4]) L.push([x, 2.35, 2.35, 0.2, 0.5, WARM_W.map((c) => c * 0.8), 'shop']);
+  L.push([-2.85, 1.05, 1.72, 0.32, 0.6, COLD_L.map((c) => c * 0.8), 'city']);
+  for (const x of [-1.6, 0.6, 2.1, 5.0]) L.push([x, 0.63, ZW1 - 0.35, 0.05, 0.22, CYAN_L.map((c) => c * 1.4), 'city']);
+  for (const y of [1.6, 3.2]) L.push([-6.0, y, 3.2, 0.06, 0.45, COLD_L, 'city']);
+  return L.slice(0, WET_N);
+}
+let wets = wetList(own);
+function wetFrame(n) {
+  WU.uD.value.copy(_cd); WU.uR.value.copy(_cr); WU.uU.value.copy(_cu);
+  for (let i = 0; i < WET_N; i++) {
+    const w = wets[i], P = WU.uLP.value[i], S = WU.uLS.value[i];
+    if (!w) { S.set(0, 0, 0, 1); continue; }
+    const k = lightK(w[6], n);
+    P.set(w[0], w[1], w[2], w[3]); S.set(w[5][0] * k, w[5][1] * k, w[5][2] * k, w[4]);
+  }
+}
 
 // ---- 2026-12-09 life: what moves while nothing is being bought ----------------------------------------------------
 // Shabby, it is unsteady: the bare bulbs swing and stutter, dust hangs in their light, the dead cable spits sparks (and
@@ -1730,7 +1916,10 @@ const CAST_H = 1.4;   // the model is 1.2 m: a 1.68 m chibi (big head, short leg
 const FACE_CELL = [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]];   // glTF UVs run top-down
 const cast = [];
 const castShow = { counter: !EMBED, sit: !EMBED };
-if (q.get('cast') !== '0') new GLTFLoader().load('assets/models/characters/TallGirlC.glb', (g) => {
+// 2026-12-09: Xiaoxing v2 (design/characters/xiaoxing_v2: c01 art-toy style, Y2K track jacket; tools/cast/build_cast_v2.py)
+// keeps Meshy's rendered texture and a baked face (no expression sheet yet); ?cast=pilot shows the flat-painted pilot.
+const CAST_SRC = q.get('cast') === 'pilot' ? 'TallGirlC.glb' : 'Xiaoxing.glb';
+if (q.get('cast') !== '0') new GLTFLoader().load(`assets/models/characters/${CAST_SRC}`, (g) => {
   const put = (clip, x, y, z, ry, opt = {}) => {
     const o = SkeletonUtils.clone(g.scene); o.scale.setScalar(CAST_H); o.position.set(x, y, z); o.rotation.y = ry;
     let face = null;
@@ -1889,13 +2078,16 @@ const WARM = [1.75, 1.15, 0.6], POOLS = [
 ];
 const SHOP_POOLS = [0, 1, 2, 5];   // these come up as the shutter rolls
 const poolK = [1, 1, 1, 1, 1, 1];   // the bare bulbs' stutter reaches their pools (0: the counter bulb, 1: the back room's)
-function pools(k) { setLightPools(POOLS.map((p, i) => (SHOP_POOLS.includes(i) ? [...p.slice(0, 4), p[4].map((c) => c * k * poolK[i])] : p))); }
+function pools(k) { poolLevel = k; setLightPools(POOLS.map((p, i) => (SHOP_POOLS.includes(i) ? [...p.slice(0, 4), p[4].map((c) => c * k * poolK[i])] : p))); }
 
 // ---- times of day (the street trial's numbers: vtower/index.html)
 const TIMES = {
   day:   { night: 0, t: { sun: [1.22, 1.12, 0.98], shade: [0.47, 0.54, 0.66], skyc: [0.62, 0.74, 0.84], top: '#9fc9de', bot: '#eef3ee' } },
-  dusk:  { night: 0.5, t: { sun: [1.25, 0.82, 0.55], shade: [0.40, 0.40, 0.58], skyc: [0.75, 0.62, 0.66], top: '#8fa3c9', bot: '#f6c9a8' } },
-  night: { night: 1, t: { sun: [0.32, 0.38, 0.62], shade: [0.16, 0.19, 0.30], skyc: [0.20, 0.25, 0.42], top: '#16203d', bot: '#3a4670' } },
+  // 2026-12-09 warm inside, cool outside (ref: the dusk konbini, BV1g5Ji6MEnC): dusk is the blue hour just after the
+  // sun has gone, a low peach rim on what faces west and everything else lavender-blue, so the shop's light is the
+  // one warm thing in the street; night leans indigo
+  dusk:  { night: 0.62, t: { sun: [1.02, 0.7, 0.6], shade: [0.29, 0.32, 0.53], skyc: [0.44, 0.49, 0.74], top: '#46578f', bot: '#efb79f' } },
+  night: { night: 1, t: { sun: [0.3, 0.35, 0.62], shade: [0.14, 0.17, 0.31], skyc: [0.19, 0.23, 0.44], top: '#141c3b', bot: '#38436e' } },
 };
 const PIXT = {
   day:   { sun: [1.18, 1.10, 1.0], shade: [0.58, 0.54, 0.76], skyc: [0.66, 0.66, 0.82], top: '#E4E1EC', bot: '#F1EFF4' },
@@ -1905,7 +2097,7 @@ const PIXT = {
 // the sun comes from the front-left (behind the camera's left shoulder) so the open room is lit, not in its own shade
 const AIR = {
   day:   { dir: [-0.3, 0.8, 0.55], den: 0.006, hf: 0.10, sun: 1.0, amb: 0.3, lamp: 0, haze: [0.86, 0.92, 0.98], lift: [0.04, 0.05, 0.055], gain: [1.02, 1.0, 0.97], con: 0.08, vig: 0.12 },
-  dusk:  { dir: [-0.8, 0.32, 0.5], den: 0.014, hf: 0.07, sun: 2.4, amb: 0.12, lamp: 0.6, haze: [0.95, 0.78, 0.82], lift: [0.05, 0.03, 0.065], gain: [1.08, 0.97, 0.86], con: 0.16, vig: 0.24 },
+  dusk:  { dir: [-0.8, 0.32, 0.5], den: 0.014, hf: 0.07, sun: 1.6, amb: 0.2, lamp: 0.85, haze: [0.66, 0.68, 0.94], lift: [0.03, 0.03, 0.07], gain: [1.02, 0.98, 0.97], con: 0.16, vig: 0.26 },
   night: { dir: [-0.4, 0.8, 0.45], den: 0.014, hf: 0.14, sun: 0.3, amb: 0.25, lamp: 1, haze: [0.55, 0.62, 0.95], lift: [0.012, 0.016, 0.04], gain: [1.06, 1.0, 0.92], con: 0.14, vig: 0.34 },
 };
 const hourT = (h) => (h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night');
@@ -2103,7 +2295,7 @@ function frame(now) {
   const ctr = V(...o.t).add(pan);   // turning spins round what the screen centre looks at
   cam.position.copy(ctr).addScaledVector(dir, 200); cam.lookAt(ctr);
   pipe.focus.copy(ctr);
-  castFrame(dt, sec); guestFrame(dt, sec); puffFrame(dt); lifeFrame(dt, sec, P);
+  castFrame(dt, sec); guestFrame(dt, sec); puffFrame(dt); lifeFrame(dt, sec, P); spillFrame();
   pipe.render(CENTRE);
   hud.innerHTML = `飲料店 · 店面盆景 v3<br><b>${shop.tris | 0}</b> 三角形 · <b>4</b> mesh · 建模 <b>${buildMs.toFixed(0)}</b> ms`;
   requestAnimationFrame(frame);

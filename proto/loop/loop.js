@@ -19,7 +19,7 @@ const CUT = 'design/ui-explore/v2/kit/cut/';
 // Half-awake guests: a missed dose let something through, but they can't name a drink, only a feeling. Each one's
 // words carry a clue for every choice on the receipt. When they wake they see their own colour first.
 const FEELERS = [
-  { id: 'c', img: 'tall_girl_c', she: '她', name: '小星', code: 'R-01', col: 'sky', word: ['SKY', 'BLUE'], zh: '天空藍', cast: true,
+  { id: 'c', img: 'tall_girl_c', she: '她', name: '小星', code: 'R-01', col: 'cherry', word: ['CHER', 'RY'], zh: '櫻桃紅', cast: true,
     say: '很苦，但最後有一點點甜。\n像夏天外婆家院子裡的井水，冰冰涼涼的。',
     truth: { kind: 'matcha', strength: '濃', sweet: '微糖', ice: '正常冰' }, wake: '……這是，\n味道？' },
   { id: 'a', img: 'tall_girl_a', she: '她', name: '薰', code: 'R-02', col: 'lavender', word: ['LAVEN', 'DER'], zh: '薰衣草紫',
