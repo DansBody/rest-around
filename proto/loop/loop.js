@@ -8,6 +8,7 @@
 // what they know and only take routine orders; the inspector now and then wants Order's standard drink.
 // State is kept in localStorage 'refillit.loopProto'; ?reset clears it. window.__loop for scripted runs.
 import { makeNav } from './nav.js';
+import * as fx from './fx.js';   // transitions only: it animates around the hidden / class flips made here
 const $ = (s, r = document) => r.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -67,7 +68,7 @@ const FIX = [
 // ---------------------------------------------------------------- state
 const KEY = 'refillit.loopProto';
 if (q.has('reset')) localStorage.removeItem(KEY);
-const st = Object.assign({ won: 0, sus: 40, served: 0, no: 0, regs: [], sinceInsp: 0, lastFeel: -9, feelTries: {}, decor: [], sold: {}, best: {}, byRegs: {} }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const st = Object.assign({ won: 0, sus: 40, served: 0, no: 0, regs: [], sinceInsp: 0, lastFeel: -9, feelTries: {}, decor: [], sold: {}, best: {}, byRegs: {}, xp: 0, lv: 1, vouchers: 0, day: null }, JSON.parse(localStorage.getItem(KEY) || '{}'));
 const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 // what the menu page shows: cups sold per drink (yours and the regulars'), and the best hand-made grade
 const GRADES = ['S', 'A', 'B', 'C', 'D'];
@@ -79,6 +80,90 @@ function sold(kind, grade, byReg) {
 const queue = [];   // { no, type: 'feel'|'named'|'std', f (feeler), g (named guest), order, by (regular code), t, dur }
 let making = null, opened = false, clock = 0, nextArrive = 2.5, nextPatrol = 120, patrolT = 0;
 
+// ---------------------------------------------------------------- YOU (level) and 今日 (today's goals)
+// XP comes from the work itself: cups you make (more for a good grade), the regulars' cups, the inspector's drink,
+// an awakening, a renovation, a claimed goal. A level asks a little more each time. Levels unlock nothing yet.
+// Today's five goals follow the loop's own verbs and reset at local midnight (wall-clock days, like the main game).
+// Each claim pays a 研習券 (study voucher: drink upgrades will cost them, not built yet) + XP; all five, a bonus bag.
+const XP = { make: 10, grade: { S: 10, A: 6, B: 3 }, reg: 3, std: 5, wake: 60, fix: 25, goal: 20 };
+const lvNeed = (lv) => 60 + 40 * (lv - 1);
+const GOALS = [
+  { id: 'make', nm: '親手做 3 杯飲料', n: 3 },
+  { id: 'grade', nm: '做出一杯 A 以上', n: 1 },
+  { id: 'feel', nm: '接一張感覺訂單', n: 1 },
+  { id: 'insp', nm: '做一杯巡檢的標準飲料', n: 1 },
+  { id: 'earn', nm: '今天賺 ₩ 20,000', n: 20000, money: true },
+];
+const ALL_BONUS = { vouchers: 2, won: 3000 };
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function today() {
+  if (!st.day || st.day.date !== dayKey()) st.day = { date: dayKey(), p: {}, got: [], all: false };
+  return st.day;
+}
+const track = (id, n = 1) => { const d = today(); d.p[id] = (d.p[id] || 0) + n; };
+const done = (g) => (today().p[g.id] || 0) >= g.n;
+function gain(xp) {
+  st.xp += xp; let up = false;
+  while (st.xp >= lvNeed(st.lv)) { st.xp -= lvNeed(st.lv); st.lv++; up = true; }
+  if (up) setTimeout(() => {
+    const me = $('#me'); me.classList.remove('up'); void me.offsetWidth; me.classList.add('up');
+    toast(`升級 <b>LV ${String(st.lv).padStart(2, '0')}</b>`, 2200); ping(1320, 0.12, 0.1); setTimeout(() => ping(1980, 0.2, 0.1), 120);
+  }, 1300);
+}
+function renderMe() {
+  $('#me-lv').textContent = `LV ${String(st.lv).padStart(2, '0')}`;
+  $('#me-ring').setAttribute('stroke-dasharray', `${(194.8 * st.xp / lvNeed(st.lv)).toFixed(1)} 200`);
+  const d = today(), n = GOALS.filter(done).length;
+  $('#td-n').textContent = `${n}/${GOALS.length}`;
+  const can = GOALS.some((g) => done(g) && !d.got.includes(g.id)) || (d.got.length === GOALS.length && !d.all);
+  $('#today').classList.toggle('can', can);
+}
+function untilMidnight() {
+  const now = new Date(), m = new Date(now); m.setHours(24, 0, 0, 0);
+  const min = Math.ceil((m - now) / 60000);
+  return min >= 60 ? `還有 ${Math.floor(min / 60)} 小時 ${min % 60} 分` : `還有 ${min} 分`;
+}
+const STAMP = 'design/ui-explore/v2/kit/cut/ui_stamp.png';
+function openToday() {
+  if (making) return;
+  const d = today(), n = GOALS.filter(done).length;
+  $('#td-n2').textContent = `${n}/${GOALS.length}`;
+  $('#td-left').textContent = untilMidnight();
+  $('#td-list').innerHTML = GOALS.map((g) => {
+    const v = Math.min(g.n, d.p[g.id] || 0), got = d.got.includes(g.id), ok = v >= g.n;
+    const pg = g.money ? `${won(v)} / ${won(g.n)}` : `${v} / ${g.n}`;
+    return `<li class="${got ? 'got' : ok ? 'can' : ''}" data-id="${g.id}"><span class="nm">${g.nm}</span>
+      <span class="pg"><i style="--p:${Math.round((v / g.n) * 100)}%"></i>${pg}</span>
+      <button data-id="${g.id}" ${ok && !got ? '' : 'disabled'}>${ok ? '<b>領取</b>' : ''}研習券 ×1</button>
+      ${got ? `<img class="stamp" src="${STAMP}" alt="">` : ''}</li>`;
+  }).join('');
+  const all = $('#td-all');
+  all.className = `all ${d.all ? 'got' : d.got.length === GOALS.length ? 'can' : ''}`;
+  $('#td-allgo').disabled = !(d.got.length === GOALS.length && !d.all);
+  $('#td-v').textContent = st.vouchers;
+  $('#todayl').hidden = false;
+}
+$('#today').addEventListener('click', () => { ping(1560, 0.06, 0.05); openToday(); });
+$('#td-go').addEventListener('click', () => { $('#todayl').hidden = true; });
+$('#td-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return;
+  const d = today(), g = GOALS.find((x) => x.id === b.dataset.id);
+  if (!g || !done(g) || d.got.includes(g.id)) return;
+  d.got.push(g.id); st.vouchers++; gain(XP.goal); save();
+  ping(990, 0.08, 0.1); setTimeout(() => ping(1480, 0.14, 0.1), 90);
+  openToday(); renderMe();
+});
+$('#td-allgo').addEventListener('click', () => {
+  const d = today(); if (d.all || d.got.length !== GOALS.length) return;
+  d.all = true; st.vouchers += ALL_BONUS.vouchers; st.won += ALL_BONUS.won; save();
+  bumpMoney(); ping(880, 0.2, 0.1); setTimeout(() => ping(1320, 0.3, 0.1), 160);
+  toast(`今日全部完成 <b>研習券 +${ALL_BONUS.vouchers} · +${won(ALL_BONUS.won)}</b>`, 2400);
+  openToday(); render();
+});
+$('#me').addEventListener('click', () => {
+  toast(`LV ${String(st.lv).padStart(2, '0')} · 再 <b>${lvNeed(st.lv) - st.xp} XP</b> 升級 · 研習券 ${st.vouchers} 張`, 2400);
+});
+
 // ---------------------------------------------------------------- the two frames
 const shopF = $('#shop'), makeF = $('#matcha');
 const ready = { shop: false, matcha: false };
@@ -88,6 +173,7 @@ addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.type === 'ready') { ready[m.who] = true; tapReady(); if (m.who === 'shop') syncShop(); }
   else if (m.type === 'served') served(m);
+  else if (m.type === 'guest') { const it = queue.find((x) => x.no === m.no); if (it && !it.by) begin(it); }   // tapped in the shop
 });
 // a frame can finish loading before this module runs and miss its own 'ready' post: look for it (same origin) too
 function pollReady() {
@@ -108,7 +194,10 @@ function syncShop() {
   toShop({ cmd: 'awake', n: st.regs.length });
   const c = st.regs.includes('c'), atCounter = queue.some((x) => x.by === 'R-01');
   toShop({ cmd: 'cast', show: { sit: c && !atCounter, counter: c && atCounter } });
+  syncGuests();
 }
+// the queue as people at the window: the shop walks them in and out (proto/shop guests)
+const syncGuests = () => toShop({ cmd: 'guests', list: queue.map((x) => ({ no: x.no, type: x.type })) });
 
 // ---------------------------------------------------------------- little sounds (the parent's own, for the shop side)
 let ac = null;
@@ -151,7 +240,7 @@ function arrive(type) {
     it = { no, type: 'named', g, order: randomOrder(Math.random() < 0.45 ? 'berry' : 'matcha') };
   }
   it.t = clock; it.fresh = true;
-  queue.push(it); save(); render(); ping(type === 'std' ? 520 : 1560, 0.1, 0.07);
+  queue.push(it); save(); render(); syncGuests(); ping(type === 'std' ? 520 : 1560, 0.1, 0.07);
   if (type === 'std') toast('秩序的巡檢機器人進店了');
 }
 function pickArrival() {
@@ -168,7 +257,7 @@ function regsWork(dt) {
     it.prog = Math.min(1, it.prog + dt / it.dur);
     if (it.prog >= 1) {
       const pay = Math.round(PRICE[it.order.kind] * 0.9);
-      st.won += pay; st.served++; st.sinceInsp++; sold(it.order.kind, null, true);
+      st.won += pay; st.served++; st.sinceInsp++; sold(it.order.kind, null, true); track('earn', pay); gain(XP.reg);
       leave(it); toast(`${it.by} 做好了 #${String(it.no).padStart(2, '0')} ${DRINK[it.order.kind]} <b>+${won(pay)}</b>`);
       bumpMoney(); save(); syncShop();
     }
@@ -186,7 +275,7 @@ function regsWork(dt) {
 }
 function leave(it) {
   const i = queue.indexOf(it); if (i >= 0) queue.splice(i, 1);
-  render();
+  render(); syncGuests();
 }
 
 // ---------------------------------------------------------------- the shop's own patrol (a drone down the street)
@@ -240,11 +329,10 @@ function render() {
   // the lid
   const mb = $('#makebtn');
   mb.classList.toggle('idle', !b); mb.classList.toggle('pulse', !!b && b.type === 'feel'); mb.classList.toggle('hot', !!b && b.type === 'std');
-  $('#makesub').textContent = !b ? '等客人上門…' : b.type === 'feel' ? `#${String(b.no).padStart(2, '0')} 只有你能喚醒${b.f.she}`
-    : b.type === 'std' ? '巡檢 · 標準飲料' : `#${String(b.no).padStart(2, '0')} ${DRINK[b.order.kind]}`;
   // header
   $('#tag').textContent = `抹茶巷 5-07 · AWAKE ${st.regs.length}`;
   $('#money').innerHTML = `<small>WON</small>${won(st.won)}`;
+  renderMe();
   const pips = Math.ceil(st.sus / 20);
   $('#sus span').innerHTML = '<i class="on"></i>'.repeat(pips) + '<i></i>'.repeat(5 - pips);
   $('#sus').classList.toggle('hot', pips >= 4);
@@ -310,6 +398,7 @@ const nav = makeNav({
   onTab: (i, what) => {
     if (i < 0) { toast(`還沒開放 · ${what}`); return; }
     const home = i === 0;
+    fx.tab(i, what);   // the milk splash: keeps what is on screen until it is covered, then swaps
     document.body.classList.toggle('tab', !home);
     const menu = what === 'menu';
     $('#menuv').hidden = !menu; $('#tabview').hidden = home || menu;
@@ -319,7 +408,7 @@ const nav = makeNav({
     if (!home && !menu) {
       const f = $('#tabf');
       f.onload = () => { try { f.contentDocument.head.insertAdjacentHTML('beforeend', '<style>.nav{display:none!important}</style>'); } catch { /* not loaded */ } };
-      f.src = `design/ui-explore/v2/kit/tabs.html?s=${what}`;
+      fx.tabSrc(f, `design/ui-explore/v2/kit/tabs.html?s=${what}`);
     }
     ping(home ? 520 : 760, 0.08, 0.06);
   },
@@ -344,7 +433,7 @@ $('#fx-go').addEventListener('click', () => { $('#fix').hidden = true; });
 $('#fx-list').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-id]'); if (!b || b.disabled) return;
   const it = FIX.find(([id]) => id === b.dataset.id); if (!it || st.won < it[3]) return;
-  st.won -= it[3]; st.decor.push(it[0]); save();
+  st.won -= it[3]; st.decor.push(it[0]); gain(XP.fix); save();
   $('#fix').hidden = true;
   toShop({ cmd: 'decor', own: st.decor, focus: it[0] });
   bumpMoney(); ping(660, 0.18, 0.1); setTimeout(() => ping(990, 0.25, 0.1), 900);
@@ -421,15 +510,17 @@ function served(m) {
   if (m.sus != null) st.sus = m.sus;
   closeMake();
   st.served++;
+  track('make'); gain(XP.make + (XP.grade[m.grade] || 0));
+  if (m.grade === 'S' || m.grade === 'A') track('grade');
   if (it.type === 'std') {
-    st.sinceInsp = 0; st.won += PRICE.std; sold('std');
+    st.sinceInsp = 0; st.won += PRICE.std; sold('std'); track('insp'); track('earn', PRICE.std); gain(XP.std);
     toast(`巡檢 ${({ PASS: '通過', WARN: '警告', FLAG: '記一筆' })[m.verdict] || ''} <b>+${won(PRICE.std)}</b>`);
   } else if (it.type === 'named') {
     st.sinceInsp++;
-    const pay = PRICE[it.order.kind] + (TIP[m.grade] || 0); st.won += pay; sold(it.order.kind, m.grade);
+    const pay = PRICE[it.order.kind] + (TIP[m.grade] || 0); st.won += pay; sold(it.order.kind, m.grade); track('earn', pay);
     toast(`#${String(it.no).padStart(2, '0')} ${m.grade} <b>+${won(pay)}</b>${TIP[m.grade] ? ' · 含小費' : ''}`);
   } else {
-    st.sinceInsp++; sold(it.guess.kind, m.grade);
+    st.sinceInsp++; sold(it.guess.kind, m.grade); track('feel');
     leave(it); save(); bumpMoney();
     setTimeout(() => wake(it, m), 520);
     return;
@@ -491,7 +582,7 @@ function cutIn(f) {
 $('#ct-go').addEventListener('click', () => {
   const f = FEELERS.find((x) => x.id === $('#cut').dataset.id);
   $('#cut').hidden = true;
-  st.regs.push(f.id); st.lastFeel = st.served; st.sus = Math.min(100, st.sus + 10); save();
+  st.regs.push(f.id); st.lastFeel = st.served; st.sus = Math.min(100, st.sus + 10); gain(XP.wake); save();
   const L = $('#card');
   L.style.setProperty('--guest', `var(--${f.col})`);
   $('#cd-code').textContent = f.code; $('.head', L).src = `${CUT}${f.img}_head.png`;
@@ -527,4 +618,4 @@ function frame(now) {
 render();
 requestAnimationFrame(frame);
 addEventListener('resize', render);
-window.__loop = { st, queue, arrive, begin, served, get making() { return making; }, render, FEELERS, FIX, openFix, renderMenu, toShop, toMake };
+window.__loop = { st, queue, arrive, begin, served, get making() { return making; }, render, FEELERS, FIX, openFix, renderMenu, openToday, GOALS, toShop, toMake };

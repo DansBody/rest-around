@@ -18,6 +18,12 @@
 <iframe id="shop" src="proto/shop/index.html?embed=1" title="店面"></iframe>
 
 <div id="hud" class="ui">
+  <!-- YOU: a pin badge (the player is hands only, no face), the XP ring round it, the level tag under it -->
+  <button class="me" id="me" title="你的等級"><img class="pinb" src="design/ui-explore/v2/kit/cut/ui_pin.png" alt=""><b class="cond">YOU</b>
+    <svg viewBox="0 0 68 68"><circle cx="34" cy="34" r="31" fill="none" stroke="var(--ink)" stroke-width="7" opacity=".18"/><circle id="me-ring" cx="34" cy="34" r="31" fill="none" stroke="var(--matcha)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 200" transform="rotate(-90 34 34)"/></svg>
+    <span class="lv cond" id="me-lv">LV 01</span></button>
+  <!-- 今日: today's goals, a die-cut sticker; the coral dot = a reward to claim -->
+  <button class="today" id="today" title="今日目標"><img src="design/ui-explore/v2/kit/cut/ui_today.png" alt=""><span><small>今日</small><b class="cond" id="td-n">0/5</b></span><i></i></button>
   <div class="logo">
     <svg class="brush" viewBox="0 0 260 60"><path d="M6 38c40-16 90-24 150-22 30 1 60 6 96 4-30 10-70 16-110 18-50 2-90 6-136 12z" fill="var(--matcha)"/></svg>
     <div class="w cond">REFILLIT</div>
@@ -31,8 +37,8 @@
 <div id="regs" class="ui"></div>
 
 <button id="makebtn" class="ui">
-  <svg class="lid" viewBox="0 0 236 178"><path d="M14 40c0-22 20-30 40-30h130c22 0 40 8 40 30v14H14z" fill="var(--ink)"/><path d="M6 54h226v70c0 8-6 10-12 10h-60c-6 0-8 4-8 10v16c0 7-4 10-9 10s-9-3-9-10v-8c0-6-3-8-8-8H74c-5 0-7 4-7 10v24c0 7-4 10-9 10s-9-3-9-10v-26c0-6-3-8-8-8H18c-8 0-12-4-12-12z" fill="var(--matcha)" stroke="var(--ink)" stroke-width="4"/><rect x="86" y="0" width="18" height="26" rx="4" fill="var(--ink)"/></svg>
-  <span class="lbl cond">MAKE</span><span class="sub" id="makesub">等客人上門…</span>
+  <img class="lid" src="design/ui-explore/v2/kit/cut/ui_make.png" alt=""><img class="lid hot" src="design/ui-explore/v2/kit/cut/ui_make_hot.png" alt="">
+  <span class="lbl cond">MAKE</span>
 </button>
 
 <button id="fixbtn" class="ui"><svg viewBox="0 0 40 40"><path d="M8 32l14-14M20 8l8-2 6 6-2 8-6-6z" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="cond">FIX</b><span>裝修</span><i></i></button>
@@ -73,8 +79,8 @@
   <div class="ticket"><div class="paper" id="rd-rows"></div></div>
   <div class="note"><span class="tiny cond">猜錯也能做</span>只是喚醒會弱一點</div>
   <button class="lidbtn" id="rd-go">
-    <svg class="lid" viewBox="0 0 236 178"><path d="M14 40c0-22 20-30 40-30h130c22 0 40 8 40 30v14H14z" fill="var(--ink)"/><path d="M6 54h226v70c0 8-6 10-12 10h-60c-6 0-8 4-8 10v16c0 7-4 10-9 10s-9-3-9-10v-8c0-6-3-8-8-8H74c-5 0-7 4-7 10v24c0 7-4 10-9 10s-9-3-9-10v-26c0-6-3-8-8-8H18c-8 0-12-4-12-12z" fill="var(--matcha)" stroke="var(--ink)" stroke-width="4"/><rect x="86" y="0" width="18" height="26" rx="4" fill="var(--ink)"/></svg>
-    <span class="lbl cond">MAKE</span><span class="sub">猜好了就開始</span>
+    <img class="lid" src="design/ui-explore/v2/kit/cut/ui_make.png" alt=""><img class="lid hot" src="design/ui-explore/v2/kit/cut/ui_make_hot.png" alt="">
+    <span class="lbl cond">MAKE</span>
   </button>
   <button class="back" id="rd-back">‹ 先等等</button>
 </section>
@@ -124,6 +130,19 @@
     <ul id="fx-list"></ul>
   </div>
   <button class="go" id="fx-go"><span class="cond">BACK</span><span>回店裡 →</span></button>
+</section>
+
+<!-- today's goals: reset at local midnight; each pays a 研習券 (study voucher, for drink upgrades later) + XP -->
+<section id="todayl" class="layer" hidden>
+  <div class="sheet">
+    <img class="clip" src="design/ui-explore/v2/kit/cut/ui_clip.png" alt="">
+    <div class="band cond"><span>TODAY</span><span id="td-n2">0/5</span></div>
+    <div class="sub"><b>今日目標</b> · 每天 00:00 重置 <span class="have" id="td-left"></span></div>
+    <ul id="td-list"></ul>
+    <div class="all" id="td-all"><img src="design/ui-explore/v2/kit/cut/ui_bag.png" alt=""><span><b>五項全部完成</b><small>研習券 +2 · ₩ 3,000</small></span><button id="td-allgo">領取</button></div>
+    <div class="vou"><img src="design/ui-explore/v2/kit/cut/ui_ticket.png" alt=""><span>研習券 <b class="cond" id="td-v">0</b> 張<small>之後用來升級菜單上的飲品（還沒開放）</small></span></div>
+  </div>
+  <button class="go" id="td-go"><span class="cond">BACK</span><span>回店裡 →</span></button>
 </section>
 
 <div id="tap" class="layer"><div><b class="cond">REFILLIT</b><span>點一下，拉開鐵捲門</span><small id="tap-sub"></small></div></div>

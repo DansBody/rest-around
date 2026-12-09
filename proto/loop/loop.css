@@ -22,7 +22,7 @@ body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, b
 
 /* ---------------------------------------------------------------- header */
 #hud { left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); height: 110px; pointer-events: none; }
-.logo { position: absolute; left: 16px; top: 6px; transform: rotate(-6deg); }
+.logo { position: absolute; left: 80px; top: 6px; transform: rotate(-6deg); }
 .logo .brush { position: absolute; left: -14px; top: 14px; width: 190px; z-index: -1; }
 .logo .w { font-size: 50px; }
 .logo .tag { display: inline-block; margin-top: 2px; background: var(--ink); color: var(--foam); font-size: var(--fs-caption); padding: 4px 8px; letter-spacing: .1em; transform: rotate(3deg); }
@@ -37,7 +37,7 @@ body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, b
 .sus.hot i.on { background: var(--coral); box-shadow: var(--glow-coral); }
 
 /* ---------------------------------------------------------------- the queue: guests as stickers with POS cups */
-#queue { left: 4px; right: 4px; top: calc(max(8px, env(safe-area-inset-top)) + 104px); height: 150px; pointer-events: none; }
+#queue { left: 4px; right: 84px; top: calc(max(8px, env(safe-area-inset-top)) + 104px); height: 150px; pointer-events: none; }
 .q { position: absolute; width: 128px; pointer-events: auto; cursor: pointer; transition: left .35s, top .35s, transform .35s, opacity .3s; }
 .q.in { animation: qin .45s cubic-bezier(.2,1.6,.4,1); }
 @keyframes qin { from { opacity: 0; transform: translateY(-30px) rotate(-20deg) scale(.6); } }
@@ -72,13 +72,15 @@ body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, b
 .reg .pin { width: 16px; height: 16px; }
 
 /* ---------------------------------------------------------------- the MAKE lid: always points at the most valuable thing */
-#makebtn, .lidbtn { position: fixed; right: -6px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px); width: 214px; height: 160px; transform: rotate(-7deg); z-index: 12; text-align: left; }
-#makebtn .lid, .lidbtn .lid { position: absolute; inset: 0; width: 100%; height: 100%; }
-#makebtn .lbl, .lidbtn .lbl { position: absolute; left: 26px; top: 50px; font-size: var(--fs-hero); z-index: 2; }
-#makebtn .sub, .lidbtn .sub { position: absolute; left: 30px; top: 116px; width: 170px; font-size: var(--fs-caption); font-weight: 900; letter-spacing: .04em; z-index: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#makebtn, .lidbtn { position: fixed; right: -8px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px); width: 240px; height: 162px; transform: rotate(-7deg); z-index: 12; text-align: left; }
+/* the lid is a gpt-image photo sticker (kit/props/make_sticker.png → kit/make_ui_cuts.py); the words stay live on it */
+#makebtn .lid, .lidbtn .lid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(1px 4px 3px rgba(0,0,0,.35)); }
+#makebtn .lid.hot, .lidbtn .lid.hot { display: none; }
+#makebtn.hot .lid { display: none; }
+#makebtn.hot .lid.hot { display: block; }
+#makebtn .lbl, .lidbtn .lbl { position: absolute; left: 0; right: 14px; top: 72px; text-align: center; font-size: 64px; z-index: 2; }   /* no caption: the word alone, centred on the green */
 #makebtn:active, .lidbtn:active { transform: rotate(-7deg) translateY(3px); }
 #makebtn.idle { filter: grayscale(.8) opacity(.75); }
-#makebtn.hot .lid path:nth-child(2) { fill: var(--coral); }
 #makebtn.pulse { animation: lidpulse 1.6s ease-in-out infinite; }
 @keyframes lidpulse { 50% { transform: rotate(-7deg) translateY(-5px); } }
 
@@ -107,7 +109,12 @@ body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, b
 #tap b { display: block; font-size: 92px; color: var(--foam); -webkit-text-stroke: var(--echo-line) var(--ink); paint-order: stroke fill; text-shadow: var(--echo); transform: rotate(-6deg); }
 #tap span { display: inline-block; margin-top: 18px; background: var(--ink); padding: 8px 16px; font-weight: 900; font-size: var(--fs-label); letter-spacing: .12em; transform: rotate(2deg); }
 #tap small { display: block; margin-top: 12px; font-size: var(--fs-caption); color: var(--oat); text-shadow: 0 1px 3px #000; }
-#tap.off { opacity: 0; pointer-events: none; transition: opacity .5s; }
+/* the opening: the dark scrim rolls up like the shutter (its bottom bar rises with it), the title flies off first */
+#tap { overflow: visible; transition: transform .42s cubic-bezier(.6,0,.25,1) .06s; }
+#tap::after { content: ""; position: absolute; left: 0; right: 0; bottom: -14px; height: 14px; background: repeating-linear-gradient(0deg, var(--ink) 0 3px, #4a4038 3px 5px); }
+#tap div { transition: transform .26s cubic-bezier(.55,0,.9,.4), opacity .26s; }
+#tap.off { pointer-events: none; transform: translateY(calc(-100% - 16px)); }
+#tap.off div { transform: translateY(-90px) rotate(-5deg) scale(1.08); opacity: 0; }
 
 /* read: a feeling order */
 #read { background: rgba(236,231,222,.92); backdrop-filter: blur(4px) grayscale(.6); }
@@ -223,7 +230,8 @@ body.making #nav { visibility: hidden; }
 #tabview[hidden] { display: none; }
 #tabview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #tabview .pv { position: absolute; left: 50%; top: max(6px, env(safe-area-inset-top)); transform: translateX(-50%); font-size: var(--fs-micro); padding: 2px 8px; border-radius: 4px; white-space: nowrap; opacity: .85; }
-body.tab #hud, body.tab #queue, body.tab #regs, body.tab #makebtn, body.tab #fixbtn, body.tab #patrolbar, body.tab #dev, body.tab #tap { visibility: hidden; }
+/* body.tabv = body.tab as drawn: fx.js flips it when the milk wipe covers the screen, not when the tab is tapped */
+body.tabv #hud, body.tabv #queue, body.tabv #regs, body.tabv #makebtn, body.tabv #fixbtn, body.tabv #patrolbar, body.tabv #dev, body.tabv #tap { visibility: hidden; }
 
 /* renovating */
 #fixbtn { right: 14px; top: calc(max(8px, env(safe-area-inset-top)) + 262px); display: flex; align-items: center; gap: 4px; background: var(--kraft); border: var(--line) solid var(--ink);
@@ -252,7 +260,7 @@ body.making #fixbtn { visibility: hidden; }
 #fix li.done .nm, #fix li.done .ln { color: var(--roast-l); }
 #fix li.done button { background: none; border-color: var(--matcha-d); color: var(--matcha-d); transform: rotate(-6deg); box-shadow: none; }
 #fix li.next { background: linear-gradient(90deg, var(--tint-matcha), transparent); }
-#dev { left: auto; right: 14px; bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 312px); z-index: 50; opacity: .35; }
+#dev { left: auto; right: 14px; bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 312px); z-index: 30; opacity: .35; }
 #dev button { font-size: var(--fs-micro); color: var(--foam); background: var(--ink); padding: 2px 6px; border-radius: 4px; }
 body.making #dev { display: none; }
 
@@ -310,3 +318,88 @@ body.making #dev { display: none; }
 #menuv .card.new b { display: block; font-size: var(--fs-hero); }
 #menuv .std { position: relative; margin: 34px 4px 0; padding: 10px 12px; border-radius: 6px; transform: rotate(-1.5deg); font-size: var(--fs-caption); line-height: 1.5; }
 #menuv .std b { font-size: var(--fs-body); }
+
+/* ---------------------------------------------------------------- YOU (level) + 今日 (today's goals) */
+#hud .me, #hud .today { pointer-events: auto; }
+.me { position: absolute; left: 14px; top: 10px; width: 58px; height: 58px; display: grid; place-items: center; }
+.me .pinb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(1px 3px 2px rgba(0,0,0,.35)); }
+.me b { position: relative; font-size: var(--fs-title); }
+.me svg { position: absolute; inset: -8px; width: 74px; height: 74px; pointer-events: none; }
+.me svg circle:last-child { transition: stroke-dasharray .6s cubic-bezier(.2,1.2,.4,1); }
+.me .lv { position: absolute; left: 2px; bottom: -14px; background: var(--ink); color: var(--foam); font-size: var(--fs-caption); padding: 3px 7px 2px; letter-spacing: .08em; transform: rotate(-4deg); white-space: nowrap; }
+.me.up { animation: meup .7s cubic-bezier(.2,1.6,.4,1); }
+.me.up .lv { background: var(--matcha); color: var(--ink); }
+@keyframes meup { 30% { transform: scale(1.3) rotate(-8deg); } }
+.today { position: absolute; right: 12px; top: 92px; width: 70px; height: 70px; display: grid; place-items: center; transform: rotate(8deg); }
+.today img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(1px 3px 2px rgba(0,0,0,.3)); }
+.today span { position: relative; text-align: center; line-height: 1; margin-top: -2px; }
+.today small { display: block; font-size: var(--fs-caption); font-weight: 900; }
+.today b { font-size: var(--fs-head); }
+.today i { position: absolute; right: 2px; top: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--coral); border: var(--line-s) solid var(--ink); display: none; }
+.today.can i { display: block; animation: lidpulse 1.4s infinite; }
+.today.can { animation: tdwig 2.4s infinite; }
+@keyframes tdwig { 0%, 86%, 100% { transform: rotate(8deg); } 90% { transform: rotate(-2deg) scale(1.08); } 95% { transform: rotate(12deg); } }
+
+#todayl { background: rgba(14,11,9,.8); }
+#todayl .sheet { position: absolute; left: 14px; right: 14px; top: calc(max(10px, env(safe-area-inset-top)) + 30px); max-height: calc(100% - max(10px, env(safe-area-inset-top)) - max(14px, env(safe-area-inset-bottom)) - 130px);
+  background: var(--foam); border: var(--line-l) solid var(--ink); box-shadow: var(--sh); transform: rotate(1deg); display: flex; flex-direction: column; }
+#todayl .clip { position: absolute; left: 50%; top: -38px; width: 92px; transform: translateX(-50%) rotate(-3deg); z-index: 3; filter: drop-shadow(1px 3px 2px rgba(0,0,0,.35)); }
+#todayl .band { display: flex; justify-content: space-between; padding: 12px 14px 8px; background: var(--matcha); border-bottom: var(--line) solid var(--ink); font-size: var(--fs-head); }
+#todayl .sub { padding: 8px 14px 4px; font-size: var(--fs-body); font-weight: 700; color: var(--roast-d); }
+#todayl .sub b { color: var(--ink); }
+#todayl .have { float: right; font-weight: 700; color: var(--roast-d); font-size: var(--fs-caption); margin-top: 2px; }
+#todayl ul { list-style: none; margin: 0; padding: 0 14px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+#todayl li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center; padding: 10px 0; border-top: var(--line-hair) dashed var(--roast); }
+#todayl li .nm { font-size: var(--fs-label); font-weight: 900; }
+#todayl li .pg { grid-column: 1; display: flex; align-items: center; gap: 8px; font-size: var(--fs-caption); font-weight: 700; color: var(--roast-d); }
+#todayl li .pg i { flex: 1; height: 7px; background: var(--paper-track); position: relative; }
+#todayl li .pg i::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: var(--matcha); }
+#todayl li button { grid-row: 1 / span 2; grid-column: 2; min-width: 84px; padding: 7px 8px; font-weight: 900; font-size: var(--fs-caption); background: var(--oat); color: var(--roast);
+  border: var(--line-s) solid var(--roast-l); line-height: 1.25; }
+#todayl li button b { display: block; font-size: var(--fs-body); }
+#todayl li.can button { background: var(--matcha); color: var(--ink); border: var(--line) solid var(--ink); box-shadow: var(--sh-lip); }
+#todayl li.got .nm, #todayl li.got .pg { color: var(--roast-l); }
+#todayl li.got button { visibility: hidden; }
+#todayl li .stamp { position: absolute; right: 12px; top: 50%; width: 62px; transform: translateY(-50%) rotate(-12deg); opacity: .85; pointer-events: none; }
+#todayl li.got .stamp { animation: stampin .35s cubic-bezier(.2,1.6,.4,1); }
+@keyframes stampin { from { transform: translateY(-50%) rotate(-30deg) scale(1.8); opacity: 0; } }
+#todayl .all { display: flex; align-items: center; gap: 10px; margin: 4px 14px 0; padding: 10px 0 8px; border-top: var(--line-s) solid var(--ink); }
+#todayl .all img { width: 54px; filter: drop-shadow(1px 3px 2px rgba(0,0,0,.3)); }
+#todayl .all span { flex: 1; font-size: var(--fs-body); }
+#todayl .all small { display: block; font-size: var(--fs-caption); font-weight: 700; color: var(--roast-d); }
+#todayl .all button { padding: 8px 12px; font-weight: 900; font-size: var(--fs-body); background: var(--oat); color: var(--roast); border: var(--line-s) solid var(--roast-l); }
+#todayl .all.can button { background: var(--coral); color: var(--ink); border: var(--line) solid var(--ink); box-shadow: var(--sh-lip); }
+#todayl .all.got { opacity: .45; }
+#todayl .all.got button { visibility: hidden; }
+#todayl .vou { display: flex; align-items: center; gap: 10px; padding: 8px 14px 12px; background: var(--tint-kraft); border-top: var(--line-hair) dashed var(--roast); font-size: var(--fs-body); font-weight: 700; }
+#todayl .vou img { width: 70px; transform: rotate(-6deg); filter: drop-shadow(1px 3px 2px rgba(0,0,0,.3)); }
+#todayl .vou b { font-size: var(--fs-head); }
+#todayl .vou small { display: block; font-size: var(--fs-caption); color: var(--roast-d); }
+
+/* ---------------------------------------------------------------- transitions (proto/loop/fx.js) */
+/* a panel that is up carries .fx-held, so the moment loop.js sets `hidden` it is only made invisible, not display:none
+   (that would restart its CSS pop-ins, e.g. #card.show, when the exit brings it back); .fx-out draws it while it leaves */
+.layer.fx-held[hidden] { display: block; visibility: hidden; pointer-events: none; }
+#patrolbar.fx-held[hidden] { display: flex; visibility: hidden; }
+.layer.fx-held.fx-out[hidden], #patrolbar.fx-held.fx-out[hidden] { visibility: visible; }
+#menuv.fx-keep[hidden], #tabview.fx-keep[hidden] { display: block; pointer-events: none; }   /* the old tab, until the milk covers it */
+.fx-wait { visibility: hidden !important; }                                                  /* the new tab, until then */
+.wipe { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }    /* over the pages and the HUD, under the nav */
+.wipe[hidden] { display: none; }
+.wipe .milk { position: absolute; left: 0; top: 0; height: 100%; will-change: translate; }
+.wipe .svg, .wipe .svg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wipe .wd { position: absolute; top: 46%; transform: translate(-50%, -50%) rotate(-6deg); text-align: center; white-space: nowrap; }
+.wipe .wd b { display: block; position: relative; color: var(--ink); line-height: .8; }
+.wipe .wd .brush { position: absolute; left: -6%; top: 38%; width: 112%; }
+.wipe .wd span { position: relative; display: inline-block; margin-top: 10px; background: var(--ink); color: var(--foam); padding: 4px 10px; font-weight: 900; font-size: var(--fs-label); letter-spacing: .14em; transform: rotate(4deg); }
+#fxflash { position: fixed; inset: 0; z-index: 45; background: var(--white); opacity: 0; pointer-events: none; }
+
+/* "reduce motion": no iris, no shutter, no pops; fx.js swaps its slides for 120 ms fades */
+@media (prefers-reduced-motion: reduce) {
+  #make, #make.open { clip-path: none; }
+  #make { opacity: 0; transition: opacity .12s; }
+  #make.open { opacity: 1; }
+  #tap, #tap div { transition: opacity .12s; }
+  #tap.off, #tap.off div { transform: none; opacity: 0; }
+  #cut.show *, #card.show .cardx, .q.in, #todayl li.got .stamp, .me.up { animation: none !important; }
+}

@@ -16,7 +16,8 @@ import { mergeVertices } from '../../vendor/three/addons/utils/BufferGeometryUti
 
 const q = new URLSearchParams(location.search);
 // ?embed=1: inside proto/loop. No button bar or HUD, no patrol of its own, the cast hidden until the loop shows them;
-// the parent drives it with postMessage {cmd: open | awake n | cast {sit, counter} | view v | patrol | pause on}
+// the parent drives it with postMessage {cmd: open | awake n | cast {sit, counter} | view v | patrol | pause on |
+// guests list}, and hears {type: 'guest', no} when a guest in line is tapped
 const EMBED = q.has('embed');
 if (EMBED) document.body.classList.add('embed');
 await Promise.race([document.fonts.load('900 40px "Refillit Grotesk"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
@@ -337,7 +338,12 @@ const OX1_ = SX0;   // the Order block's east face (its station portal)   // the
 const DECOR = ['clean', 'wall', 'floor', 'facade', 'sign', 'awning', 'porch', 'counter', 'shelf', 'lights', 'plants', 'table', 'window', 'cup'];
 function buildShop(own = new Set(DECOR)) {
   const has = (k) => own.has(k);
-  const v = new VB();
+  let v = new VB();
+  // 2026-12-09 the moving parts: each is built into its own small VB (the helpers below all write to `v`, so part()
+  // swaps it) and shown as its own mesh round a pivot, so the page can swing, spin or flicker it. opt.glow names how
+  // its light moves (flicker, twinkle, chase); everything else stays in the one merged mesh.
+  const anim = {};
+  const part = (key, pivot, fn, opt = {}) => { const keep = v; v = new VB(); fn(); anim[key] = { vb: v, pivot, ...opt }; v = keep; };
   const box = (x0, x1, y0, y1, z0, z1, c, t = 0, o = {}) => v.bx(x0, x1, y0, y1, z0, z1, { c, t, ...o });
   const geo = (g, c, m, o = {}) => v.add(g, { c, ...o }, m);
   const paint = (name, w, h, m, g = 0) => v.paint(w, h, m, { uv: A[name], g });
@@ -638,11 +644,13 @@ function buildShop(own = new Set(DECOR)) {
     for (const z of [-2.75, -1.3]) box(SX0 + 0.02, SX1 - 0.02, 0.12, 0.1215, z - 0.006, z + 0.006, '#6E6B65', 0, { r: 0 });   // saw cuts
     for (const x of [0.15, 2.0, 3.7]) box(x - 0.006, x + 0.006, 0.12, 0.1215, SZ0 + 0.2, SZ1 - 0.02, '#6E6B65', 0, { r: 0 });
     [[3.9, -0.4, 0.7, 0.4, 1], [0.6, -2.9, 0.9, 0.55, 2], [2.2, -1.8, 0.4, 0.3, 3], [-0.9, -0.6, 0.5, 0.3, 4]].forEach(([x, z, rx, rz, sd]) => {
-      ext(blob(rx * 1.08, rz * 1.1, 10, sd, 0.25), 0.002, '#8E8B84', FLAT(x, 0.1203, z), { seg: 4 });   // the tide line where it dried
-      ext(blob(rx, rz, 10, sd, 0.25), 0.003, '#85827B', FLAT(x, 0.1206, z), { seg: 4 });
+      // the same concrete, a shade darker where it soaked in; the tide line a thin ring a touch darker still (as flat
+      // colour they read as holes in the slab)
+      ext(blob(rx * 1.08, rz * 1.1, 10, sd, 0.25), 0.002, '#8F8C84', FLAT(x, 0.1203, z), { seg: 4, t: S.CONC });   // the tide line where it dried
+      ext(blob(rx, rz, 10, sd, 0.25), 0.003, '#99968E', FLAT(x, 0.1206, z), { seg: 4, t: S.CONC });
     });
-    ext(blob(0.32, 0.22, 9, 6, 0.3), 0.003, '#5F5C57', FLAT(1.25, 0.1207, -2.1), { seg: 4 });   // an oil stain, darker where it pooled
-    ext(blob(0.15, 0.1, 8, 7, 0.3), 0.003, '#4E4B47', FLAT(1.3, 0.1213, -2.08), { seg: 4 });
+    ext(blob(0.32, 0.22, 9, 6, 0.3), 0.003, '#7A776F', FLAT(1.25, 0.1207, -2.1), { seg: 4, t: S.CONC });   // an oil stain, darker where it pooled
+    ext(blob(0.15, 0.1, 8, 7, 0.3), 0.003, '#6A665F', FLAT(1.3, 0.1213, -2.08), { seg: 4, t: S.CONC });
     crack(fl(0.15, -1.3), 0, 0, -0.5, 1.5, 0.014, 11, '#56534D');
     crack(fl(2.0, -2.75), 0, 0, 0.35, 1.1, 0.012, 12, '#56534D');
     crack(fl(3.7, -1.3), 0, 0, 2.6, 0.9, 0.011, 13, '#56534D');
@@ -743,7 +751,7 @@ function buildShop(own = new Set(DECOR)) {
   if (has('sign')) {
     ext(stadium(3.3, 0.46), 0.06, '#1E1814', M(0.68, 3.12, SZ1 + 0.01), { seg: 10 }, 0.012);
     paint('fascia', 2.9, 0.37, M(0.68, 3.12, SZ1 + 0.085), 0.55);
-  } else { const m = M(0.1, 3.08, SZ1 + 0.016, 0, 0, 0.04); cardBack(m, 1.1, 0.41); paint('cardsign', 1.1, 0.41, m); }   // a cardboard sign, taped up
+  } else part('cardsign', V(0.092, 3.285, SZ1 + 0.016), () => { const m = M(0.1, 3.08, SZ1 + 0.016, 0, 0, 0.04); cardBack(m, 1.1, 0.41); paint('cardsign', 1.1, 0.41, m); });   // a cardboard sign, taped along its top only: the wind lifts it
   if (has('facade')) {
     paint('mark', 0.42, 0.42, M((SX0 + OPEN0) / 2, 1.45, SZ1 + 0.005));   // the mark on the left pier
     paint('stickers', 0.36, 0.36, M((SX0 + OPEN0) / 2, 0.75, SZ1 + 0.006, 0, 0, 0.1));
@@ -769,7 +777,7 @@ function buildShop(own = new Set(DECOR)) {
     // its edge, the knob and its rose on top; old cream paint hangs on in flakes
     drum(-0.75, CCZ, 0.12, CT - 0.14, 0.27, '#4C6A78', 1);
     drum(1.05, CCZ, 0.12, CT - 0.14, 0.27, '#8A5A3E', 2, '#6E4128');
-    if (!has('floor')) for (const [x, sd] of [[-0.75, 3], [1.05, 4]]) ext(blob(0.36, 0.32, 9, sd, 0.2), 0.002, '#7E7B74', FLAT(x + 0.06, 0.1209, CCZ + 0.05), { seg: 4 });   // the ring it left
+    if (!has('floor')) for (const [x, sd] of [[-0.75, 3], [1.05, 4]]) ext(blob(0.36, 0.32, 9, sd, 0.2), 0.002, '#908D85', FLAT(x + 0.06, 0.1209, CCZ + 0.05), { seg: 4, t: S.CONC });   // the ring it left
     const x0 = OPEN0 + 0.1, x1 = 1.5, z0 = CZ0 - 0.02, z1 = CZ1 + 0.04, y0 = CT - 0.02, y1 = CT + 0.06, pc = '#A8916E', pd = '#9A8462';
     const sw = 0.11, rw = 0.13, xm = 0.2, W = { t: S.WOOD }, Wz = { t: S.WOOD, b: 1 };
     box(x0 + 0.01, x1 - 0.01, y0, y0 + 0.04, z0 + 0.01, z1 - 0.01, pd, S.WOOD, { r: 0 });   // the panels' level
@@ -903,12 +911,14 @@ function buildShop(own = new Set(DECOR)) {
   box(FX1 - 0.05, FX1, 0.12, 2.2, PZ - 0.06, PZ + FD, '#E9ECEE', 0, { r: 0.015 });
   box(FX0, FX1, 2.15, 2.25, PZ - 0.06, PZ + FD, '#E9ECEE', 0, { r: 0.03 });
   box(FX0, FX1, 0.12, 0.22, PZ - 0.06, PZ + FD, '#C3C5C2', 0, { r: 0 });
-  box(FX0 + 0.05, FX1 - 0.05, 0.22, 2.15, PZ - 0.08, PZ - 0.05, '#FFD9A0', 0, { g: 1.3 });   // the passage, lit
+  // the passage: its back is a plain fridge back on the kitchen side (no light of its own), and only the face the front
+  // room sees through the open door carries the kitchen's light, a soft warm white, dimmer while the place is bare
+  box(FX0 + 0.05, FX1 - 0.05, 0.22, 2.15, PZ - 0.085, PZ - 0.07, '#D5D8DA', 0, { r: 0 });
+  geo(new THREE.PlaneGeometry(FX1 - FX0 - 0.1, 1.93), '#F2E6D0', M((FX0 + FX1) / 2, 1.185, PZ - 0.066), { g: has('lights') ? 0.7 : 0.4 });
   for (const y of [0.8, 1.4]) box(FX0 + 0.05, FX1 - 0.05, y, y + 0.025, PZ + FD - 0.2, PZ + FD - 0.02, '#F4F6F6');   // glass shelves left in the frame
   { const dm = M(FX1 - 0.02, 0.17, PZ + FD, 1.05), T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);   // hinged on the right, swung out
     geo(new THREE.BoxGeometry(FX1 - FX0 - 0.04, 2.0, 0.045), '#E9ECEE', dm.clone().multiply(T(-(FX1 - FX0) / 2, 1.0, 0.0)));
     v.paint(FX1 - FX0 - 0.12, 1.86, dm.clone().multiply(T(-(FX1 - FX0) / 2, 1.0, 0.026)), { uv: A.fridge, g: 0.55 }); }
-  ext(blob(0.5, 0.32, 8, 4, 0.1), 0.004, '#F2DDBA', FLAT((FX0 + FX1) / 2 - 0.1, 0.121, PZ + FD + 0.35), { seg: 4, g: 0.22 });   // the hidden room's light on the floor
   // the legal front: a pegboard of tools, a vending front panel waiting for repair
   box(IN0, IN0 + 0.03, 1.1, 2.45, -1.15, 0.3, '#CDBB98', S.PEG, { a: 0.05 });
   [[-0.95, 1.9, 0.35, C.dark], [-0.7, 1.75, 0.45, C.steel], [-0.4, 1.95, 0.3, '#C8423A'], [-0.15, 1.8, 0.4, C.dark]].forEach(([z, y, h, c]) => v.cyl(IN0 + 0.06, y - h / 2, y + h / 2, z, 0.025, { c }, 5));
@@ -1000,9 +1010,9 @@ function buildShop(own = new Set(DECOR)) {
     v.cyl(x, 2.55, FH - 0.2, -2.5, 0.008, { c: C.dark }, 4);
     v.add(new THREE.SphereGeometry(0.19, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2), { c: x === 3.3 ? C.matcha : '#EDE5D4' }, M(x, 2.4, -2.5));
     v.add(new THREE.SphereGeometry(0.07, 8, 5), { c: C.bulb, g: 2.2 }, M(x, 2.37, -2.5));
-  } else for (const [x, z, y, top, sd] of [[3.3, -2.5, 2.2, FH - 0.14, 1], [0.3, -0.5, 2.6, FH, 2]]) {   // bare bulbs on their flex
+  } else for (const [x, z, y, top, sd] of [[3.3, -2.5, 2.2, FH - 0.14, 1], [0.3, -0.5, 2.6, FH, 2]]) part(`bulb${sd}`, V(x, top, z), () => {   // bare bulbs on their flex
     // a ceiling rose, a cloth flex hanging in a slight curve with a knot to shorten it, a bakelite lampholder with its
-    // shade ring, a pear-shaped bulb with its glass neck
+    // shade ring, a pear-shaped bulb with its glass neck. Its own part: it swings on the flex and its light stutters
     v.cyl(x, top - 0.022, top, z, 0.045, { c: '#E4DFD4' }, 12);
     v.cyl(x, top - 0.032, top - 0.022, z, 0.016, { c: '#D6D0C3' }, 8);
     const hy = y + 0.13, sw = 0.025 + 0.02 * hsh(sd), cv = new THREE.CatmullRomCurve3([V(x, top - 0.03, z), V(x + sw, (top + hy) / 2 + 0.2, z + sw * 0.5), V(x + sw * 0.4, (top + hy) / 2 - 0.2, z), V(x, hy, z)]);
@@ -1012,7 +1022,7 @@ function buildShop(own = new Set(DECOR)) {
     geo(L, '#2E2A27', M(x, hy - 0.07, z));   // the holder
     const B = new THREE.LatheGeometry(V2([[0.001, -0.09], [0.022, -0.086], [0.04, -0.072], [0.046, -0.048], [0.042, -0.02], [0.028, 0.012], [0.014, 0.04], [0.012, 0.06]]), 12);
     v.add(B, { c: C.bulb, g: 1.4 }, M(x, hy - 0.07, z));
-  }
+  }, { glow: 1, sd });
   // the back window's shelf: plants; a tall plant in the corner
   if (has('plants') && has('window')) {
     pot(2.8, IZ0 + 0.15, 0.09, 0.18, C.terracotta, 2, 2, 1.06);
@@ -1021,7 +1031,7 @@ function buildShop(own = new Set(DECOR)) {
   }
   if (has('plants')) {
     pot(4.7, -1.75, 0.22, 0.5, C.terracotta, 5, 5);
-    for (const x of [1.9, 2.9]) { v.cyl(x, 2.75, FH - 0.2, -0.5, 0.006, { c: C.dark }, 3); v.cyl(x, 2.6, 2.75, -0.5, 0.12, { c: '#E3DED3' }, 10); leafBall(x, 2.55, -0.5, 0.16, 3, x); }
+    for (const x of [1.9, 2.9]) part(`hang${x}`, V(x, FH - 0.2, -0.5), () => { v.cyl(x, 2.75, FH - 0.2, -0.5, 0.006, { c: C.dark }, 3); v.cyl(x, 2.6, 2.75, -0.5, 0.12, { c: '#E3DED3' }, 10); leafBall(x, 2.55, -0.5, 0.16, 3, x); }, { sd: x });
   }
   // a string of bulbs along the front beam
   if (has('lights')) string(V(RX, FH - 0.25, -0.42), V(SX1 - 0.2, FH - 0.25, -0.42), 0.25);
@@ -1034,14 +1044,16 @@ function buildShop(own = new Set(DECOR)) {
     const w = (OPEN1 - OPEN0 + 0.2) / nS, x = OPEN0 - 0.1 + w * (i + 0.5);
     geo(new THREE.BoxGeometry(w, 0.05, L), i % 2 ? C.foam : C.matcha, M(x, (ay0 + ay1) / 2, (az0 + az1) / 2, 0, tilt), { t: S.CANVAS });
   }
-  for (let i = 0; i < nS; i++) {   // a scalloped valance, one scallop per stripe
+  part('valance', V(0, ay1 + 0.01, az1), () => {
+  for (let i = 0; i < nS; i++) {   // a scalloped valance, one scallop per stripe (its own part: it lifts in the wind)
     const w = (OPEN1 - OPEN0 + 0.2) / nS, x0 = OPEN0 - 0.1 + w * i, sc = new THREE.Shape(), r = w / 2;
     sc.moveTo(x0, ay1 + 0.01); sc.lineTo(x0 + w, ay1 + 0.01); sc.lineTo(x0 + w, ay1 - 0.07);
     sc.absarc(x0 + r, ay1 - 0.07, r, 0, Math.PI, true); sc.lineTo(x0, ay1 + 0.01);
     ext(sc, 0.03, i % 2 ? C.foam : C.matcha, M(0, 0, az1 - 0.015), { seg: 8, t: S.CANVAS });
   }
-  for (const x of [OPEN0 - 0.05, OPEN1 + 0.05]) rod(V(x, 2.7, SZ1 + 0.05), V(x, ay1 - 0.05, az1 - 0.05), 0.02, C.steel);
   string(V(OPEN0 - 0.1, ay1 - 0.04, az1 + 0.05), V(OPEN1 + 0.1, ay1 - 0.04, az1 + 0.05), 0.16, 0.36);   // along the valance
+  });
+  for (const x of [OPEN0 - 0.05, OPEN1 + 0.05]) rod(V(x, 2.7, SZ1 + 0.05), V(x, ay1 - 0.05, az1 - 0.05), 0.02, C.steel);
   } else for (const [x, sd] of [[OPEN0 + 0.2, 1], [0.7, 2], [OPEN1 - 0.2, 3]]) {   // the old awning's brackets, bare: a wall plate
     // with its bolts, the arm, a strut under it; rust run down from each; the middle arm bent where something hit it
     const bc = '#5E5A56', y = 2.9, L = 0.36;
@@ -1085,15 +1097,74 @@ function buildShop(own = new Set(DECOR)) {
 
   // ---- the alley past the cut (kept low: it must not hide the room) ------------------------------------------------
   box(SX1 + 0.35, SX1 + 1.05, 0, 0.6, -3.6, -2.7, '#E4E4DE', S.CONC, { r: 0.05, rs: 2 });   // AC unit
-  { const g = new THREE.CylinderGeometry(0.22, 0.22, 0.02, 14); g.rotateZ(Math.PI / 2); v.add(g, { c: '#3a3d42' }, M(SX1 + 1.06, 0.3, -3.15)); }
-  for (const [z, c] of [[-1.6, '#5A7FA8'], [-1.05, '#C9A94E']]) box(SX1 + 0.45, SX1 + 0.9, 0, 0.62, z - 0.22, z + 0.22, c, 0, { r: 0.06, rs: 2 });
-  geo(RB(0.5, 0.36, 0.4, 0.04), '#7E9450', M(SX1 + 0.7, 0.18, 0.35, 0.3));
+  {   // the fan: a dark recess, the blades on their hub (a part of their own: they turn), a wire grille over them, a
+    // status LED in the old amber of a 1980s hi-fi
+    const ax = SX1 + 1.05, ay = 0.3, az = -3.15;
+    { const g = new THREE.CylinderGeometry(0.23, 0.23, 0.012, 16); g.rotateZ(Math.PI / 2); v.add(g, { c: '#2A2C30' }, M(ax + 0.004, ay, az)); }
+    for (const r of [0.235, 0.16, 0.08]) geo(new THREE.TorusGeometry(r, r > 0.2 ? 0.012 : 0.005, 4, 20), '#B9BBB7', M(ax + 0.05, ay, az, Math.PI / 2), { t: S.STEEL });
+    for (const a of [0, Math.PI / 2]) geo(new THREE.BoxGeometry(0.006, 0.47, 0.008), '#B9BBB7', M(ax + 0.05, ay, az, 0, a), { t: S.STEEL });
+    geo(new THREE.SphereGeometry(0.012, 6, 4), '#FFB347', M(ax + 0.004, 0.53, -2.82), { g: 1.6 });
+    part('fan', V(ax + 0.025, ay, az), () => {
+      v.add(new THREE.CylinderGeometry(0.045, 0.05, 0.04, 10).rotateZ(Math.PI / 2), { c: '#5C5F63', t: S.STEEL }, M(ax + 0.025, ay, az));
+      for (let i = 0; i < 4; i++) {
+        const bl = new THREE.Shape(); bl.moveTo(0, -0.03); bl.quadraticCurveTo(0.12, -0.06, 0.2, -0.01); bl.quadraticCurveTo(0.19, 0.06, 0.04, 0.035); bl.lineTo(0, -0.03);
+        ext(bl, 0.006, '#8D9196', M(ax + 0.022, ay, az, Math.PI / 2, 0, i * Math.PI / 2), { seg: 4, t: S.STEEL });
+      }
+    });
+  }
+  // two wheelie bins against the wall: a tapered tub, a lid that overhangs with a lip, the hinge and the handle along
+  // the back, two wheels on an axle there, a foot at the front, ribs moulded into the front; the yellow one's lid
+  // won't shut over a bag
+  for (const [z, c, open] of [[-1.6, '#5A7FA8', false], [-1.05, '#C9A94E', true]]) {
+    const bx = SX1 + 0.68, H = 0.6, wT = 0.44, wB = 0.36, dk = shade(c, 0.78), back = bx - 0.21;
+    const tub = new THREE.CylinderGeometry(wT / Math.SQRT2, wB / Math.SQRT2, H - 0.06, 4, 1).toNonIndexed(); tub.rotateY(Math.PI / 4); tub.computeVertexNormals();
+    geo(tub, c, M(bx, 0.06 + (H - 0.06) / 2, z), { t: S.CONC });
+    geo(new THREE.BoxGeometry(wT + 0.025, 0.02, wT + 0.03), dk, M(bx, H + 0.005, z));   // the rim
+    for (const dz of [-0.09, 0, 0.09]) geo(new THREE.BoxGeometry(0.012, H * 0.62, 0.03), dk, M(bx + (wT + wB) / 4 + 0.004, 0.33, z + dz, 0, 0, -0.065));   // front ribs
+    geo(new THREE.BoxGeometry(0.004, 0.07, 0.11), '#F1EFE8', M(bx + (wT + wB) / 4 + 0.012, 0.5, z, 0, 0, -0.065));   // the house number, painted on
+    { const lm = M(back, H + 0.015, z, 0, 0, open ? 0.32 : 0);   // the lid, hinged at the back
+      geo(new THREE.BoxGeometry(wT + 0.05, 0.025, wT + 0.05), c, at(lm, (wT + 0.05) / 2, 0.0125, 0), { t: S.CONC });
+      geo(new THREE.BoxGeometry(0.02, 0.04, wT + 0.05), dk, at(lm, wT + 0.04, -0.008, 0)); }   // its front lip
+    if (open) {   // the bag that stops it shutting: its top bulging over the rim, the knot's ears
+      geo(new THREE.SphereGeometry(0.15, 12, 7).scale(1.25, 0.5, 1.1), '#2A2B2E', M(bx + 0.02, H + 0.02, z));
+      for (const s of [-1, 1]) geo(new THREE.ConeGeometry(0.025, 0.07, 5), '#2A2B2E', M(bx + 0.06, H + 0.09, z + s * 0.025, 0, 0, -s * 0.5));
+    }
+    rod(V(back - 0.035, H - 0.04, z - wT / 2 + 0.03), V(back - 0.035, H - 0.04, z + wT / 2 - 0.03), 0.014, dk, 6);   // the handle
+    for (const s of [-1, 1]) geo(new THREE.BoxGeometry(0.05, 0.05, 0.03), dk, M(back - 0.015, H - 0.04, z + s * (wT / 2 - 0.03)));
+    rod(V(back - 0.02, 0.08, z - wT / 2 - 0.02), V(back - 0.02, 0.08, z + wT / 2 + 0.02), 0.012, '#4A4D52', 6);   // the axle
+    for (const s of [-1, 1]) {
+      geo(new THREE.CylinderGeometry(0.08, 0.08, 0.045, 14).rotateX(Math.PI / 2), '#26282B', M(back - 0.02, 0.08, z + s * (wT / 2 + 0.005)));
+      geo(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 8).rotateX(Math.PI / 2), '#6E7176', M(back - 0.02, 0.08, z + s * (wT / 2 + 0.005)));
+    }
+    geo(new THREE.BoxGeometry(0.06, 0.06, wB - 0.06), dk, M(bx + wB / 2 - 0.04, 0.03, z));   // the foot
+  }
+  {   // the cat's bed: a plastic crate, a rim round the top, its sides moulded with ribs and slots, a hand hole each end
+    const kx = SX1 + 0.7, kz = 0.35, kc = '#7E9450', km = M(kx, 0.0, kz, 0.3), kd = shade(kc, 0.75);
+    bx2(km, -0.24, 0.24, 0.0, 0.33, -0.19, 0.19, kc, { t: S.CONC });
+    bx2(km, -0.255, 0.255, 0.31, 0.36, -0.205, 0.205, shade(kc, 1.06));   // the rim
+    for (const sz of [-1, 1]) for (let i = 0; i < 5; i++) bx2(km, -0.19 + i * 0.095 - 0.022, -0.19 + i * 0.095 + 0.022, 0.07, 0.25, sz * 0.19, sz * 0.193, kd);   // slots
+    for (const sx of [-1, 1]) bx2(km, sx * 0.24, sx * 0.243, 0.22, 0.27, -0.07, 0.07, '#4E5C33');   // hand holes
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx2(km, sx * 0.235, sx * 0.25, 0.0, 0.31, sz * 0.185, sz * 0.2, shade(kc, 0.9));   // corner ribs
+  }
   { // a cat asleep on the crate: the one thing in the street that was never grey
+    // Its own three parts: it breathes, lifts its head when the drone comes by (or now and then), flicks its tail. A
+    // collar with a little lit tag, the one gadget the street ever gave it
     const cat = '#E8A15A', z = 0.35, x = SX1 + 0.7;
-    const b = new THREE.SphereGeometry(0.17, 10, 6); b.scale(1.35, 0.65, 1); geo(b, cat, M(x, 0.46, z));
-    geo(new THREE.SphereGeometry(0.1, 8, 6), cat, M(x + 0.2, 0.5, z + 0.06));
-    for (const s of [-1, 1]) geo(new THREE.ConeGeometry(0.04, 0.08, 4), cat, M(x + 0.22, 0.6, z + 0.06 + s * 0.05));
-    geo(new THREE.TorusGeometry(0.1, 0.028, 4, 10, Math.PI), cat, M(x - 0.2, 0.42, z + 0.1, 0, -Math.PI / 2));
+    part('catBody', V(x, 0.36, z), () => {
+      const b = new THREE.SphereGeometry(0.17, 12, 7); b.scale(1.35, 0.65, 1); geo(b, cat, M(x, 0.46, z));
+      for (let i = 0; i < 3; i++) geo(new THREE.TorusGeometry(0.09, 0.012, 3, 8, Math.PI * 0.8), '#C9823F', M(x - 0.1 + i * 0.07, 0.5, z, 0, 0, 0.2), {});   // tabby stripes over the back
+      geo(new THREE.TorusGeometry(0.062, 0.011, 4, 12), '#2E3A44', M(x + 0.14, 0.49, z + 0.05, 0.2, 0, Math.PI / 2 - 0.3));   // the collar
+      geo(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 8), C.matcha, M(x + 0.15, 0.43, z + 0.1, 0, Math.PI / 2 - 0.4), { g: 1.2 });   // its tag, lit
+    }, { glow: 1 });
+    part('catHead', V(x + 0.13, 0.48, z + 0.06), () => {
+      geo(new THREE.SphereGeometry(0.1, 10, 7), cat, M(x + 0.2, 0.5, z + 0.06));
+      for (const s of [-1, 1]) {
+        geo(new THREE.ConeGeometry(0.04, 0.08, 4), cat, M(x + 0.22, 0.6, z + 0.06 + s * 0.05));
+        geo(new THREE.BoxGeometry(0.006, 0.004, 0.035), '#3A2A22', M(x + 0.28, 0.52, z + 0.06 + s * 0.035, 0, 0, 0.2));   // closed eyes
+      }
+      geo(new THREE.SphereGeometry(0.014, 6, 4), '#D98C8C', M(x + 0.3, 0.49, z + 0.06));   // the nose
+    });
+    part('catTail', V(x - 0.18, 0.42, z + 0.04), () => geo(new THREE.TorusGeometry(0.1, 0.028, 4, 10, Math.PI), cat, M(x - 0.2, 0.42, z + 0.1, 0, -Math.PI / 2)));
   }
   v.cyl(SX1 + 0.3, 0, FH + 0.3, -3.95, 0.05, { c: C.steelL, t: S.STEEL }, 6);   // a drain pipe up the corner
 
@@ -1131,15 +1202,15 @@ function buildShop(own = new Set(DECOR)) {
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; geo(new THREE.CylinderGeometry(0.009, 0.009, i === 2 ? 0.01 : 0.04, 6), '#4A3A30', M(cx + Math.cos(a) * 0.22, h1 + 0.03, cz + Math.sin(a) * 0.22), { t: S.STEEL }); }
     geo(new THREE.BoxGeometry(0.16, 0.012, 0.1), '#6B4F3C', M(cx + 0.55, rt + 0.006, cz + 0.2, 0.7));   // a bit of plate that fell off
   }
-  if (has('cup')) { const y = rt + 0.52, H = 2.9, r0 = 0.6, r1 = 0.95, g = 0.35;
+  if (has('cup')) part('cup', V(cx, rt + 0.52, cz), () => { const y = rt + 0.52, H = 2.9, r0 = 0.6, r1 = 0.95, g = 0.35;
     const lay = (t0, t1, c, gg = g) => v.add(new THREE.CylinderGeometry(r0 + (r1 - r0) * t1, r0 + (r1 - r0) * t0, H * (t1 - t0), 18), { c, g: gg }, M(cx, y + H * (t0 + t1) / 2, cz));
     lay(0, 0.42, '#F4EFE2'); lay(0.42, 0.5, '#C9D7A0'); lay(0.5, 0.9, '#8FAE4E'); lay(0.9, 1, '#E8EDD0');
-    for (let i = 0; i < 4; i++) geo(RB(0.26, 0.24, 0.26, 0.04), '#EAF4F2', M(cx + Math.cos(i * 1.6) * 0.48, y + H * 0.93, cz + Math.sin(i * 1.6) * 0.38, i), { g: 0.2 });
+    part('ice', V(cx, y + H * 0.93, cz), () => { for (let i = 0; i < 4; i++) geo(RB(0.26, 0.24, 0.26, 0.04), '#EAF4F2', M(cx + Math.cos(i * 1.6) * 0.48, y + H * 0.93, cz + Math.sin(i * 1.6) * 0.38, i), { g: 0.2 }); });
     const lid = new THREE.SphereGeometry(r1 * 1.03, 18, 5, 0, Math.PI * 2, 0, Math.PI / 2); lid.scale(1, 0.35, 1);
     v.add(lid, { c: '#EEF4F4' }, M(cx, y + H, cz));
     v.cyl(cx - 0.02, y + H, y + H + 0.08, cz, r1 * 1.06, { c: '#EEF4F4' }, 18);
     rod(V(cx + 0.15, y + H * 0.7, cz), V(cx + 0.38, y + H + 0.75, cz + 0.05), 0.07, '#5E7330', 8);
-  }
+  }, { glow: 1 });
   // the greenhouse frame (strawberries, after the first expedition) with empty planters
   const gx0 = -1.4, gx1 = 0.75, gz0 = -3.9, gz1 = -2.1, gh = 1.3;
   {  // a hoop house: bent tubes, no corners
@@ -1155,7 +1226,70 @@ function buildShop(own = new Set(DECOR)) {
     ext(rr(-0.17, -0.16, 0.17, 0.16, 0.06), 0.03, '#C9A06A', M(gcx + 0.35, rt + 0.24, tz, 0.0), { seg: 4 });
     paint('berry', 0.3, 0.3, M(gcx + 0.35, rt + 0.24, tz + 0.035));
   }
-  box(0.2, 0.95, rt, rt + 0.55, -1.3, -0.7, '#E4E4DE', S.CONC, { r: 0.12, rs: 2 });
+  {   // the roof deck: bitumen membrane laid in strips with their lapped seams, a drain in the back corner with its
+    // dome grate and the stain it keeps wet, a roof hatch on its curb, a ponding mark or two; bare, the wind's leaves
+    // and moss where the water sits
+    const rc = '#A9AAA6', seam = '#8F908C';
+    for (let x = SX0 + 0.55; x < RX - 0.1; x += 0.92) box(x - 0.018, x + 0.018, rt, rt + 0.004, SZ0 + 0.05, SZ1 - 0.08, seam, 0, { r: 0 });
+    for (const [x, z, rx, rz, sd] of [[-1.25, -3.75, 0.42, 0.3, 21], [0.55, -2.4, 0.35, 0.22, 22], [-1.3, -0.15, 0.3, 0.2, 23]]) {
+      ext(blob(rx * 1.08, rz * 1.1, 9, sd, 0.3), 0.002, '#9C9D99', FLAT(x, rt + 0.001, z), { seg: 4, t: S.CONC });
+      ext(blob(rx, rz, 9, sd, 0.3), 0.002, '#A3A4A0', FLAT(x, rt + 0.002, z), { seg: 4, t: S.CONC });
+    }
+    const dx = SX0 + 0.28, dz = SZ0 + 0.28;   // the drain
+    v.cyl(dx, rt, rt + 0.012, dz, 0.13, { c: '#6E7176', t: S.STEEL }, 14);
+    { const g = new THREE.SphereGeometry(0.09, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.8, 1); geo(g, '#4A4D52', M(dx, rt + 0.012, dz), { t: S.STEEL }); }
+    for (let i = 0; i < 6; i++) geo(new THREE.TorusGeometry(0.092, 0.006, 3, 10, Math.PI / 2), '#6E7176', M(dx, rt + 0.012, dz, i * Math.PI / 3), { t: S.STEEL });
+    { const hx = -1.0, hz = -1.2, hw = 0.32;   // the hatch: a curb, the lid with its hasp and padlock
+      box(hx - hw, hx + hw, rt, rt + 0.12, hz - hw, hz + hw, '#B9BAB5', S.CONC, { r: 0.01 });
+      box(hx - hw - 0.02, hx + hw + 0.02, rt + 0.12, rt + 0.15, hz - hw - 0.02, hz + hw + 0.02, '#7E8A92', S.STEEL, { r: 0.008 });
+      for (const s of [-1, 1]) box(hx + s * 0.18 - 0.04, hx + s * 0.18 + 0.04, rt + 0.15, rt + 0.153, hz - hw - 0.02, hz - hw + 0.06, '#5C5F63', S.STEEL, { r: 0 });   // hinges
+      box(hx - 0.03, hx + 0.03, rt + 0.06, rt + 0.15, hz + hw + 0.02, hz + hw + 0.03, '#5C5F63', S.STEEL, { r: 0 });   // the hasp
+      box(hx - 0.022, hx + 0.022, rt + 0.03, rt + 0.075, hz + hw + 0.03, hz + hw + 0.05, '#C9A646', S.STEEL, { r: 0.006 });   // padlock
+      geo(new THREE.TorusGeometry(0.014, 0.004, 4, 8, Math.PI), '#9A9C99', M(hx, rt + 0.075, hz + hw + 0.04), { t: S.STEEL });
+      if (!has('clean')) for (let i = 0; i < 2; i++) ext(blob(0.07, 0.05, 6, 30 + i, 0.4), 0.004, '#8A6A52', FLAT(hx - 0.1 + i * 0.25, rt + 0.152, hz - 0.05 + i * 0.12), { seg: 1 });   // rust spots
+    }
+    if (!has('clean')) {
+      ext(blob(0.2, 0.14, 7, 24, 0.45), 0.004, '#6F7A4A', FLAT(dx + 0.12, rt + 0.003, dz + 0.1), { seg: 2, t: S.CONC });   // moss round the drain
+      for (let i = 0; i < 14; i++) {   // leaves blown into the corners
+        const lx = SX0 + 0.15 + hsh(i + 200) * 0.9, lz = (i % 2 ? SZ0 + 0.12 + hsh(i + 201) * 0.8 : SZ1 - 0.25 - hsh(i + 202) * 0.5), lf = new THREE.Shape();
+        lf.moveTo(0, -0.04); lf.quadraticCurveTo(0.03, 0, 0, 0.04); lf.quadraticCurveTo(-0.03, 0, 0, -0.04);
+        ext(lf, 0.002, ['#9A7A48', '#8A6A3E', '#B08A52', '#7A6A44'][i % 4], FLAT(lx, rt + 0.004 + (i % 3) * 0.001, lz, hsh(i + 203) * 6), { seg: 2 });
+      }
+    }
+  }
+  {   // the roof AC unit: a sheet-steel cabinet on two channel rails with rubber pads, coil fins behind louvres on
+    // three sides, a top fan under its grille (a part: it turns), the service panel with its screws, the maker's plate
+    // and an amber LED, the refrigerant pair in black insulation bending down into the roof
+    const x0 = 0.2, x1 = 0.95, z0 = -1.3, z1 = -0.7, y0 = rt + 0.07, y1 = rt + 0.55, cc = '#E3E3DE', fin = '#8E918F';
+    for (const z of [z0 + 0.08, z1 - 0.08]) {
+      box(x0 - 0.04, x1 + 0.04, rt, rt + 0.045, z - 0.03, z + 0.03, '#6E7176', S.STEEL, { r: 0 });
+      for (const x of [x0 + 0.06, x1 - 0.06]) box(x - 0.04, x + 0.04, rt + 0.045, y0, z - 0.035, z + 0.035, '#2E3033', 0, { r: 0 });
+    }
+    box(x0, x1, y0, y1, z0, z1, cc, S.STEEL, { r: 0.012 });
+    for (let i = 0; i < 9; i++) { const y = y0 + 0.05 + i * 0.045;   // louvres on the back and both ends
+      box(x0 + 0.05, x1 - 0.05, y, y + 0.012, z0 - 0.012, z0, fin, 0, { r: 0 });
+      for (const [a, b] of [[x0 - 0.012, x0], [x1, x1 + 0.012]]) box(a, b, y, y + 0.012, z0 + 0.05, z1 - 0.05, fin, 0, { r: 0 }); }
+    box(x0 + 0.04, x0 + 0.36, y0 + 0.04, y1 - 0.06, z1, z1 + 0.004, '#D6D6D0', S.STEEL, { r: 0 });   // the service panel
+    for (const [sx, sy] of [[0.06, 0.06], [0.34, 0.06], [0.06, 0.4], [0.34, 0.4]]) geo(new THREE.CylinderGeometry(0.008, 0.008, 0.004, 6).rotateX(Math.PI / 2), '#8A8C89', M(x0 + sx, y0 + sy, z1 + 0.006));
+    box(x0 + 0.45, x0 + 0.66, y1 - 0.13, y1 - 0.07, z1, z1 + 0.004, '#2E3A44', 0, { r: 0 });   // the maker's plate
+    geo(new THREE.SphereGeometry(0.011, 6, 4), '#FFB347', M(x0 + 0.69, y1 - 0.1, z1 + 0.006), { g: 1.6 });
+    const fx = (x0 + x1) / 2 + 0.08, fz = (z0 + z1) / 2;
+    geo(new THREE.CylinderGeometry(0.24, 0.24, 0.01, 18), '#2A2C30', M(fx, y1 + 0.001, fz));
+    for (const r of [0.245, 0.17, 0.09]) geo(new THREE.TorusGeometry(r, r > 0.2 ? 0.012 : 0.005, 4, 20), '#B9BBB7', M(fx, y1 + 0.04, fz, 0, Math.PI / 2), { t: S.STEEL });
+    for (const a of [0, Math.PI / 2]) geo(new THREE.BoxGeometry(0.49, 0.008, 0.006), '#B9BBB7', M(fx, y1 + 0.04, fz, a), { t: S.STEEL });
+    part('fanRoof', V(fx, y1 + 0.02, fz), () => {
+      v.cyl(fx, y1 + 0.005, y1 + 0.035, fz, 0.05, { c: '#5C5F63', t: S.STEEL }, 10);
+      for (let i = 0; i < 4; i++) {
+        const bl = new THREE.Shape(); bl.moveTo(0, -0.03); bl.quadraticCurveTo(0.12, -0.06, 0.21, -0.01); bl.quadraticCurveTo(0.2, 0.06, 0.04, 0.035); bl.lineTo(0, -0.03);
+        ext(bl, 0.006, '#8D9196', M(fx, y1 + 0.02, fz, i * Math.PI / 2, -Math.PI / 2), { seg: 4, t: S.STEEL });
+      }
+    });
+    for (const [dz, r] of [[-0.06, 0.022], [0.04, 0.03]]) {   // the refrigerant pair, lagged
+      const z = fz + dz, a = V(x1, y0 + 0.12, z), b = V(x1 + 0.14, y0 + 0.12, z), c2 = V(x1 + 0.2, y0 + 0.02, z), d = V(x1 + 0.2, rt + 0.01, z);
+      v.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, b, c2, d]), 10, r, 6, false), { c: '#1F2124' });
+    }
+    box(x1 + 0.14, x1 + 0.26, rt, rt + 0.03, fz - 0.12, fz + 0.1, '#6E7176', S.STEEL, { r: 0.01 });   // where they go through the roof
+  }
 
   if (!has('clean')) {   // what the last tenant left: cartons, rubbish bags, planks, rubble, a chair on its back, a tyre
     [[4.45, 0.12, -3.65, 0.0, 0.62, 0.44, true], [4.2, 0.56, -3.7, 0.3, 0.5, 0.36], [4.75, 0.12, -3.2, -0.2, 0.5, 0.4], [1.0, 0.12, -1.55, 0.5, 0.46, 0.34, true], [-0.9, 0.12, -1.4, -0.3, 0.5, 0.4]]
@@ -1214,7 +1348,9 @@ function buildShop(own = new Set(DECOR)) {
     }
   }
   const g = v.build();
-  return { geo: g, tris: v.tris };
+  let nTris = v.tris;
+  for (const p of Object.values(anim)) { p.geo = p.vb.build(); p.geo.translate(-p.pivot.x, -p.pivot.y, -p.pivot.z); nTris += p.vb.tris; delete p.vb; }
+  return { geo: g, tris: nTris, anim };
 }
 
 // the shutter: its own small mesh so it can roll up into the drum
@@ -1368,10 +1504,30 @@ const mesh = new THREE.Mesh(shop.geo, mat);
 const shutter = new THREE.Mesh(buildShutter(), mat);
 shutter.position.y = 2.6;
 scene.add(mesh, shutter);
+// the moving parts (buildShop's `anim`): one small mesh each round its pivot. A part with a glow of its own (a bulb, the
+// cup sign, the cat's tag) gets a copy of the toon material that shares every uniform but adds uGlowK, so its light can
+// stutter or breathe on its own
+const glowMat = () => new THREE.ShaderMaterial({
+  uniforms: { ...mat.uniforms, uGlowK: { value: 1 } }, vertexShader: mat.vertexShader, vertexColors: true, defines: { ...mat.defines },
+  fragmentShader: mat.fragmentShader.replace('uniform float uNight;', 'uniform float uGlowK; uniform float uNight;').replace('float glow = vSurf.w;', 'float glow = vSurf.w * uGlowK;'),
+});
+const parts = {};
+function syncParts() {
+  for (const [k, o] of Object.entries(parts)) {
+    const p = shop.anim[k];
+    if (!p) { scene.remove(o); o.geometry.dispose(); if (o.material !== mat) o.material.dispose(); delete parts[k]; continue; }
+    o.geometry.dispose(); o.geometry = p.geo; o.userData.p = p;
+  }
+  for (const [k, p] of Object.entries(shop.anim)) if (!parts[k]) {
+    const o = new THREE.Mesh(p.geo, p.glow ? glowMat() : mat);
+    o.position.copy(p.pivot); o.userData.p = p; parts[k] = o; scene.add(o);
+  }
+}
+syncParts();
 function rebuild(next) {   // the whole shop is one merged mesh: build it again with the new list
   own = new Set(next);
   const t = performance.now(), old = mesh.geometry;
-  shop = buildShop(own); mesh.geometry = shop.geo; old.dispose();
+  shop = buildShop(own); mesh.geometry = shop.geo; old.dispose(); syncParts();
   buildMs = performance.now() - t;
 }
 // where each purchase lands: the camera goes there, the part appears in a puff of dust, then the camera goes home
@@ -1438,6 +1594,134 @@ const tank = fx(new THREE.Mesh(uvTo(new THREE.CylinderGeometry(1.05, 0.68, 3.05,
 tank.position.set(-0.6, FH + 0.72 + 1.525, 0.15);
 const scan = fx(new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.3, 20, 1, true).translate(0, -1.15, 0), scanMat));
 
+// ---- 2026-12-09 life: what moves while nothing is being bought ----------------------------------------------------
+// Shabby, it is unsteady: the bare bulbs swing and stutter, dust hangs in their light, the dead cable spits sparks (and
+// the back bulb dips with them), the roof drips onto its own stain, the taped sign lifts, rubbish blows down the walk.
+// Renovated, it is warm: steam off the lever machine and the whisk bowl, the valance lifting, the hanging pots swaying,
+// the cup sign breathing at night with its ice turning. Always: the cat, the AC fan. Particles are colour pass only
+// (pipe.fx); the dust, sparks, drops and scraps are one instanced mesh each.
+const LIFE = q.get('life') !== '0';
+const hash1 = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const wind = (t) => Math.max(0, Math.sin(t * 0.37) * 0.6 + Math.sin(t * 0.91 + 1.3) * 0.4);   // gusts, 0..1, with lulls
+const _o = new THREE.Object3D(), _c = new THREE.Color();
+function swarm(n, geo, colours, opt = {}) {
+  const m = fx(new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: opt.double ? THREE.DoubleSide : THREE.FrontSide }), n));
+  m.frustumCulled = false; m.count = n;
+  for (let i = 0; i < n; i++) m.setColorAt(i, _c.set(colours[i % colours.length]));
+  m.userData.ps = Array.from({ length: n }, (_, i) => ({ i, t: -1, p: V(), v: V(), life: 1, s: 1 }));
+  return m;
+}
+const put = (m, i, p, s, rx = 0, ry = 0, rz = 0) => { _o.position.copy(p); _o.rotation.set(rx, ry, rz); _o.scale.setScalar(s); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); };
+const hideAt = (m, i) => put(m, i, V(0, -99, 0), 0);
+const ICO = new THREE.IcosahedronGeometry(1, 0);
+// dust in the bulbs' light and in the slits of the boarded window: [x, z, y0, y1, r]
+const DUST_AT = [[0.3, -0.5, 1.1, 2.6, 0.45], [3.3, -2.5, 1.0, 2.2, 0.45], [3.6, -3.7, 1.3, 2.5, 0.5]];
+const dust = swarm(42, ICO, ['#F6E7C2', '#FFF4DA', '#E9D9B4']);
+dust.userData.ps.forEach((d, i) => { const h = DUST_AT[i % 3], a = hash1(i) * 6.28, r = Math.sqrt(hash1(i + 50)) * h[4];
+  Object.assign(d, { h, x: h[0] + Math.cos(a) * r, z: h[1] + Math.sin(a) * r, ph: hash1(i + 9), sp: 0.04 + 0.05 * hash1(i + 3), s: 0.007 + 0.007 * hash1(i + 7) }); });
+// sparks off the frayed end of the dead cable: electric, a little too blue for an old flex
+const SPARK_AT = V(2.2, 1.62, -2.1);
+const sparks = swarm(16, new THREE.BoxGeometry(0.4, 0.4, 3), ['#E9FDFF', '#9BEBFF', '#FFF7C8']);
+const flash = fx(new THREE.Mesh(ICO, new THREE.MeshBasicMaterial({ color: '#DFFBFF', transparent: true, depthWrite: false })));
+flash.position.copy(SPARK_AT); flash.visible = false;
+let lifeSlow = 1;   // the console can slow the particles down to look at them: __shop.slow(0.05)
+let nextSpark = 4, sparkT = -9;
+// drops: from the roof onto the floor's stain (shabby), with a ring where each lands; the AC unit's condensate
+const drops = swarm(3, ICO, ['#CFE1E8']);
+const RING = new THREE.RingGeometry(0.75, 1, 20).rotateX(-Math.PI / 2);
+const ripples = [0, 1, 2].map(() => { const r = fx(new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: '#E2EEF2', transparent: true, depthWrite: false }))); r.visible = false; r.userData.t = 9; return r; });
+const DROP_FROM = [[2.2, FH - 0.03, -1.8, 0.121, 2.7, 'leak'], [SX1 + 0.95, 0.04, -2.72, 0.001, 3.9, 'ac']];   // x, top, z, floor, every (s), when
+// rubbish blowing down the walk: two scraps of paper and an Order flyer, its ink still faintly lit
+const scraps = swarm(3, new THREE.PlaneGeometry(0.11, 0.08), ['#EAE4D3', '#D9CBA9', '#BFE6EE'], { double: true });
+scraps.userData.ps.forEach((d, i) => Object.assign(d, { x: -6 + i * 4.3, z: 2.35 + i * 0.38, sp: 0.55 + 0.25 * hash1(i + 2), ph: hash1(i + 5) * 6 }));
+// steam: soft puffs, each its own fading mesh
+const STEAM_AT = [[-0.35, 1.9, -3.75, 'machine'], [0.65, 1.27, 0.55, 'bowl']];
+const steam = Array.from({ length: 14 }, () => { const m = fx(new THREE.Mesh(ICO, new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, depthWrite: false, opacity: 0 }))); m.visible = false; m.userData.t = 9; return m; });
+let steamNext = 0, steamI = 0;
+let catLook = 0, catLookUntil = -1, catNextLook = 12;
+function lifeFrame(dt, sec, P) {
+  dt *= lifeSlow;
+  const has = (k) => own.has(k), shabby = !has('clean'), g = wind(sec);
+  for (const m of [dust, sparks, drops, scraps]) m.visible = LIFE;
+  if (!LIFE) { flash.visible = false; ripples.forEach((r) => (r.visible = false)); steam.forEach((m) => (m.visible = false)); return; }
+  // the moving parts
+  for (const [k, o] of Object.entries(parts)) {
+    const p = o.userData.p, sd = p.sd || 0;
+    if (k.startsWith('bulb')) {
+      o.rotation.set(0.04 * Math.sin(sec * 1.25 + sd * 2) * (0.5 + g), 0, 0.03 * Math.sin(sec * 0.93 + sd));
+      // mostly a steady buzz; every few seconds a stutter; the back bulb dips hard when the cable sparks
+      const ph = (sec + sd * 3.7) % (6.5 + sd * 1.9), stut = ph < 0.45 && hash1(Math.floor(sec * 18) + sd) > 0.45 ? 0.2 : 1;
+      const dip = sd === 1 && sec - sparkT < 0.35 ? 0.1 + 0.4 * hash1(Math.floor(sec * 30)) : 1;
+      const k2 = (0.94 + 0.06 * Math.sin(sec * 47 + sd)) * stut * dip;
+      o.material.uniforms.uGlowK.value = k2; poolK[sd === 2 ? 0 : 1] = 0.45 + 0.55 * k2;
+    } else if (k.startsWith('hang')) o.rotation.set(0.035 * Math.sin(sec * 1.1 + sd) * (0.4 + g), 0, 0.03 * Math.sin(sec * 0.8 + sd * 2));
+    else if (k === 'valance') o.rotation.x = -(0.05 * g + 0.012 * Math.sin(sec * 7.3) * g);
+    else if (k === 'cardsign') o.rotation.x = -(0.11 * g * g + 0.025 * Math.sin(sec * 9.1) * g);
+    else if (k === 'fan') o.rotation.x += dt * (shabby ? 4 + 3.5 * Math.sin(sec * 0.6) : 9);   // shabby: it labours
+    else if (k === 'fanRoof') o.rotation.y += dt * 7;
+    else if (k === 'catBody') { o.scale.set(1, 1 + 0.035 * Math.sin(sec * 1.7), 1); o.material.uniforms.uGlowK.value = 0.35 + 0.65 * (Math.sin(sec * 2.2) > 0.4); }
+    else if (k === 'catHead') o.rotation.set(0.25 * catLook * Math.sin(sec * 0.7), 0, 0.42 * catLook);
+    else if (k === 'catTail') o.rotation.set(0, 0.22 * Math.sin(sec * 0.9) + 0.3 * Math.max(0, Math.sin(sec * 3.1)) * (Math.sin(sec * 0.31) > 0.6), 0);
+    else if (k === 'cup') o.material.uniforms.uGlowK.value = 1 + VB_U.uNight.value * 0.55 * Math.sin(sec * 1.3);
+    else if (k === 'ice') { o.rotation.y = sec * 0.22; o.position.y = p.pivot.y + 0.035 * Math.sin(sec * 0.9); }
+  }
+  if (!parts.bulb1) poolK[1] = 1; if (!parts.bulb2) poolK[0] = 1;
+  // the cat looks up while the drone is overhead, and now and then for nothing
+  if (sec > catNextLook) { catLookUntil = sec + 2.5; catNextLook = sec + 14 + 12 * hash1(Math.floor(sec)); }
+  catLook += ((P.cone > 0.01 || P.d > 0.05 || sec < catLookUntil ? 1 : 0) - catLook) * (1 - Math.exp(-dt * 3));
+  // dust: drifting slowly, glinting as it turns
+  dust.userData.ps.forEach((d) => {
+    if (!shabby) { hideAt(dust, d.i); return; }
+    const h = d.h, u = (sec * d.sp + d.ph) % 1, y = h[3] - u * (h[3] - h[2]);
+    put(dust, d.i, V(d.x + 0.08 * Math.sin(sec * 0.4 + d.ph * 9), y, d.z + 0.08 * Math.cos(sec * 0.33 + d.ph * 7)), d.s * (0.45 + 0.55 * Math.abs(Math.sin(sec * 2 + d.ph * 20))) * Math.min(1, u * 6, (1 - u) * 6));
+  });
+  dust.instanceMatrix.needsUpdate = true;
+  // sparks: a burst every 6-15 s while the cable is there
+  if (shabby && sec > nextSpark) { sparkT = sec; nextSpark = sec + 6 + 9 * hash1(Math.floor(sec * 7)); sparks.userData.ps.forEach((d) => {
+    const a = hash1(d.i + sec) * 6.28, up = hash1(d.i * 3 + sec);
+    Object.assign(d, { t: 0, life: 0.35 + 0.5 * hash1(d.i + 11 + sec), p: SPARK_AT.clone(), v: V(Math.cos(a) * (0.5 + up), -0.3 + up * 1.6, Math.sin(a) * (0.5 + up)) }); }); }
+  { const ft = (sec - sparkT) * lifeSlow; flash.visible = LIFE && shabby && ft < 0.12; flash.scale.setScalar(0.07 * (1 - ft / 0.12)); }
+  sparks.userData.ps.forEach((d) => {
+    if (d.t < 0 || d.t > d.life || !shabby) { d.t = -1; hideAt(sparks, d.i); return; }
+    d.t += dt; d.v.y -= 7 * dt; d.p.addScaledVector(d.v, dt);
+    _o.position.copy(d.p); _o.lookAt(d.p.clone().add(d.v)); _o.scale.setScalar(0.024 * (1 - d.t / d.life)); _o.updateMatrix(); sparks.setMatrixAt(d.i, _o.matrix);
+  });
+  sparks.instanceMatrix.needsUpdate = true;
+  // drops and their rings
+  DROP_FROM.forEach(([x, top, z, floor, every, when], i) => {
+    const on = when === 'ac' || !has('floor'), u = ((sec + i * 1.3) % every), fall = Math.sqrt(2 * (top - floor) / 9.8), hang = 0.6;
+    if (!on) { hideAt(drops, i); return; }
+    if (u < hang) put(drops, i, V(x, top - 0.012 * (u / hang), z), 0.012 * (0.4 + 0.6 * u / hang));   // the drop gathers
+    else if (u < hang + fall) { const tf = u - hang; put(drops, i, V(x, top - 0.012 - 4.9 * tf * tf, z), 0.013); _o.scale.set(0.011, 0.02, 0.011); _o.updateMatrix(); drops.setMatrixAt(i, _o.matrix); }
+    else { hideAt(drops, i); const r = ripples[i]; if (r.userData.t > 1 && u - hang - fall < dt * 1.5) { r.userData.t = 0; r.position.set(x, floor + 0.002, z); } }
+  });
+  drops.instanceMatrix.needsUpdate = true;
+  ripples.forEach((r) => { r.userData.t += dt; const t = r.userData.t; r.visible = t < 0.9; if (r.visible) { r.scale.setScalar(0.02 + t * 0.16); r.material.opacity = 0.7 * (1 - t / 0.9); } });
+  // scraps tumbling down the walk, faster in a gust
+  scraps.userData.ps.forEach((d) => {
+    const on = shabby || d.i === 2;   // renovated: only the flyer still blows about
+    if (!on) { hideAt(scraps, d.i); return; }
+    d.x += dt * d.sp * (0.25 + 1.6 * g); if (d.x > 6.1) d.x = -6.1;
+    const hop = Math.abs(Math.sin(d.x * 2.3 + d.ph)) * 0.14 * g;
+    put(scraps, d.i, V(d.x, 0.012 + hop, d.z + 0.15 * Math.sin(d.x * 0.7 + d.ph)), 1, hop > 0.02 ? d.x * 5 : -Math.PI / 2, d.x * 0.8 + d.ph, hop > 0.02 ? d.x * 3 : 0);
+  });
+  scraps.instanceMatrix.needsUpdate = true;
+  // steam
+  if (sec > steamNext) {
+    steamNext = sec + 0.32;
+    const src = STEAM_AT[steamI % 2], m = steam[steamI++ % steam.length];
+    m.userData = { t: 0, x: src[0] + (hash1(sec) - 0.5) * 0.06, y: src[1], z: src[2] + (hash1(sec + 1) - 0.5) * 0.05, ph: hash1(sec + 2) * 6, k: src[3] === 'machine' ? 1 : 0.8 };
+  }
+  steam.forEach((m) => {
+    const u = m.userData; u.t += dt; const life = 2.2; m.visible = u.t < life;
+    if (!m.visible) return;
+    const t = u.t / life;
+    m.position.set(u.x + 0.06 * Math.sin(u.t * 2 + u.ph) * t + 0.12 * g * t, u.y + 0.32 * u.t * u.k, u.z + 0.04 * Math.cos(u.t * 1.7 + u.ph) * t);
+    m.scale.setScalar((0.035 + 0.1 * t) * u.k);
+    m.material.opacity = 0.62 * Math.min(1, t * 5) * (1 - t);
+  });
+}
+
 // ---- the cast (pilot 2026-12-08): a Meshy-built regular, rebuilt to the cast look (tools/cast/build_meshy_char.py).
 // The body is flat palette colour under the same toon light as the shop; the face is a drawn 2x2 expression sheet
 // on its own thin mesh (colour pass only: no outline round it), its cell picked by a UV offset.
@@ -1482,13 +1766,130 @@ function castFrame(dt, sec) {
   }
 }
 
+// ---- 2026-12-09 guests at the window: Order's grey citizens, all one Meshy model (design/characters/grey_citizen,
+// tools/cast/build_citizen.py) in the regulation beanie and sweatshirt. They come down the walk from the east, queue
+// at the walk-up counter (the first faces the counter, the rest line up along the walk behind), and leave west past
+// Order's vending machine. proto/loop sends the queue as {cmd: 'guests', list: [{no, type}]}; tapping one posts
+// {type: 'guest', no} back. Standalone: ?guests=n keeps n in line. The idle pose is the walk clip held at its passing
+// frame (legs together, arms down) with a slow sway and breath written on top (memory: animation-in-code).
+const GUEST_H = 1.4, GUEST_SPEED = 1.15, WALK_Z = 2.55, MAX_LINE = 6;
+const LINE = (i) => (i === 0 ? V(0.15, 0, 1.68) : V(0.25 + 0.78 * i, 0, 1.92));
+const guests = [], guestTpl = {};
+const tagLayer = document.createElement('div');
+tagLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;font:700 11px/1 system-ui,sans-serif';
+document.body.appendChild(tagLayer);
+if (q.get('guests') !== '0') new GLTFLoader().load('assets/models/characters/Citizen.glb', (g) => {
+  const clip = g.animations.find((a) => a.name === 'Walk') || g.animations[0];
+  // in place: the clip carries the hips forward; the page moves the guest itself
+  const hp = clip.tracks.find((t) => /Hips\.position$/.test(t.name));
+  if (hp) for (let i = 0; i < hp.values.length; i += 3) { hp.values[i] = hp.values[0]; hp.values[i + 2] = hp.values[2]; }
+  // the passing frame: where the two feet are closest along the walk
+  const probe = SkeletonUtils.clone(g.scene), mx = new THREE.AnimationMixer(probe), a = mx.clipAction(clip).play();
+  const lf = probe.getObjectByName('LeftFoot'), rf = probe.getObjectByName('RightFoot'), p1 = V(), p2 = V();
+  let bestT = 0, bestD = 1e9;
+  for (let t = 0; t < clip.duration; t += clip.duration / 48) {
+    a.time = t; mx.update(0); probe.updateMatrixWorld(true);
+    const d = Math.abs(lf.getWorldPosition(p1).z - rf.getWorldPosition(p2).z);
+    if (d < bestD) { bestD = d; bestT = t; }
+  }
+  Object.assign(guestTpl, { g, clip, passT: bestT });
+  if (!EMBED) syncGuests(Array.from({ length: +(q.get('guests') ?? 3) }, (_, i) => ({ no: i + 1, type: 'named' })));
+  else if (guestTpl.pending) syncGuests(guestTpl.pending);
+});
+function makeGuest(it) {
+  const { g, clip } = guestTpl, o = SkeletonUtils.clone(g.scene);
+  o.scale.setScalar(GUEST_H * (0.94 + 0.12 * hash1(it.no * 7.3)));   // Order's citizens are alike, not identical
+  o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.material = charToonMaterial(m.material.map, { glow: 0.1 }); } });
+  const from = hash1(it.no) < 0.5 ? 7.4 : 6.9;
+  o.position.set(from, 0, WALK_Z + 0.3 * hash1(it.no + 2)); o.rotation.y = -Math.PI / 2;
+  scene.add(o);
+  const mixer = new THREE.AnimationMixer(o), act = mixer.clipAction(clip).play();
+  act.time = hash1(it.no + 5) * clip.duration;
+  const tag = document.createElement('div');
+  tag.style.cssText = 'position:absolute;transform:translate(-50%,-100%);padding:3px 6px;border-radius:9px;background:#17120F;color:#ECE7DE;white-space:nowrap;opacity:0;transition:opacity .3s';
+  tagLayer.appendChild(tag);
+  const gu = { no: it.no, type: it.type, o, mixer, act, tag, path: [], leaving: false, walking: true, sway: hash1(it.no + 9) * 6 };
+  guests.push(gu); return gu;
+}
+function routeTo(gu, dest) {   // along the walk's middle, then in to the spot
+  const p = gu.o.position;
+  gu.path = Math.abs(p.z - WALK_Z) > 0.2 && Math.abs(p.x - dest.x) > 0.3 ? [V(p.x, 0, WALK_Z), V(dest.x, 0, WALK_Z), dest] : [V(dest.x, 0, WALK_Z), dest];
+  if (Math.abs(p.x - dest.x) < 0.3) gu.path = [dest];
+}
+function syncGuests(list) {
+  if (!guestTpl.g) { guestTpl.pending = list; return; }
+  const want = list.filter((x) => x.type !== 'std').slice(0, MAX_LINE);   // the inspector is a robot: not a citizen
+  for (const gu of guests) if (!gu.leaving && !want.some((x) => x.no === gu.no)) {   // served: off west, past Order's machine
+    gu.leaving = true; const p = gu.o.position; gu.path = [V(p.x, 0, WALK_Z + 0.2), V(-7.6, 0, WALK_Z + 0.2)];
+  }
+  want.forEach((it, i) => {
+    let gu = guests.find((x) => x.no === it.no && !x.leaving);
+    if (!gu) gu = makeGuest(it);
+    gu.type = it.type; gu.slot = i;
+    const dest = LINE(i);
+    if (!gu.dest || gu.dest.distanceTo(dest) > 0.01) { gu.dest = dest; routeTo(gu, dest); }
+  });
+}
+const _hp = V(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler();
+function guestFrame(dt, sec) {
+  const aw = innerWidth, ah = innerHeight;
+  for (let i = guests.length - 1; i >= 0; i--) {
+    const gu = guests[i], p = gu.o.position;
+    let moving = false;
+    while (gu.path.length) {
+      const tgt = gu.path[0], d = V(tgt.x - p.x, 0, tgt.z - p.z), L = d.length();
+      if (L < 0.02) { gu.path.shift(); continue; }
+      const step = Math.min(L, GUEST_SPEED * dt);
+      p.addScaledVector(d.normalize(), step);
+      const yaw = Math.atan2(d.x, d.z);
+      gu.o.rotation.y += Math.atan2(Math.sin(yaw - gu.o.rotation.y), Math.cos(yaw - gu.o.rotation.y)) * Math.min(1, dt * 10);
+      moving = true; break;
+    }
+    if (gu.leaving && !gu.path.length) { scene.remove(gu.o); gu.tag.remove(); guests.splice(i, 1); continue; }
+    if (moving) { gu.idle = null; gu.act.paused = false; gu.act.timeScale = 1.1; gu.mixer.update(dt); }
+    else {   // standing: the passing frame, a slow weight shift and breath; the first faces the counter, the rest the one ahead
+      if (!gu.idle) {   // pose it once (a paused action is not re-applied every frame), then keep its spine and head
+        gu.act.time = guestTpl.passT; gu.act.paused = true; gu.mixer.update(0);
+        const sp = gu.o.getObjectByName('Spine'), hd = gu.o.getObjectByName('Head');
+        gu.idle = { sp, hd, sq: sp?.quaternion.clone(), hq: hd?.quaternion.clone() };
+      }
+      const face = gu.slot === 0 ? Math.PI : -Math.PI / 2 + 0.35;
+      gu.o.rotation.y += Math.atan2(Math.sin(face - gu.o.rotation.y), Math.cos(face - gu.o.rotation.y)) * Math.min(1, dt * 6);
+      const { sp, hd, sq, hq } = gu.idle;
+      if (sp) sp.quaternion.copy(sq).multiply(_gq.setFromEuler(_ge.set(0, 0, Math.sin(sec * 0.7 + gu.sway) * 0.025)));
+      if (hd) hd.quaternion.copy(hq).multiply(_gq.setFromEuler(_ge.set(Math.sin(sec * 0.45 + gu.sway * 2) * 0.03, 0, 0)));
+    }
+    // the tag over the head: its place in line
+    gu.o.getWorldPosition(_hp); _hp.y += GUEST_H * 1.08; _hp.project(cam);
+    const show = !gu.leaving && !moving && Math.abs(_hp.x) < 1 && Math.abs(_hp.y) < 1;
+    gu.tag.style.opacity = show ? 1 : 0;
+    gu.tag.style.left = `${(_hp.x * 0.5 + 0.5) * aw}px`; gu.tag.style.top = `${(-_hp.y * 0.5 + 0.5) * ah}px`;
+    const label = `#${String(gu.no).padStart(2, '0')}${gu.type === 'feel' ? ' ?' : ''}`;
+    if (gu.tag.textContent !== label) gu.tag.textContent = label;
+    gu.tag.style.background = gu.type === 'feel' ? '#A8BC72' : '#17120F'; gu.tag.style.color = gu.type === 'feel' ? '#17120F' : '#ECE7DE';
+  }
+}
+function guestAt(x, y) {   // the guest nearest a tap on screen, within reach of their body
+  let best = null, bd = 1e9;
+  for (const gu of guests) {
+    if (gu.leaving) continue;
+    for (const h of [0.35, 0.75, 1.1]) {
+      gu.o.getWorldPosition(_hp); _hp.y += GUEST_H * h; _hp.project(cam);
+      const d = Math.hypot((_hp.x * 0.5 + 0.5) * innerWidth - x, (-_hp.y * 0.5 + 0.5) * innerHeight - y);
+      if (d < bd) { bd = d; best = gu; }
+    }
+  }
+  return bd < Math.max(28, innerHeight * 0.05) ? best : null;
+}
+
 // light pools: inside warm (bar, table), the awning, the vending machine (cold), the LED lamp (cold), the cup sign
 const WARM = [1.75, 1.15, 0.6], POOLS = [
   [0.3, 2.3, -0.1, 3.6, WARM], [3.5, 2.3, -2.6, 3.4, WARM], [0.7, 2.3, 2.0, 3.0, [1.5, 1.05, 0.6]],
   [-2.85, 1.1, 2.1, 2.4, [0.75, 0.95, 1.25]], [-5.6, 4.0, 3.3, 4.6, [1.0, 1.15, 1.4]], [-0.6, 5.0, 0.6, 2.6, [1.1, 1.4, 0.8]],
 ];
 const SHOP_POOLS = [0, 1, 2, 5];   // these come up as the shutter rolls
-function pools(k) { setLightPools(POOLS.map((p, i) => (SHOP_POOLS.includes(i) ? [...p.slice(0, 4), p[4].map((c) => c * k)] : p))); }
+const poolK = [1, 1, 1, 1, 1, 1];   // the bare bulbs' stutter reaches their pools (0: the counter bulb, 1: the back room's)
+function pools(k) { setLightPools(POOLS.map((p, i) => (SHOP_POOLS.includes(i) ? [...p.slice(0, 4), p[4].map((c) => c * k * poolK[i])] : p))); }
 
 // ---- times of day (the street trial's numbers: vtower/index.html)
 const TIMES = {
@@ -1508,7 +1909,8 @@ const AIR = {
   night: { dir: [-0.4, 0.8, 0.45], den: 0.014, hf: 0.14, sun: 0.3, amb: 0.25, lamp: 1, haze: [0.55, 0.62, 0.95], lift: [0.012, 0.016, 0.04], gain: [1.06, 1.0, 0.92], con: 0.14, vig: 0.34 },
 };
 const hourT = (h) => (h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night');
-let mode = q.get('r') || 'pixel', curT = q.get('t') || hourT(new Date().getHours());
+let mode = q.get('r') || 'toon',   // 2026-12-09: toon by default (the pixel look was dropped 12-07; ?r=pixel keeps it)
+    curT = q.get('t') || hourT(new Date().getHours());
 // pixel size: 2 CSS px reads well when the diorama fills a desktop, but on a phone the whole shop is ~400 px wide and
 // 2 px pixels turn its details to mush, so narrow screens default to 1 (?px= overrides)
 const PX = +(q.get('px') || (Math.min(innerWidth, innerHeight) < 600 ? 1 : 2));
@@ -1622,7 +2024,13 @@ addEventListener('pointerdown', (e) => {
     } else lastTap = now;
   }
 });
-const lift = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null; };
+const lift = (e) => {
+  if (e.type === 'pointerup' && drag && drag.moved < 8 && ptrs.size === 1) {   // a tap on a guest in line: that order
+    const gu = guestAt(e.clientX, e.clientY);
+    if (gu) { lastTap = 0; if (EMBED) parent.postMessage({ type: 'guest', no: gu.no }, '*'); else gu.o.rotation.y += 0.6; }
+  }
+  ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
+};
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 addEventListener('pointermove', (e) => {
   const p = ptrs.get(e.pointerId); if (!p) return;
@@ -1695,7 +2103,7 @@ function frame(now) {
   const ctr = V(...o.t).add(pan);   // turning spins round what the screen centre looks at
   cam.position.copy(ctr).addScaledVector(dir, 200); cam.lookAt(ctr);
   pipe.focus.copy(ctr);
-  castFrame(dt, sec); puffFrame(dt);
+  castFrame(dt, sec); guestFrame(dt, sec); puffFrame(dt); lifeFrame(dt, sec, P);
   pipe.render(CENTRE);
   hud.innerHTML = `飲料店 · 店面盆景 v3<br><b>${shop.tris | 0}</b> 三角形 · <b>4</b> mesh · 建模 <b>${buildMs.toFixed(0)}</b> ms`;
   requestAnimationFrame(frame);
@@ -1711,7 +2119,8 @@ if (EMBED) {
     else if (m.cmd === 'patrol') patrolAt = performance.now() / 1000;
     else if (m.cmd === 'pause') { paused = !!m.on; last = performance.now(); }
     else if (m.cmd === 'decor') buy(m.own || [], m.focus);
+    else if (m.cmd === 'guests') syncGuests(m.list || []);
   });
   parent.postMessage({ type: 'ready', who: 'shop' }, '*');
 }
-window.__shop = { pipe, scene, setView, setTime, setMode, POOLS, setYaw: (v) => { yawOff = v; }, goal, pan, buy, DECOR, get own() { return [...own]; }, open: () => { openT = 1; opening = null; tap.classList.add('off'); } };
+window.__shop = { parts, get anim() { return shop.anim; }, spark: () => { nextSpark = 0; }, slow: (k) => { lifeSlow = k; }, pipe, scene, guests, syncGuests, setView, setTime, setMode, POOLS, setYaw: (v) => { yawOff = v; }, goal, pan, buy, DECOR, get own() { return [...own]; }, open: () => { openT = 1; opening = null; tap.classList.add('off'); } };
