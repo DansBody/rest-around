@@ -53,6 +53,9 @@ const STRENGTH = [{ k: '淡', g: 2 }, { k: '標準', g: 3 }, { k: '濃', g: 4 }]
 const PULP = [{ k: '多果粒', lo: 3, hi: 5 }, { k: '綿密', lo: 8, hi: 11 }];
 const BERRY_N = 4;
 const DRINK = q.get('drink');   // ?drink=berry / ?drink=matcha forces the guest drinks' kind
+// ?embed=1: inside proto/loop (the shop's loop). No start card; the page waits for {cmd:'make', order} from the parent,
+// makes that one order, and the result's NEXT button posts {type:'served'} back instead of starting another
+const EMBED = q.has('embed');
 const GUESTS = [
   { who: '智妍', tag: '熟客', line: '老樣子，但今天想換個口味。' },
   { who: '隔壁大樓的維修員', tag: '熟客', line: '快一點，休息時間只有十分鐘。' },
@@ -863,11 +866,20 @@ function pickKind() {
   if (DRINK === 'berry' || DRINK === 'matcha') return DRINK;
   return stats.n === 0 ? 'matcha' : Math.random() < 0.4 ? 'berry' : 'matcha';
 }
-function newDrink() {
-  const std = planInspect(), kind = std ? 'std' : pickKind(), berry = kind === 'berry';
+// an order handed in from the loop: { kind, no, guest, ice, sweet, strength, pulp (labels), milk [{i, p}] }
+const byK = (list, k, d) => list.find((x) => x.k === k) || d;
+function orderOf(sp) {
+  if (sp.kind === 'std') return { guest: sp.guest || INSPECTOR, ice: { k: '標準', n: 5 }, sweet: { k: '標準', n: 2 }, strength: { k: '預混', g: 2.5 }, milk: [{ i: 0, p: 1 }] };
+  const o = { guest: sp.guest, ice: byK(ICE, sp.ice, ICE[2]), sweet: byK(SWEET, sp.sweet, SWEET[2]), milk: sp.milk || [{ i: 0, p: 1 }] };
+  if (sp.kind === 'berry') Object.assign(o, { pulp: byK(PULP, sp.pulp, PULP[0]), berries: BERRY_N });
+  else o.strength = byK(STRENGTH, sp.strength, STRENGTH[1]);
+  return o;
+}
+function newDrink(sp) {
+  const std = sp ? sp.kind === 'std' : planInspect(), kind = sp ? sp.kind : std ? 'std' : pickKind(), berry = kind === 'berry';
   return {
-    std, kind,
-    order: std ? { guest: INSPECTOR, ice: { k: '標準', n: 5 }, sweet: { k: '標準', n: 2 }, strength: { k: '預混', g: 2.5 }, milk: [{ i: 0, p: 1 }] }
+    std, kind, no: sp?.no, feel: !!sp?.feel,
+    order: sp ? orderOf(sp) : std ? { guest: INSPECTOR, ice: { k: '標準', n: 5 }, sweet: { k: '標準', n: 2 }, strength: { k: '預混', g: 2.5 }, milk: [{ i: 0, p: 1 }] }
       : berry ? { guest: pick(GUESTS), ice: pick(ICE), sweet: pick(SWEET), pulp: pick(PULP), berries: BERRY_N, milk: [{ i: pickMilk(), p: 1 }] }
       : { guest: pick(GUESTS), ice: pick(ICE), sweet: pick(SWEET), strength: pick(STRENGTH), milk: pickMilkOrder() },
     berries: 0, glassBerries: [], spilledBerry: 0, crush: 0, juice: 0, iceLift: 0,
@@ -1839,7 +1851,8 @@ function showNext() {
 }
 function setTicket() {
   const o = S.order;
-  $('#tk-no').textContent = S.std ? `INSPECTION No.${String(stats.insp + 1).padStart(3, '0')}` : `ORDER No.${String(stats.n + 1).padStart(3, '0')}`;
+  const no = String(S.no ?? (S.std ? stats.insp + 1 : stats.n + 1)).padStart(3, '0');
+  $('#tk-no').textContent = S.std ? `INSPECTION No.${no}` : S.feel ? `YOUR GUESS No.${no}` : `ORDER No.${no}`;
   $('#ticket .name').textContent = S.std ? '標準飲料 STD-07' : S.kind === 'berry' ? '草莓牛奶' : '冰抹茶拿鐵';
   $('#chip-matcha small').textContent = S.std ? 'PREMIX' : S.kind === 'berry' ? 'BERRY' : 'MATCHA';
   $('#tk-who').textContent = `${o.guest.who} · ${o.guest.tag}`;
@@ -1967,10 +1980,10 @@ function finish() {
   Sound.ping(grade === 'S' || grade === 'A' ? 1320 : 660, 0.25, 0.15);
   window.__mt.last = { grade, ...r };
 }
-function resetScene() {
+function resetScene(sp) {
   S?.glassCubes.forEach((c) => c.removeFromParent()); S?.glassBerries.forEach((c) => c.removeFromParent());
   scene.children.filter((c) => c.geometry === iceGeo || c.userData.berry).forEach((c) => c.removeFromParent());   // spilled ones
-  S = newDrink(); resetStash(); setSus();
+  S = newDrink(sp); resetStash(); setSus();
   STEPS = S.std ? STEPS_STD : S.kind === 'berry' ? STEPS_B : STEPS_N;
   berryBowl.position.copy(BERRY_HOME); muddler.position.copy(MUD_HOME); muddler.rotation.set(0, 0, 0); muddler.visible = false; $('#pour').hidden = true;
   document.body.classList.toggle('std', S.std);
@@ -2087,7 +2100,12 @@ $('#edge-next').addEventListener('click', () => navigate(1)); $('#edge-prev').ad
 $('#swap').addEventListener('click', putBottleBack);
 $('#prev').addEventListener('click', () => navigate(-1));
 addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') navigate(1); else if (e.key === 'ArrowLeft') navigate(-1); });
-$('#rs-next').addEventListener('click', resetScene);
+$('#rs-next').addEventListener('click', () => {
+  if (!EMBED) { resetScene(); return; }
+  const r = window.__mt.last || {};
+  parent.postMessage({ type: 'served', no: S.no, kind: S.kind, grade: r.grade, verdict: r.verdict, total: r.total, sec: r.sec,
+    items: (r.items || []).map((it) => ({ k: it.k, s: it.s })), caught: !!S.patrolRes?.caught, sus: stats.sus }, '*');
+});
 $('#btn-recipe').addEventListener('click', () => { $('#recipe').hidden = false; });
 $('#recipe').addEventListener('click', () => { $('#recipe').hidden = true; });
 $('#btn-sound').addEventListener('click', () => { Sound.on = !Sound.on; $('#btn-sound').style.opacity = Sound.on ? 1 : 0.45; pourSnd.set(0); powderSnd.set(0); });
@@ -2102,9 +2120,10 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const lcd = $('#lcd'), tmp = V3();
-let last = performance.now();
+let last = performance.now(), paused = false;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (paused) { requestAnimationFrame(frame); return; }   // the loop page keeps us loaded but asleep while the shop is up
   CLOCK.value = now / 1000;
   runAnims(dt);
   if (S && $('#result').hidden) {
@@ -2132,5 +2151,18 @@ window.__mt = { get S() { return S; }, goStep, ST, finish, scene, pipe, camera, 
   patrol: () => { if (S && !S.scan) { if (S.patrol) S.patrol.fired = true; startScan(); } } };
 resetScene();
 aim(0, true);
-if (q.has('skip')) $('#start').hidden = true;
+if (q.has('skip') || EMBED) $('#start').hidden = true;
+if (EMBED) {
+  paused = true;
+  addEventListener('message', (e) => {
+    const m = e.data || {};
+    if (m.cmd === 'make') {
+      Sound.init(); Sound.ctx?.resume();
+      if (m.sus != null) stats.sus = m.sus;
+      paused = false; last = performance.now();
+      resetScene(m.order); aim(0, true);
+    } else if (m.cmd === 'pause') { paused = !!m.on; last = performance.now(); if (paused) { pourSnd.set(0); powderSnd.set(0); whiskSnd.set(0); droneSnd.set(0); } }
+  });
+  parent.postMessage({ type: 'ready', who: 'matcha' }, '*');
+}
 requestAnimationFrame(frame);

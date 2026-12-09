@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 
 /** Surface types (the `surf.x` of a vertex). a/b are per-type parameters, glow adds light of its own. */
-export const S = { PLAIN: 0, PANEL: 1, CONC: 2, WIN: 3, STEEL: 4, LOUVRE: 5, SHUTTER: 6, PAVE: 7, HAZARD: 8, LEAF: 9, DECAL: 10, LAMP: 11, PAINT: 12 };
+export const S = { PLAIN: 0, PANEL: 1, CONC: 2, WIN: 3, STEEL: 4, LOUVRE: 5, SHUTTER: 6, PAVE: 7, HAZARD: 8, LEAF: 9, DECAL: 10, LAMP: 11, PAINT: 12,
+  // 2026-12-08, the drink shop's hand-made surfaces (all in world metres, so any geometry can take them)
+  WOOD: 13, TILE: 14, CANVAS: 15, PEG: 16, PLASTER: 17, TERRAZZO: 18, ASPHALT: 19 };
 
 /** Shared by every vertex-material mesh: the renderer sets uNight (0 day .. 1 night) from its clock. */
 export const VB_U = { uNight: { value: 0 }, uTime: { value: 0 } };
@@ -521,7 +523,8 @@ export const FRAG_BODY = `
   } else if (T == 7.0) {   // PAVE: slabs a x b with joints, each a little different
     vec2 id; vec2 e = cellOf(vUv, vSurf.yz, id);
     base *= 0.95 + 0.07 * h12(id) + vn(q * 7.0) * 0.04;
-    base = mix(base, base * 0.72, 1.0 - smoothstep(0.012, 0.03, min(e.x, e.y)));
+    float ppx = max(max(fwidth(vUv.x), fwidth(vUv.y)), 1e-4), jw = max(0.012, ppx * 0.6);   // joints never thinner than a pixel
+    base = mix(base, base * 0.72, 1.0 - smoothstep(jw, jw + max(0.018, ppx), min(e.x, e.y)));
   } else if (T == 8.0) {   // HAZARD: diagonal yellow / black, worn
     float s = step(0.5, fract((q.x + q.y) * 1.6));
     vec3 c = mix(vec3(0.93, 0.72, 0.08), vec3(0.05, 0.05, 0.055), s);
@@ -541,6 +544,60 @@ export const FRAG_BODY = `
       float st = step(0.94, h12(vec2(floor(uTime * 9.0), seed * 37.0))) * step(0.6, h12(vec2(floor(uTime * 0.7), seed)));
       glow *= (0.92 + 0.08 * sin(uTime * 31.0)) * (1.0 - 0.85 * st);
     }
+  }
+  else if (T >= 13.0 && T <= 18.0) {
+  // the hand-made surfaces read at any distance: lines are never thinner than one pixel (px: metres per pixel),
+  // fine grain fades out before it turns to noise, and the broad tones get stronger as the view pulls back
+  float px = max(max(fwidth(q.x), fwidth(q.y)), 1e-4), far = smoothstep(0.008, 0.035, px), fine = 1.0 - smoothstep(0.006, 0.02, px);
+  #define LINE(e, w) (1.0 - smoothstep(max(w, px * 0.6), max(w, px * 0.6) + px, e))
+  if (T == 13.0) {   // WOOD: grain along the plank, a seam every a metres across it (b = 1: the grain runs up the face)
+    vec2 g = vSurf.z > 0.5 ? q.yx : q;
+    float pw = vSurf.y, pid = pw > 0.0 ? floor(g.y / pw) : 0.0, off = h12(vec2(pid, seed * 17.0)) * 9.0;
+    float grain = vn(vec2(g.x * 1.6 + off, g.y * 34.0 + off)) * 0.65 + vn(vec2(g.x * 0.5 + off, g.y * 80.0)) * 0.35;
+    float figure = smoothstep(0.4, 0.5, fract(grain * 2.6 + g.y * 3.0 + vn(g * 0.8) * 1.5));
+    float tone = h12(vec2(pid, seed * 3.1 + 1.0));
+    base *= 0.9 + mix(0.12, 0.26, far) * (tone - 0.35) + ((grain - 0.5) * 0.18 - figure * 0.06) * mix(0.35, 1.0, fine);
+    base *= 1.0 + far * 0.08 * (vn(vec2(g.x * 0.9 + off, pid)) - 0.5) * 2.0;   // long streaks down each plank
+    if (pw > 0.0) {
+      float e = min(fract(g.y / pw), 1.0 - fract(g.y / pw)) * pw;
+      float u = fract((g.x + off * 0.31) / 1.8), j = min(u, 1.0 - u) * 1.8;   // butt joints, staggered per plank
+      base = mix(base, base * 0.55, max(LINE(e, 0.004), LINE(j, 0.003) * 0.8));
+    }
+  } else if (T == 14.0) {   // TILE: glazed a x b tiles in running bond, pale grout, a glint on the glaze
+    vec2 sz = vec2(max(vSurf.y, 0.04), max(vSurf.z, 0.03)), p = q;
+    p.x += mod(floor(p.y / sz.y), 2.0) * sz.x * 0.5;
+    vec2 id; vec2 e = cellOf(p, sz, id); float ed = min(e.x, e.y);
+    base *= 0.93 + mix(0.09, 0.16, far) * h12(id + seed * 9.0);
+    base += base * 0.12 * (1.0 - smoothstep(0.004, 0.02, ed)) * fine;
+    base += vec3(0.07) * step(0.9, fract((q.x - q.y * 0.6) * 0.7));
+    base = mix(base, vec3(0.74, 0.74, 0.71), LINE(ed, 0.0025) * mix(1.0, 0.75, far));
+  } else if (T == 15.0) {   // CANVAS: a coarse weave up close, faded patches from afar
+    base *= 0.96 + 0.04 * sin(q.x * 150.0) * sin(q.y * 150.0) * fine + (vn(q * 2.5) - 0.5) * mix(0.1, 0.18, far);
+  } else if (T == 16.0) {   // PEG: pegboard, a hole every a metres (from afar: a dotted tone)
+    float sp = max(vSurf.y, 0.03); vec2 f = fract(q / sp) - 0.5;
+    float hole = 1.0 - smoothstep(0.16, 0.24 + px / sp, length(f));
+    base = mix(base * (0.96 + 0.06 * vn(q * 8.0)), base * 0.3, mix(hole, 0.16, far));
+  } else if (T == 17.0) {   // PLASTER: hand-trowelled swirls, warm patches, a hairline crack now and then
+    float sw = fbm(q * 1.4 + vec2(fbm(q * 2.6), fbm(q * 2.6 + 4.0)) * 1.6);
+    base *= 0.9 + mix(0.12, 0.2, far) * sw;
+    base *= 1.0 + far * 0.1 * (vn(q * 0.6 + 2.0) - 0.5);   // big damp patches
+    float cr = abs(vn(q * vec2(2.2, 3.4) + 11.0) - 0.5) / 3.0;
+    base *= 1.0 - LINE(cr, 0.0035) * 0.22 * step(0.6, vn(q * 0.7 + 3.0));
+  } else {   // TERRAZZO: chips of matcha, berry, coffee and foam set in a pale ground (bigger chips from afar)
+    float sc = mix(24.0, 13.0, far);
+    vec2 c = floor(q * sc), f = fract(q * sc) - 0.5 + (vec2(h12(c + 1.3), h12(c + 7.7)) - 0.5) * 0.5;
+    float r = h12(c + seed * 5.0), chip = step(0.7, r) * (1.0 - smoothstep(0.16, 0.26, length(f * vec2(1.0, 0.7 + 0.6 * h12(c)))));
+    vec3 cc = r > 0.93 ? vec3(0.42, 0.55, 0.2) : r > 0.86 ? vec3(0.8, 0.32, 0.36) : r > 0.78 ? vec3(0.3, 0.17, 0.1) : vec3(0.95, 0.93, 0.88);
+    base = mix(base * (0.95 + 0.07 * vn(q * 9.0)), cc, chip);
+  }
+  #undef LINE
+  } else if (T == 19.0) {   // ASPHALT: aggregate, patched squares, tar snakes, an oil stain or two
+    float px = max(max(fwidth(q.x), fwidth(q.y)), 1e-4), far = smoothstep(0.008, 0.035, px);
+    base *= 0.9 + 0.08 * h12(floor(q * mix(55.0, 18.0, far))) + vn(q * 3.5) * mix(0.07, 0.12, far);
+    base *= 1.0 - step(0.8, h12(floor(q / 1.9) + 4.0)) * mix(0.09, 0.15, far);
+    float tw = max(0.012, px * 0.25);   // tar snakes stay at least a pixel wide
+    base *= 1.0 - (1.0 - smoothstep(tw, tw + px * 0.25, abs(vn(q * 0.8 + 5.0) - 0.5))) * 0.4;
+    base *= 1.0 - smoothstep(0.78, 0.92, vn(q * 0.55 + 21.0)) * 0.3;
   }
   if (T == 0.0 && glow > 1.4) glow *= 0.72 + 0.28 * sin(uTime * 2.2 + h12(floor(vWP.xz * 4.0)) * 6.28);   // string bulbs twinkle
   base *= grime;

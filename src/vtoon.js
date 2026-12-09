@@ -28,6 +28,9 @@ export const TU = {
   uLC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
   uClipX: { value: 1e4 },   // the diorama's cut: anything past |x| (cars driving off) is not drawn
   uWet: { value: 0 },       // rain: darker, glossier ground with puddles
+  // the awake field (drink-shop spec): full colour inside a rounded rectangle (centre x/z, half sizes), fading to
+  // uAwake2.y saturation over uAwake2.z metres past its rounded edge of radius uAwake2.x; uAwake2.w = 0 turns it off
+  uAwake: { value: new THREE.Vector4(0, 0, 0, 0) }, uAwake2: { value: new THREE.Vector4(0, 0.25, 2.5, 0) },
 };
 /** The air: density (per metre), how fast it thins with height, sun / sky / lamp in-scatter, the haze colour. */
 export const AU = {
@@ -63,6 +66,7 @@ const TOON_FRAG = FRAG_DECL + `
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uShadeCol; uniform vec3 uSkyCol;
 uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowTexel; uniform float uCloud;
 uniform vec4 uLP[6]; uniform vec3 uLC[6]; uniform float uClipX; uniform float uWet;
+uniform vec4 uAwake; uniform vec4 uAwake2;
 varying vec3 vCol; varying vec2 vUv; varying vec3 vNV;
 float shadowAt(vec3 wp, vec3 N, float ndl) {
   vec4 sc = uShadowMat * vec4(wp + N * 0.04 + uSunDir * 0.02, 1.0);
@@ -110,6 +114,13 @@ void main() {
     c += base * uLC[i] * f * f * (0.3 + 0.7 * max(dot(N, d / max(dl, 1e-3)), 0.0)) * nk;
   }
   c += totalEmissiveRadiance;
+  if (uAwake2.w > 0.5) {   // outside the awake field the world loses its colour (a cool grey, not a dead one)
+    vec2 e = abs(vWP.xz - uAwake.xy) - uAwake.zw;
+    float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - uAwake2.x;
+    float k = smoothstep(0.0, uAwake2.z, d);
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, mix(vec3(l), c, uAwake2.y) * vec3(0.96, 0.99, 1.05), k);
+  }
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -119,6 +130,78 @@ export function vbToonMaterial() {
     uniforms: { ...VB_U, ...TU, uLift: { value: 0 }, tDecal: { value: decalAtlas() } },
     vertexShader: TOON_VERT, fragmentShader: TOON_FRAG, vertexColors: true,
     defines: { USE_UV: '' },
+  });
+}
+
+/** The toon light for a textured (skinned) character, so it shares the buildings' sun, shade, shadow, pools and the
+ *  awake field. The base colour comes from `map` (flat palette colours). The drawn face is its own small mesh with
+ *  this material, a transparent face sheet as `map` and opt.transparent; uUvT (scale xy, offset zw) picks the cell. */
+export function charToonMaterial(map, opt = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...TU, uNight: VB_U.uNight, uTime: VB_U.uTime, map: { value: map }, uGlow: { value: opt.glow ?? 0.04 },
+      uAlpha: { value: opt.alphaTest ?? 0 }, uUvT: { value: new THREE.Vector4(1, 1, 0, 0) } },
+    vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      uniform vec4 uUvT; varying vec2 vUv; varying vec3 vNV; varying vec3 vWP;
+      void main(){
+        vUv = uv * uUvT.xy + uUvT.zw;
+        #include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vNV = normalize(normalMatrix * objectNormal);
+        vec4 wp = modelMatrix * vec4(transformed, 1.0); vWP = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uShadeCol; uniform vec3 uSkyCol;
+      uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowTexel; uniform float uCloud, uTime, uNight;
+      uniform vec4 uLP[6]; uniform vec3 uLC[6]; uniform float uClipX; uniform vec4 uAwake; uniform vec4 uAwake2;
+      uniform sampler2D map; uniform float uGlow, uAlpha;
+      varying vec2 vUv; varying vec3 vNV; varying vec3 vWP;
+      float shadowAt(vec3 wp, vec3 N, float ndl) {
+        vec4 sc = uShadowMat * vec4(wp + N * 0.03 + uSunDir * 0.02, 1.0);
+        vec3 c = sc.xyz / sc.w;
+        if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+        float bias = 0.0003 + 0.001 * (1.0 - clamp(ndl, 0.0, 1.0)), s = 0.0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
+          s += step(c.z - bias, texture2D(uShadowMap, c.xy + vec2(float(i), float(j)) * uShadowTexel * 1.25).r);
+        return smoothstep(0.3, 0.7, s / 9.0);
+      }
+      void main(){
+        if (abs(vWP.x) > uClipX) discard;
+        vec4 tex = texture2D(map, vUv);
+        if (tex.a < uAlpha) discard;
+        vec3 base = tex.rgb;
+        vec3 normal = normalize(vNV) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 N = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+        vec3 V = normalize(cameraPosition - vWP);
+        float ndl = dot(N, uSunDir);
+        float sh = shadowAt(vWP, N, ndl);
+        // a character's terminator sits a little further round than a wall's, so a round head keeps a lit half
+        float lit = smoothstep(-0.12, -0.02, ndl) * sh;
+        vec3 c = mix(base * uShadeCol, base * uSunCol, lit);
+        c += base * uSkyCol * (0.08 + 0.08 * max(N.y, 0.0));
+        float rim = smoothstep(0.62, 0.85, 1.0 - max(dot(N, V), 0.0));
+        c += base * uSkyCol * rim * 0.18;
+        float nk = smoothstep(0.3, 1.0, uNight);
+        for (int i = 0; i < 6; i++) {
+          vec3 d = uLP[i].xyz - vWP; float dl = length(d);
+          float f = 1.0 - smoothstep(0.0, uLP[i].w, dl);
+          c += base * uLC[i] * f * f * (0.3 + 0.7 * max(dot(N, d / max(dl, 1e-3)), 0.0)) * nk;
+        }
+        c += base * uGlow;   // the house self-glow: the shaded side never sinks into the room
+        if (uAwake2.w > 0.5) {
+          vec2 e = abs(vWP.xz - uAwake.xy) - uAwake.zw;
+          float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - uAwake2.x;
+          float k = smoothstep(0.0, uAwake2.z, d);
+          float l = dot(c, vec3(0.299, 0.587, 0.114));
+          c = mix(c, mix(vec3(l), c, uAwake2.y) * vec3(0.96, 0.99, 1.05), k);
+        }
+        gl_FragColor = vec4(c, ${opt.transparent ? 'tex.a' : '1.0'});
+      }`,
+    side: opt.side ?? THREE.FrontSide, transparent: !!opt.transparent, depthWrite: !opt.transparent,
   });
 }
 

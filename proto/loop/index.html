@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<!-- everything resolves from the repo root, like proto/shop and proto/matcha -->
+<base href="../../">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#17120F">
+<title>Refillit · 營業循環原型</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="design/ui-explore/v2/kit/tokens.css">
+<link rel="stylesheet" href="proto/loop/loop.css">
+</head>
+<body>
+<!-- the two prototypes, each in its own frame: the shop diorama underneath, the making counter over it (iris) -->
+<iframe id="shop" src="proto/shop/index.html?embed=1" title="店面"></iframe>
+
+<div id="hud" class="ui">
+  <div class="logo">
+    <svg class="brush" viewBox="0 0 260 60"><path d="M6 38c40-16 90-24 150-22 30 1 60 6 96 4-30 10-70 16-110 18-50 2-90 6-136 12z" fill="var(--matcha)"/></svg>
+    <div class="w cond">REFILLIT</div>
+    <span class="tag cond" id="tag">抹茶巷 5-07 · AWAKE 0</span>
+  </div>
+  <div class="money cond" id="money"><small>WON</small>₩ 0</div>
+  <div class="sus crt mono" id="sus" title="可疑度">可疑 <span></span></div>
+</div>
+
+<div id="queue" class="ui"></div>
+<div id="regs" class="ui"></div>
+
+<button id="makebtn" class="ui">
+  <svg class="lid" viewBox="0 0 236 178"><path d="M14 40c0-22 20-30 40-30h130c22 0 40 8 40 30v14H14z" fill="var(--ink)"/><path d="M6 54h226v70c0 8-6 10-12 10h-60c-6 0-8 4-8 10v16c0 7-4 10-9 10s-9-3-9-10v-8c0-6-3-8-8-8H74c-5 0-7 4-7 10v24c0 7-4 10-9 10s-9-3-9-10v-26c0-6-3-8-8-8H18c-8 0-12-4-12-12z" fill="var(--matcha)" stroke="var(--ink)" stroke-width="4"/><rect x="86" y="0" width="18" height="26" rx="4" fill="var(--ink)"/></svg>
+  <span class="lbl cond">MAKE</span><span class="sub" id="makesub">等客人上門…</span>
+</button>
+
+<div id="patrolbar" class="ui crt mono" hidden><b>ORDER // PATROL</b><span>無人機巡邏 · 抹茶巷 5-07 · 店面切換成維修站外觀</span></div>
+
+<div id="make"><iframe id="matcha" src="proto/matcha/index.html?embed=1" title="手做"></iframe></div>
+
+<!-- a feeling order: the guest can't name a drink; you read what they mean and circle it on the receipt -->
+<section id="read" class="layer" hidden>
+  <div class="slab"></div>
+  <img class="fig sticker" alt="">
+  <div class="top"><span class="tagx cond" id="rd-no">No.031 · 剛醒來</span><span class="feel cond">FEELING ORDER</span></div>
+  <div class="bubble">
+    <svg class="tail" viewBox="0 0 34 30"><path d="M32 2L2 16l30 12" fill="var(--white)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/></svg>
+    <p id="rd-say"></p>
+    <div class="tiny">叫不出飲料的名字</div>
+  </div>
+  <div class="ticket"><div class="paper" id="rd-rows"></div></div>
+  <div class="note"><span class="tiny cond">猜錯也能做</span>只是喚醒會弱一點</div>
+  <button class="lidbtn" id="rd-go">
+    <svg class="lid" viewBox="0 0 236 178"><path d="M14 40c0-22 20-30 40-30h130c22 0 40 8 40 30v14H14z" fill="var(--ink)"/><path d="M6 54h226v70c0 8-6 10-12 10h-60c-6 0-8 4-8 10v16c0 7-4 10-9 10s-9-3-9-10v-8c0-6-3-8-8-8H74c-5 0-7 4-7 10v24c0 7-4 10-9 10s-9-3-9-10v-26c0-6-3-8-8-8H18c-8 0-12-4-12-12z" fill="var(--matcha)" stroke="var(--ink)" stroke-width="4"/><rect x="86" y="0" width="18" height="26" rx="4" fill="var(--ink)"/></svg>
+    <span class="lbl cond">MAKE</span><span class="sub">猜好了就開始</span>
+  </button>
+  <button class="back" id="rd-back">‹ 先等等</button>
+</section>
+
+<!-- after a feeling order: how well you read them + how well you made it fill the awakening bar -->
+<section id="wake" class="layer guest" hidden>
+  <img class="head sticker" alt="">
+  <div class="h cond">AWAKENING</div>
+  <div class="paper"><ul id="wk-rows"></ul></div>
+  <div class="meter"><div class="lab"><span>喚醒</span><b class="cond" id="wk-pct">0%</b></div><div class="segs" id="wk-segs"></div></div>
+  <p class="msg" id="wk-msg"></p>
+  <button class="go" id="wk-go" hidden><span class="cond">BACK</span><span id="wk-go-t">回店裡 →</span></button>
+</section>
+
+<!-- the cut-in: the grey city sliced, the guest's own colour comes up from underneath -->
+<section id="cut" class="layer guest" hidden>
+  <img class="grey" src="design/ui-explore/v2/kit/cut/street.png" alt="">
+  <div class="col"></div><div class="rays"></div><div class="dots"></div><div class="edge"></div>
+  <div class="big cond" id="ct-big"><b></b><b></b></div>
+  <div class="tagx" id="ct-tag"></div>
+  <img class="fig sticker" alt="">
+  <div class="say"><p id="ct-say"></p></div>
+  <svg class="pin" viewBox="0 0 58 58"><circle cx="29" cy="29" r="26" fill="var(--foam)" stroke="var(--ink)" stroke-width="3"/><path d="M17 40c0-14 8-24 24-25-1 15-10 24-24 25zm0 0l12-12" fill="var(--matcha)" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+  <button class="go" id="ct-go"><span class="cond">REGULAR</span><span id="ct-go-t">給她葉子別針 · 成為常客 →</span></button>
+</section>
+
+<!-- the new regular's card -->
+<section id="card" class="layer guest" hidden>
+  <div class="cardx">
+    <div class="band cond"><span>REGULAR</span><span id="cd-code">R-01</span></div>
+    <img class="head sticker" alt="">
+    <div class="name" id="cd-name"></div>
+    <div class="rowx"><small class="cond">會做</small><span id="cd-knows"></span></div>
+    <div class="rowx"><small class="cond">你在店裡</small><span>排隊的一般單多了，會幫你接她會做的那種</span></div>
+    <div class="rowx"><small class="cond">你不在時</small><span>之後開放：幫你顧店</span></div>
+    <div class="rowx"><small class="cond">感覺訂單</small><span>還是只有你能做</span></div>
+  </div>
+  <button class="go" id="cd-go"><span class="cond">OPEN</span><span>回店裡 →</span></button>
+</section>
+
+<div id="tap" class="layer"><div><b class="cond">REFILLIT</b><span>點一下，拉開鐵捲門</span><small id="tap-sub"></small></div></div>
+<div id="toast" class="ui"></div>
+<div id="dev" class="ui"><button id="dev-reset" title="清掉存檔重來">重來</button></div>
+<div id="grain" class="ui"></div>
+
+<script type="module" src="proto/loop/loop.js"></script>
+</body>
+</html>
