@@ -24,6 +24,7 @@
 import * as THREE from 'three';
 import { roundBox } from '../../src/vbuild.js';
 import { ToonPipeline, TU } from '../../src/vtoon.js';
+import { cupLog } from '../playlog/rec.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -56,6 +57,8 @@ const DRINK = q.get('drink');   // ?drink=berry / ?drink=matcha forces the guest
 // ?embed=1: inside proto/loop (the shop's loop). No start card; the page waits for {cmd:'make', order} from the parent,
 // makes that one order, and the result's NEXT button posts {type:'served'} back instead of starting another
 const EMBED = q.has('embed');
+// the playtest log (proto/playlog): every cup's steps and timings, read on proto/playlog/
+const logEv = (() => { const h = cupLog({ embed: EMBED }); return (k, d) => { try { return h(k, d); } catch (err) { console.warn('playlog', err); return null; } }; })();
 const GUESTS = [
   { who: '智妍', tag: '熟客', line: '老樣子，但今天想換個口味。' },
   { who: '隔壁大樓的維修員', tag: '熟客', line: '快一點，休息時間只有十分鐘。' },
@@ -1817,6 +1820,7 @@ function finishStd() {
   $('#result').hidden = false; $('#bar').hidden = true; $('#steps').hidden = true;
   Sound.ping(r.verdict === 'PASS' ? 1320 : 440, 0.25, 0.15);
   window.__mt.last = r;
+  logEv('done', { grade: r.verdict, total: r.total, items: r.items });
 }
 const LINES = {
   S: ['……這個顏色，跟我記憶裡的一樣。', '我好像，第一次知道什麼叫好喝。', '每一個細節都對。謝謝你。'],
@@ -1993,7 +1997,7 @@ function renderSteps() {
 }
 function goStep(i) {
   if (S.step < STEPS.length && ST[cur().id].leave && i !== S.step) ST[cur().id].leave();
-  S.step = i; S.holding = false; S.busy = false; S.cue = false; S.sayK = null; $('#next').classList.remove('go'); $('#edge-next').classList.remove('go'); $('#ghost').classList.remove('on');
+  S.step = i; logEv('step', { i, id: STEPS[i].id }); S.holding = false; S.busy = false; S.cue = false; S.sayK = null; $('#next').classList.remove('go'); $('#edge-next').classList.remove('go'); $('#ghost').classList.remove('on');
   const st = cur(); view = st.view;
   renderSteps(); hint(hintOf(st)); showNext();
   ST[st.id].enter && ST[st.id].enter();
@@ -2025,6 +2029,7 @@ function finish() {
   $('#result').hidden = false; $('#bar').hidden = true; $('#steps').hidden = true;
   Sound.ping(grade === 'S' || grade === 'A' ? 1320 : 660, 0.25, 0.15);
   window.__mt.last = { grade, ...r };
+  logEv('done', { grade, total: r.total, items: r.items, patrol: pr ? { caught: !!pr.caught, hid: !!pr.hid } : null });
 }
 function resetScene(sp) {
   S?.glassCubes.forEach((c) => c.removeFromParent()); S?.glassBerries.forEach((c) => c.removeFromParent());
@@ -2044,6 +2049,7 @@ function resetScene(sp) {
   scoop.position.set(-26, 22, -2); scoop.visible = false;
   matchaColors(); syncLiquid(); setTicket();
   $('#result').hidden = true; $('#bar').hidden = false; $('#steps').hidden = false;
+  logEv('cup', { kind: S.kind, std: S.std, feel: S.feel, no: S.no });
   goStep(0);
   if (S.std) {   // the inspector walks in: the tape slaps across, and the rules turn round
     const tape = $('#tape'); tape.querySelector('span').textContent = '秩序巡檢 · INSPECTION';
@@ -2108,10 +2114,10 @@ function navigate(d) {
   if (!S || !$('#result').hidden || !$('#start').hidden || !$('#recipe').hidden) return;
   const i = S.step + d, st = ST[cur().id];
   if (i < 0 || i >= STEPS.length) return;
-  if (H.a > 0.02 || H.drag) { toast('東西還在暗格裡，先往上拖拿出來'); return; }
-  if (d > 0 && scanActive() && STEPS[i].id === 'seal') { toast('巡邏中，等光過去再封杯'); return; }
-  if (S.busy || S.holding || (st.ready && !st.ready())) { toast('等一下，還在動'); return; }
-  if (d > 0 && st.gate) { const g = st.gate(); if (g) { toast(g); return; } }
+  if (H.a > 0.02 || H.drag) { toast('東西還在暗格裡，先往上拖拿出來'); logEv('blocked', { why: 'stash' }); return; }
+  if (d > 0 && scanActive() && STEPS[i].id === 'seal') { toast('巡邏中，等光過去再封杯'); logEv('blocked', { why: 'scan' }); return; }
+  if (S.busy || S.holding || (st.ready && !st.ready())) { toast('等一下，還在動'); logEv('blocked', { why: 'busy' }); return; }
+  if (d > 0 && st.gate) { const g = st.gate(); if (g) { toast(g); logEv('blocked', { why: g }); return; } }
   goStep(i);
   const bar = $('#bar'); bar.classList.remove('in-next', 'in-prev'); void bar.offsetWidth; bar.classList.add(d > 0 ? 'in-next' : 'in-prev'); waveBar(d);
   Sound.burst(0.06, d > 0 ? 1700 : 1300, 1.2, 0.1);
@@ -2147,10 +2153,11 @@ $('#swap').addEventListener('click', putBottleBack);
 $('#prev').addEventListener('click', () => navigate(-1));
 addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') navigate(1); else if (e.key === 'ArrowLeft') navigate(-1); });
 $('#rs-next').addEventListener('click', () => {
+  const log = logEv('served');
   if (!EMBED) { resetScene(); return; }
   const r = window.__mt.last || {};
   parent.postMessage({ type: 'served', no: S.no, kind: S.kind, grade: r.grade, verdict: r.verdict, total: r.total, sec: r.sec,
-    items: (r.items || []).map((it) => ({ k: it.k, s: it.s })), caught: !!S.patrolRes?.caught, sus: stats.sus }, '*');
+    items: (r.items || []).map((it) => ({ k: it.k, s: it.s })), caught: !!S.patrolRes?.caught, sus: stats.sus, log }, '*');
 });
 $('#btn-recipe').addEventListener('click', () => { $('#recipe').hidden = false; });
 $('#recipe').addEventListener('click', () => { $('#recipe').hidden = true; });
@@ -2177,7 +2184,7 @@ function frame(now) {
     patrolTick(dt);
     // done with this one (the ticket's target reached, hands off): the › pulses and the step line says so; the player swipes on
     const ok = !S.busy && !S.holding && H.a < 0.01 && !scanActive() && !!(st.done && st.done()) && S.step < STEPS.length - 1;
-    if (ok !== S.cue) { S.cue = ok; $('#next').classList.toggle('go', ok); $('#edge-next').classList.toggle('go', ok); renderSteps(); if (ok) { Sound.ping(1180, 0.06, 0.07); buzz(10, 'LIGHT'); } }
+    if (ok !== S.cue) { S.cue = ok; logEv('cue', { on: ok }); $('#next').classList.toggle('go', ok); $('#edge-next').classList.toggle('go', ok); renderSteps(); if (ok) { Sound.ping(1180, 0.06, 0.07); buzz(10, 'LIGHT'); } }
     $('#ghost').classList.toggle('on', S.cue && !swipe);   // the swipe demo, out of the way while a finger is down
   }
   updatePowder(dt); updateParticles(dt);

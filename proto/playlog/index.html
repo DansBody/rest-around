@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Refillit · 試玩記錄</title>
+<style>
+  :root { --ink: #17120F; --paper: #F4F0E8; --line: #d8d1c4; --matcha: #5E7330; --coral: #C8434B; --mute: #8C847A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 -apple-system, "Noto Sans TC", "PingFang TC", sans-serif; padding: max(14px, env(safe-area-inset-top)) 14px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 22px 0 6px; padding-top: 12px; border-top: 2px solid var(--ink); }
+  h3 { font-size: 13px; margin: 14px 0 6px; color: var(--mute); letter-spacing: .04em; }
+  .sub { color: var(--mute); font-size: 12px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  button { font: inherit; font-weight: 700; border: 2px solid var(--ink); background: #fff; border-radius: 10px; padding: 6px 12px; }
+  button.warn { color: var(--coral); border-color: var(--coral); }
+  .wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { border-collapse: collapse; font-size: 12.5px; white-space: nowrap; }
+  th, td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: right; }
+  th { font-size: 11px; color: var(--mute); font-weight: 600; text-align: right; }
+  td.l, th.l { text-align: left; }
+  .hot { color: var(--coral); font-weight: 700; }
+  .ok { color: var(--matcha); font-weight: 700; }
+  .k { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .k div { background: #fff; border: 1.5px solid var(--ink); border-radius: 10px; padding: 8px 10px; }
+  .k b { display: block; font-size: 20px; }
+  .k small { color: var(--mute); }
+  .steps { display: flex; height: 12px; min-width: 160px; border-radius: 3px; overflow: hidden; }
+  .steps i { display: block; height: 100%; border-right: 1px solid #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--mute); margin: 4px 0 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
+  .note { background: #fff; border-left: 4px solid var(--matcha); padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+  .note.bad { border-color: var(--coral); }
+  .empty { color: var(--mute); padding: 30px 0; text-align: center; }
+</style>
+</head>
+<body>
+<h1>試玩記錄</h1>
+<div class="sub">做單手感驗證：同一杯做十次還好不好玩、每 30–40 秒有沒有只有你能做的事。記錄存在這支手機／這個瀏覽器裡。</div>
+<div class="bar">
+  <button id="copy">複製記錄（貼給 Claude）</button>
+  <button id="dl">下載 JSON</button>
+  <button id="clear" class="warn">清除全部</button>
+</div>
+<div id="out"></div>
+<script type="module">
+const KEY = 'refillit.playlog';
+const data = JSON.parse(localStorage.getItem(KEY) || '{"sessions":[]}');
+const $ = (s) => document.querySelector(s);
+const NAME = { matcha: '抹茶拿鐵', berry: '草莓牛奶', std: '標準飲料' };
+const STEP = { ice: '冰塊', syrup: '甜度', milk: '牛奶', sift: '抹茶粉', whisk: '刷茶', layer: '分層', seal: '封杯', berry: '草莓', muddle: '搗', shake: '搖勻', sticker: '封條' };
+const COL = { ice: '#9cc3e6', syrup: '#d39a4c', milk: '#d9d4c7', sift: '#8fb24a', whisk: '#5E7330', layer: '#3c5320', seal: '#8C847A', berry: '#dc4a60', muddle: '#b3223a', shake: '#76826a', sticker: '#5a6dbf' };
+const fmt = (x, d = 0) => (x == null || Number.isNaN(x) ? '—' : x.toFixed(d));
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const avg = (a) => (a.length ? sum(a) / a.length : null);
+const when = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const ids = (c) => [...new Set(c.steps.map((s) => s.id))];
+const stepSec = (c, id) => sum(c.steps.filter((s) => s.id === id).map((s) => s.sec));
+
+function cupTable(cups) {
+  const used = [...new Set(cups.flatMap(ids))];
+  const rows = cups.map((c, n) => {
+    const kind = c.std ? 'std' : c.kind, cue = sum(c.steps.map((s) => s.cueWait)), backs = sum(c.steps.map((s) => s.back));
+    const touchPct = c.sec ? (c.touch / c.sec) * 100 : null;
+    const bar = `<div class="steps">${ids(c).map((id) => `<i title="${STEP[id] || id} ${fmt(stepSec(c, id), 1)} 秒" style="width:${(stepSec(c, id) / c.sec) * 100}%;background:${COL[id] || '#999'}"></i>`).join('')}</div>`;
+    return `<tr><td>${n + 1}</td><td class="l">${NAME[kind] || kind}${c.feel ? ' · 感覺單' : ''}</td><td>${fmt(c.sec)}</td><td>${fmt(touchPct)}%</td>
+      <td class="${c.maxGap >= 8 ? 'hot' : ''}">${fmt(c.maxGap, 1)}<small> ${STEP[c.maxGapAt] || ''}</small></td><td class="${cue >= 4 ? 'hot' : ''}">${fmt(cue, 1)}</td>
+      <td>${backs || ''}</td><td>${c.blocked?.length || ''}</td><td class="${['S', 'A', 'PASS'].includes(c.grade) ? 'ok' : ['C', 'D', 'FLAG'].includes(c.grade) ? 'hot' : ''}">${c.grade || '—'}</td>
+      <td>${fmt(c.resultSec, 1)}</td><td class="l">${bar}</td>${used.map((id) => `<td>${c.steps.some((s) => s.id === id) ? fmt(stepSec(c, id), 1) : ''}</td>`).join('')}</tr>`;
+  }).join('');
+  return `<div class="legend">${Object.keys(STEP).filter((id) => cups.some((c) => ids(c).includes(id))).map((id) => `<span><i style="background:${COL[id]}"></i>${STEP[id]}</span>`).join('')}</div>
+  <div class="wrap"><table><tr><th>#</th><th class="l">飲品</th><th>秒</th><th>摸著</th><th>最長沒摸</th><th>亮了沒滑</th><th>返回</th><th>擋下</th><th>等第</th><th>看結果</th><th class="l">每步佔比</th>${used.map((id) => `<th>${STEP[id] || id}</th>`).join('')}</tr>${rows}</table></div>`;
+}
+
+// the same drink made again and again: did it get quicker, better, or did one step stay slow?
+function trend(cups) {
+  const out = [];
+  for (const kind of ['matcha', 'berry', 'std']) {
+    const cs = cups.filter((c) => (c.std ? 'std' : c.kind) === kind && c.sec);
+    if (cs.length < 3) continue;
+    const k = Math.min(3, Math.floor(cs.length / 2)), first = cs.slice(0, k), lastC = cs.slice(-k);
+    const s1 = avg(first.map((c) => c.sec)), s2 = avg(lastC.map((c) => c.sec));
+    const g = (c) => c.total ?? null, g1 = avg(first.map(g).filter((x) => x != null)), g2 = avg(lastC.map(g).filter((x) => x != null));
+    const steps = ids(cs[0]).map((id) => ({ id, a: avg(first.map((c) => stepSec(c, id))), b: avg(lastC.map((c) => stepSec(c, id))) }));
+    const slow = steps.slice().sort((x, y) => y.b - x.b)[0];
+    out.push(`<div class="note"><b>${NAME[kind]}</b> 做了 ${cs.length} 杯：前 ${k} 杯平均 ${fmt(s1)} 秒 → 後 ${k} 杯 ${fmt(s2)} 秒${g1 != null ? `，分數 ${fmt(g1 * 100)} → ${fmt(g2 * 100)}` : ''}。
+      最後還是最花時間的一步：<b>${STEP[slow.id] || slow.id}</b>（${fmt(slow.a, 1)} → ${fmt(slow.b, 1)} 秒）。
+      <div class="wrap"><table><tr><th class="l">步驟</th>${steps.map((s) => `<th>${STEP[s.id] || s.id}</th>`).join('')}</tr>
+      <tr><td class="l">前 ${k} 杯</td>${steps.map((s) => `<td>${fmt(s.a, 1)}</td>`).join('')}</tr>
+      <tr><td class="l">後 ${k} 杯</td>${steps.map((s) => `<td>${fmt(s.b, 1)}</td>`).join('')}</tr></table></div></div>`);
+  }
+  return out.join('');
+}
+
+// the shop's rhythm from the 5 s samples: time with nothing only you could do (in the shop, no free order)
+function rhythm(s) {
+  const ticks = s.ev.filter((e) => e[1] === 'tick');
+  if (ticks.length < 3) return '<div class="sub">營業時間太短，還看不出節奏。</div>';
+  const DT = 5, by = {};
+  let streak = 0, streaks = [], choice = 0, cs = 0, cstreaks = [];
+  for (const [t, , d] of ticks) {
+    by[d.screen] = (by[d.screen] || 0) + DT;
+    const idle = (d.screen === 'shop' || d.screen === 'tab') && d.free === 0;
+    const wait = d.screen === 'shop' && d.free > 0;
+    if (idle) streak += DT; else { if (streak) streaks.push([t - streak, streak]); streak = 0; }
+    if (wait) { choice += DT; cs += DT; } else { if (cs) cstreaks.push([t - cs, cs]); cs = 0; }
+  }
+  if (streak) streaks.push([ticks.at(-1)[0] - streak, streak]);
+  if (cs) cstreaks.push([ticks.at(-1)[0] - cs, cs]);
+  const total = ticks.length * DT, idle = sum(streaks.map((x) => x[1])), long = streaks.filter((x) => x[1] >= 30);
+  const begins = s.ev.filter((e) => e[1] === 'begin'), arrivals = s.ev.filter((e) => e[1] === 'arrive');
+  const feelWait = begins.filter((e) => e[2].type === 'feel').map((e) => e[2].waited);
+  const mm = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+  return `<div class="k">
+    <div><small>營業</small><b>${mm(total)}</b></div>
+    <div><small>在做飲料</small><b>${fmt(((by.make || 0) / total) * 100)}%</b></div>
+    <div><small>沒事可做（店裡沒有你能接的單）</small><b class="${idle / total > 0.2 ? 'hot' : ''}">${fmt((idle / total) * 100)}%</b></div>
+    <div><small>最長一段沒事可做</small><b class="${Math.max(0, ...streaks.map((x) => x[1])) >= 30 ? 'hot' : ''}">${Math.max(0, ...streaks.map((x) => x[1]))} 秒</b></div>
+    <div><small>有單但還沒接（自己在看別的）</small><b>${fmt((choice / total) * 100)}%</b></div>
+    <div><small>客人 / 你接的 / 常客接的</small><b>${arrivals.length} / ${begins.length} / ${s.ev.filter((e) => e[1] === 'take').length}</b></div>
+    ${feelWait.length ? `<div><small>感覺單等你多久才接</small><b>${fmt(avg(feelWait))} 秒</b></div>` : ''}
+  </div>
+  ${long.length ? `<div class="note bad">超過 30 秒沒事可做 ${long.length} 次：${long.map(([t, d]) => `${mm(t)} 起 ${d} 秒`).join('、')}。這就是「玩家在發呆」的地方。</div>`
+    : '<div class="note">沒有超過 30 秒的空檔：一直都有你能做的事。</div>'}
+  <h3>畫面時間</h3><div class="sub">${Object.entries(by).map(([k, v]) => `${({ make: '做飲料', shop: '店裡', tab: '其他分頁', read: '讀感覺單', wake: '喚醒', cut: '切入', card: '常客卡' })[k] || k} ${mm(v)}`).join(' · ')}</div>`;
+}
+
+function render() {
+  const ss = data.sessions.filter((s) => s.cups.length || s.ev.some((e) => e[1] === 'open')).reverse();
+  if (!ss.length) { $('#out').innerHTML = '<div class="empty">還沒有記錄。去 <a href="../loop/">營業循環</a> 或 <a href="../matcha/">抹茶原型</a> 做幾杯再回來。</div>'; return; }
+  $('#out').innerHTML = ss.map((s) => `<h2>${s.src === 'loop' ? '營業循環' : '抹茶原型'} · ${when(s.at)} <span class="sub">${s.ua} · ${s.cups.length} 杯</span></h2>
+    ${s.src === 'loop' ? `<h3>節奏</h3>${rhythm(s)}` : ''}
+    ${s.cups.length ? `<h3>同一杯做很多次</h3>${trend(s.cups) || '<div class="sub">同一種飲料做到 3 杯以上，才看得出有沒有變快、變好。</div>'}<h3>每一杯</h3>${cupTable(s.cups)}` : ''}`).join('');
+}
+render();
+$('#copy').addEventListener('click', async () => {
+  const txt = JSON.stringify(data);
+  try { await navigator.clipboard.writeText(txt); $('#copy').textContent = `已複製（${Math.round(txt.length / 1024)} KB）`; }
+  catch { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); $('#copy').textContent = '已複製'; }
+});
+$('#dl').addEventListener('click', () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  a.download = `refillit-playlog-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+});
+$('#clear').addEventListener('click', () => { if (confirm('清除這台裝置上所有試玩記錄？')) { localStorage.removeItem(KEY); location.reload(); } });
+</script>
+</body>
+</html>

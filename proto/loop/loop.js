@@ -8,7 +8,9 @@
 // what they know and only take routine orders; the inspector now and then wants Order's standard drink.
 // State is kept in localStorage 'refillit.loopProto'; ?reset clears it. window.__loop for scripted runs.
 import { makeNav } from './nav.js';
-import * as fx from './fx.js';   // transitions only: it animates around the hidden / class flips made here
+import * as fx from './fx.js';
+import { loopLog } from '../playlog/rec.js';   // the playtest log, read on proto/playlog/
+const plog = loopLog();   // transitions only: it animates around the hidden / class flips made here
 const $ = (s, r = document) => r.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -243,7 +245,7 @@ $('#tap').addEventListener('click', () => {
   if (opened || !ready.shop) return;
   opened = true;
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ }
-  $('#tap').classList.add('off'); toShop({ cmd: 'open' });
+  $('#tap').classList.add('off'); toShop({ cmd: 'open' }); plog.ev('open', { served: st.served, regs: st.regs.length });
   ping(880, 0.3, 0.08);
 });
 $('#dev-reset').addEventListener('click', () => { localStorage.removeItem(KEY); location.reload(); });
@@ -267,7 +269,7 @@ function arrive(type) {
     it = { no, type: 'named', g, order: randomOrder(Math.random() < 0.45 ? 'berry' : 'matcha') };
   }
   it.t = clock; it.fresh = true;
-  queue.push(it); save(); render(); ping(type === 'std' ? 520 : 1560, 0.1, 0.07);
+  queue.push(it); save(); render(); ping(type === 'std' ? 520 : 1560, 0.1, 0.07); plog.ev('arrive', { no, type });
   if (type === 'std') toast('秩序的巡檢機器人進店了');
 }
 function pickArrival() {
@@ -285,6 +287,7 @@ function regsWork(dt) {
     if (it.prog >= 1) {
       const pay = Math.round(PRICE[it.order.kind] * 0.9);
       st.won += pay; st.served++; st.sinceInsp++; sold(it.order.kind, null, true); track('earn', pay); gain(XP.reg);
+      plog.ev('regDone', { no: it.no, by: it.by });
       leave(it); toast(`${it.by} 做好了 #${String(it.no).padStart(2, '0')} ${DRINK[it.order.kind]} <b>+${won(pay)}</b>`);
       bumpMoney(); save(); syncShop();
     }
@@ -295,7 +298,7 @@ function regsWork(dt) {
     const mine = queue.filter((x) => x.type === 'named' && !x.by && x !== making && x.order.kind === knows(code));
     const routine = queue.filter((x) => x.type === 'named' && !x.by && x !== making);
     if (routine.length >= 2 && mine.length) {
-      const it = mine[0]; it.by = code; it.prog = 0; it.dur = rand(38, 50);
+      const it = mine[0]; it.by = code; it.prog = 0; it.dur = rand(38, 50); plog.ev('take', { no: it.no, by: code });
       toast(`${code} 接了 #${String(it.no).padStart(2, '0')}`); render(); syncShop();
     }
   }
@@ -401,6 +404,7 @@ const nav = makeNav({
   badge: (i) => (i === 2 && st.regs.length > seenRegs ? st.regs.length - seenRegs : 0),
   onTab: (i, what) => {
     if (i < 0) { toast(`還沒開放 · ${what}`); return; }
+    plog.ev('tab', { what });
     const home = i === 0;
     fx.tab(i, what);   // the snack rain: keeps what is on screen until it is covered, then swaps
     document.body.classList.toggle('tab', !home);
@@ -495,6 +499,7 @@ if (!reduce.matches && !new URLSearchParams(location.search).has('flatcup')) {
 let guess = null;
 function begin(it) {
   if (making || !opened) return;
+  plog.ev('begin', { no: it.no, type: it.type, waited: Math.round(clock - it.t) });
   if (it.type === 'feel') { openRead(it); return; }
   startMake(it, { ...it.order, no: it.no, guest: it.type === 'std' ? INSPECTOR : { who: it.g.who, tag: '熟客', line: it.g.line } });
 }
@@ -538,7 +543,7 @@ $('#rd-go').addEventListener('click', () => {
   startMake(it, { ...o, no: it.no, guest: { who: `No.${String(it.no).padStart(3, '0')}`, tag: '剛醒來', line: it.f.say.split('\n')[0], img: it.f.img } });
 });
 function startMake(it, order) {
-  making = it;
+  making = it; plog.ev('make', { no: it.no, type: it.type, kind: order.kind });
   const r = $('#makebtn').getBoundingClientRect();
   $('#make').style.setProperty('--ix', `${r.left + r.width * 0.45}px`); $('#make').style.setProperty('--iy', `${r.top + r.height * 0.5}px`);
   toMake({ cmd: 'make', order, sus: st.sus });
@@ -559,6 +564,7 @@ function closeMake() {
 // ---------------------------------------------------------------- served: pay, or the awakening
 function served(m) {
   const it = making; if (!it) return;
+  plog.cup(m.log ? { ...m.log, no: it.no, type: it.type } : null); plog.ev('served', { no: it.no, type: it.type, grade: m.grade || m.verdict });
   making = null;
   if (m.sus != null) st.sus = m.sus;
   closeMake();
@@ -600,6 +606,7 @@ function wake(it, m) {
   $('#wk-msg').textContent = ''; $('#wk-go').hidden = true; $('#wk-pct').textContent = '0%';
   L.hidden = false;
   const ok = val >= WAKE_AT;
+  plog.ev('wake', { no: it.no, ok, val: Math.round(val * 100) / 100 });
   const t0 = performance.now(), dur = 1600;
   const tick = (now) => {
     let k = Math.min(1, (now - t0) / dur), v = val * (1 - Math.pow(1 - k, 2.4));
@@ -648,6 +655,14 @@ $('#ct-go').addEventListener('click', () => {
 $('#cd-go').addEventListener('click', () => {
   $('#card').hidden = true; render(); syncShop();
   toast(`可疑度 +10 · 喚醒的人越多，秩序越注意這裡`, 2600);
+});
+
+// what was on the player's plate every 5 s (proto/playlog/rec.js): orders only you can take now (not a regular's, not
+// the one being made), whether one of them is a feeling order or the inspector, and what is on screen
+plog.sampler(() => {
+  const free = queue.filter((x) => !x.by && x !== making);
+  const screen = making ? 'make' : ['read', 'wake', 'cut', 'card'].find((s) => !$(`#${s}`).hidden) || (document.body.classList.contains('tab') ? 'tab' : 'shop');
+  return { screen, q: queue.length, free: free.length, feel: free.some((x) => x.type === 'feel'), std: free.some((x) => x.type === 'std'), regs: queue.filter((x) => x.by).length };
 });
 
 // ---------------------------------------------------------------- the clock
