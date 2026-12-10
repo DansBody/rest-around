@@ -61,8 +61,12 @@ function silhouettes(img) {
 
 export function init(mt) {
   const { scene, camera, pipe, VIEWS } = mt;
-  // where it stands: the bottom middle of the bust, outside the window strip, a little right of the glass (cm)
-  const G = { x: num('gx', 12), y: num('gy', -10), z: num('gz', -120), s: num('gs', 31) };
+  // where it stands: the bottom middle of the bust, outside the window strip, a little right of the glass (cm). Its
+  // height is not fixed: each frame the bust's cut edge goes just under the sill as the camera sees it (a ray from
+  // the camera past the sill's front edge, down to the standee's depth), so whichever view the step has, it stands at
+  // the window with its chest behind the sill and never shows where the art ends. ?gy nudges it up or down.
+  const SILL = { y: 11.2, z: -25.3 };   // the window frame's bottom bar (matcha.js, the room): its top front edge
+  const G = { x: num('gx', 12), y: 0, dy: num('gy', 0), z: num('gz', -120), s: num('gs', 31) };
   let city = null;
   scene.traverse((o) => { if (o.isMesh && o.geometry?.parameters?.width === 160 && o.geometry.parameters.height === 22) city = o; });
   const cityAt = city && { p: city.position.clone(), s: city.scale.clone() };
@@ -163,12 +167,16 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
 
     // the paper's moves, round its feet: strong at first, then a held pose
     const w = Math.exp(-kt * 1.4) * 0.7 + 0.3;
-    let rz = Math.sin(sec * 1.3) * 0.015, rx = 0, ry = -0.1, y = 0, sq = 1 + Math.sin(sec * 2.1) * 0.008;   // a slow sway and breath
-    if (k === 'far') { rz += 0.13 * w; ry -= 0.25 * w; }                                                // a doubtful tilt, half turned away
-    if (k === 'near') { rx -= 0.16; y = 1.6 * Math.abs(Math.sin(kt * 9)) * Math.exp(-kt * 2); }       // leaning in, little bobs
-    if (k === 'ok') { y = 7 * Math.max(0, Math.sin(Math.min(kt, 0.5) * Math.PI / 0.5)); ry += Math.PI * 2 * Math.min(1, kt / 0.55); sq += 0.04 * Math.sin(kt * 14) * Math.exp(-kt * 3); }   // a hop and a spin
-    if (k === 'over') { rz += 0.2 * Math.sin(kt * 22) * Math.exp(-kt * 2.6); rx += 0.22 * w; }         // a shake, leaning back
-    pivot.position.set(G.x, G.y + y, G.z);
+    // the feet never leave the sill (that would show the cut): bobs and hops are stretches up from the feet
+    let rz = Math.sin(sec * 1.3) * 0.012, rx = 0, ry = -0.1, sq = 1 + Math.sin(sec * 2.1) * 0.008;   // a slow sway and breath
+    if (k === 'far') { rz += 0.09 * w; ry -= 0.25 * w; }                                                // a doubtful tilt, half turned away
+    if (k === 'near') { rx -= 0.16; sq += 0.05 * Math.abs(Math.sin(kt * 9)) * Math.exp(-kt * 2); }    // leaning in, little bobs
+    if (k === 'ok') { sq += 0.14 * Math.max(0, Math.sin(Math.min(kt, 0.5) * Math.PI / 0.5)) + 0.04 * Math.sin(kt * 14) * Math.exp(-kt * 3); ry += Math.PI * 2 * Math.min(1, kt / 0.55); }   // a spring up and a spin
+    if (k === 'over') { rz += 0.14 * Math.sin(kt * 22) * Math.exp(-kt * 2.6); rx += 0.22 * w; }        // a shake, leaning back
+    // the sill seen from the camera, at the standee's depth; a tilt lifts one corner of the cut, so it sits that much lower
+    const cp = camera.position, t = (G.z - cp.z) / (SILL.z - cp.z);
+    G.y = cp.y + (SILL.y - cp.y) * t - 0.5 - G.s * 0.5 * Math.abs(Math.sin(rz)) + G.dy;
+    pivot.position.set(G.x, G.y, G.z);
     pivot.rotation.set(rx, ry, rz);
     pivot.scale.set(G.s, G.s * sq, G.s);
 
