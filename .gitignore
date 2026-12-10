@@ -6,3 +6,37 @@ __pycache__/
 dist/
 .claude/worktrees/
 supabase/.temp/
+
+# ---- design/: what stays on this computer only (2026-12-10)
+# The repo is public, so other people's pictures, videos and downloaded models stay out of it.
+*.mp4
+*.zip
+design/**/raw/
+design/**/pinterest_*/
+design/**/hair_refs/
+design/**/refs/
+design/**/ref/
+design/**/ref[-_]*
+design/**/*_frames/
+design/**/zzz_ref/
+design/**/lpc_ref/
+design/**/collage_src/
+design/accesories/src/
+design/ui-explore/v2/motion_ref/
+design/persona_ui_reference*
+design/shop$1.png
+# Generation leftovers: superseded tries, 3D outputs (Meshy and Blender can make them again), Remotion inputs.
+design/**/old/
+design/**/*.glb
+design/**/*.gltf
+design/**/*.bin
+design/**/*.fbx
+design/**/*.blend
+design/paper_doll/toon/
+design/paper_doll/hairdeck/
+design/y2k-preview/public/
+# Images over 1 MB in design/ (generated sheets and their PNG sources) are listed in design/.gitignore.
+# Windows' own fonts (Ink Free, OCR A Extended, Bahnschrift) may not be redistributed: the prototypes find them on disk.
+design/ui-explore/v2/kit/fonts/Inkfree.ttf
+design/ui-explore/v2/kit/fonts/OCRAEXT.TTF
+design/ui-explore/v2/kit/fonts/bahnschrift.ttf
