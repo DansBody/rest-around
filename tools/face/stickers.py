@@ -57,9 +57,47 @@ def cut(key):
         atlas.alpha_composite(t, ((i % 3) * C + (C - t.width) // 2, (i // 3) * C + C - t.height - 4))
     os.makedirs(OUT, exist_ok=True)
     atlas.save(f'{OUT}{key}.webp', quality=88, method=6)
+    heads(key, boxes, a)
     pv = Image.new('RGBA', atlas.size, (90, 110, 140, 255)); pv.alpha_composite(atlas)
     pv.convert('RGB').resize((768, 512)).save(f'{SRC}{key}_atlas_preview.jpg', quality=85)
     print(f'{OUT}{key}.webp')
+
+
+def heads(key, boxes, a, HC=192):
+    """The small head stickers for the docked say line (when the camera can't see the guest): each cell's head and a
+    little of the shoulders, rounded off below, with a white die-cut border and a soft shadow, six HC px cells in the
+    atlas order (<key>_head.webp)."""
+    W = max(b[3] - b[2] for b in boxes)
+    tiles = []
+    for y0, y1, x0, x1, m in boxes:
+        h, w = y1 - y0, x1 - x0
+        yy, xx = np.mgrid[0:h, 0:w]
+        cut = (yy < 0.42 * h) | (((xx - w / 2) / (0.47 * w)) ** 2 + ((yy - 0.42 * h) / (0.27 * h)) ** 2 < 1)
+        mk = m[y0:y1, x0:x1] & cut
+        ys, xs = np.nonzero(mk)
+        mk = mk[:ys.max() + 1]
+        rgb = a[y0:y0 + mk.shape[0], x0:x1]
+        r = max(4, round(0.03 * W))
+        pad = r * 3
+        mk = np.pad(mk, pad); rgb = np.pad(rgb, ((pad, pad), (pad, pad), (0, 0)))
+        border = ndimage.binary_dilation(mk, iterations=r)
+        border = ndimage.gaussian_filter(border.astype(float), 0.8)
+        shadow = ndimage.shift(ndimage.gaussian_filter(border, 3), (r * 0.6, 0)) * 0.35
+        face = ndimage.gaussian_filter(mk.astype(float), 0.7)[..., None]
+        out = np.zeros(mk.shape + (4,))
+        out[..., :3] = 0.09 * 255; out[..., 3] = shadow * 255                     # espresso-ish shadow
+        bw = border[..., None]                                                # white border over it
+        out[..., :3] = out[..., :3] * (1 - bw) + 255 * bw; out[..., 3] = np.maximum(out[..., 3], border * 255)
+        out[..., :3] = out[..., :3] * (1 - face) + rgb * face                 # the head on top
+        tiles.append(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA'))
+    s = 0.96 * HC / max(max(t.size) for t in tiles)
+    atlas = Image.new('RGBA', (HC * 3, HC * 2))
+    for i, t in enumerate(tiles):
+        t = t.resize((round(t.width * s), round(t.height * s)), Image.LANCZOS)
+        atlas.alpha_composite(t, ((i % 3) * HC + (HC - t.width) // 2, (i // 3) * HC + (HC - t.height) // 2))
+    atlas.save(f'{OUT}{key}_head.webp', quality=90, method=6)
+    pv = Image.new('RGBA', atlas.size, (90, 110, 140, 255)); pv.alpha_composite(atlas)
+    pv.convert('RGB').save(f'{SRC}{key}_head_preview.jpg', quality=88)
 
 
 keys = sys.argv[1:] or [os.path.basename(p)[:-10] for p in glob.glob(f'{SRC}*_sheet.png')]

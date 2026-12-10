@@ -14,7 +14,7 @@
 // It reacts in code (memory: animation in code), as paper would: a doubtful tilt, a lean in with little bobs, a hop and
 // a spin, a shake and a lean back; it sways and blinks while it waits, and the result's grade gets a last face.
 // Its say line leaves the count box and hangs above its head; when the camera turns away (the bowl, the lid, looked
-// down on) the line docks top right with the calm face as its icon. ?face=0 turns it all off; ?gx ?gy ?gz ?gs move it.
+// down on) the line docks top right with a small head sticker wearing the same face (<key>_head.webp). ?face=0 turns it all off; ?gx ?gy ?gz ?gs move it.
 import * as THREE from 'three';
 import { charToonMaterial } from '../../src/vtoon.js';
 
@@ -87,10 +87,10 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
 #gbub.near { color: var(--matcha-deep); }
 #gbub.ok { color: #fff; background: var(--matcha-deep); }
 #gbub.over { color: #fff; background: var(--coral); }
-#gbub.dock { transform: none; right: 12px; left: auto !important; top: calc(max(10px, env(safe-area-inset-top)) + 4px) !important; padding-left: 52px; min-height: 44px; display: flex; align-items: center; }
+#gbub.dock { transform: none; right: 12px; left: auto !important; top: calc(max(10px, env(safe-area-inset-top)) + 8px) !important; padding-left: 50px; min-height: 44px; display: flex; align-items: center; }
 #gbub.dock::after { display: none; }
 #gbub i { display: none; }
-#gbub.dock i { display: block; position: absolute; left: -10px; top: -14px; width: 62px; height: 62px; background-size: 300% 200%; background-position: 0 0; }
+#gbub.dock i { display: block; position: absolute; left: -16px; top: -16px; width: 60px; height: 60px; background-size: 300% 200%; background-position: 0 0; transform: rotate(-8deg); }
 #gbub.pop { animation: gpop .28s cubic-bezier(.3,1.6,.5,1); }
 @keyframes gpop { 0% { scale: .7; } 100% { scale: 1; } }`;
   document.head.appendChild(css);
@@ -109,7 +109,8 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
       const img = new Image();
       img.onload = () => {
         const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
-        res({ tex, geo: silhouettes(img), url: img.src });
+        const head = new Image(); head.src = `${DIR}${k}_head.webp`;   // the docked line's small head sticker
+        res({ tex, geo: silhouettes(img), head: head.src });
       };
       img.onerror = rej; img.src = `${DIR}${k}.webp`;
     }));
@@ -140,7 +141,7 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
     sheet(k).then((sh) => {
       if (key !== k) return;
       cur = sh; mat.uniforms.map.value = sh.tex;
-      bub.querySelector('i').style.backgroundImage = `url(${sh.url})`;
+      bub.querySelector('i').style.backgroundImage = `url(${sh.head})`;
       setOn(true);
     }, () => {});
   }
@@ -199,6 +200,7 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
     const x = (v.x * 0.5 + 0.5) * innerWidth, top = (-v.y * 0.5 + 0.5) * innerHeight, mid = (-v2.y * 0.5 + 0.5) * innerHeight;
     const shown = v.z < 1 && x > 0 && x < innerWidth && mid > 60 && mid < innerHeight * 0.62;
     bub.classList.toggle('dock', !shown);
+    if (!shown) bub.querySelector('i').style.backgroundPosition = `${(cell % 3) * 50}% ${cell < 3 ? 0 : 100}%`;   // the head sticker wears the same face
     if (shown) {
       const hw = bub.offsetWidth / 2 + 8;
       bub.style.left = `${Math.min(innerWidth - hw, Math.max(hw, x))}px`; bub.style.top = `${Math.max(bub.offsetHeight + 8, top)}px`;
