@@ -7,7 +7,8 @@
 //           shake pulling back; her head looks down at the glass while she waits
 //   face    a drawn expression atlas on a thin shell over her baked face (faceShell: raycast onto the bind pose, parented
 //           to the Head bone), so the face changes without rebuilding the model: calm, blink, doubtful, interested,
-//           happy, too much. Drawn by gpt-image to the exact framing of design/characters/xiaoxing_v2/face/face_ref_front.png
+//           happy, too much. Drawn flat in code to the framing of design/characters/xiaoxing_v2/face/face_ref_front.png
+//           (tools/face/xiaoxing_flat.py, 2026-12-10: the c01 toy face; the gpt-image sheet looked pasted on and broke up)
 // Her say line leaves the count box and hangs by her head; when the camera turns away (the bowl, the lid, looked down
 // on) it docks top right with her head icon. ?face=0 turns the whole thing off (the old count-box line).
 // The loop sends the guest's cut-out name as order.guest.img (proto/loop/loop.js); a guest without a model keeps the
@@ -22,7 +23,7 @@ const num = (k, d) => (q.has(k) ? +q.get(k) : d);
 const CUT = 'design/ui-explore/v2/kit/cut/';
 // per cut-out: the model, its face atlas (3 x 2 cells) and the face's square on the bind pose (model units, front view)
 const CAST = {
-  tall_girl_c: { model: 'Xiaoxing', face: 'assets/faces/xiaoxing_face.webp', rect: { cx: 0.003, cy: 0.985, h: 0.105, cz: -0.03 } },
+  tall_girl_c: { model: 'Xiaoxing', face: 'assets/faces/xiaoxing_face_flat.webp', rect: { cx: 0.003, cy: 0.985, h: 0.105, cz: -0.03 } },
 };
 // atlas cells, left to right, top row first
 const CELL = { calm: 0, blink: 1, doubt: 2, wow: 3, happy: 4, ugh: 5 };

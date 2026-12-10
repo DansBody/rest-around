@@ -8,7 +8,7 @@
 //   sift    hold to shake matcha through the sifter; the scale reads the powder as it lands
 //   whisk   hot water goes in, then zigzag the whisk fast (an M): the foam comes up, the clumps go
 //   layer   drag up to lift the bowl and pour; it keeps tipping forward (recoil), so keep pulling down to hold the flow in the green
-//   seal    tap: lid and straw
+//   seal    automatic: the lid drops on and the straw goes in by itself (2026-12-10)
 //   patrol  now and then Order's scan light sweeps the counter (3 s warning: drone hum, CRT countdown, light at the
 //           screen's edge). Drag down to drop the glass and the bowl through hatches into the stash, drag up once it
 //           reads CLEAR. A finger already working keeps working (greed); hidden foam goes flat. Caught = suspicion up,
@@ -951,7 +951,7 @@ const STEPS_N = [
   { id: 'sift', label: '抹茶粉', chip: 'matcha', view: 'bowl', hint: () => (S.feel ? '按住篩子左右甩 · 她會說苦不苦' : `按住篩子左右甩 · 看秤到 ${S.order.strength.g} g`), next: '粉量好了' },
   { id: 'whisk', label: '刷茶', chip: 'matcha', view: 'bowl', hint: '在碗裡快速來回刷（M 字）', next: '刷好了' },
   { id: 'layer', label: '分層', chip: null, view: 'glass', hint: '往上拖倒，圓點壓在綠區', next: null },
-  { id: 'seal', label: '封杯', chip: null, view: 'glass', hint: '把蓋子往下拖', next: null },
+  { id: 'seal', label: '封杯', chip: null, view: 'glass', hint: '封杯中……', next: null },
 ];
 // the same stations, Order's way round
 const STEPS_STD = [
@@ -961,7 +961,7 @@ const STEPS_STD = [
   { id: 'sift', label: '預混粉', chip: 'matcha', view: 'bowl', hint: '規格：預混粉 2.5 g' },
   { id: 'whisk', label: '攪溶', chip: 'matcha', view: 'bowl', hint: '慢慢畫圈攪溶，別起泡' },
   { id: 'layer', label: '倒入', chip: null, view: 'glass', hint: '往上拖，倒進杯子' },
-  { id: 'seal', label: '封蓋', chip: null, view: 'glass', hint: '把蓋子往下拖' },
+  { id: 'seal', label: '封蓋', chip: null, view: 'glass', hint: '蓋上蓋子……' },
   { id: 'shake', label: '搖勻', chip: null, view: 'glass', hint: '按住杯子左右甩，別太用力' },
   { id: 'sticker', label: '封條', chip: null, view: 'lidTop', hint: '封條拖到蓋子正中央' },
 ];
@@ -1311,26 +1311,24 @@ const ST = {
     },
   },
   seal: {
-    // drag the lid down onto the glass; let go early and it floats back up
-    enter() { if (S.sealed) return; lid.visible = true; lid.position.y = 21; straw.visible = false; S.press = 0; },
-    down(e) { if (!S.sealed) { S.holding = true; S.dragY0 = e.clientY; } },
-    move(e) { if (S.holding && !S.sealed) S.press = clamp((e.clientY - S.dragY0) / 90, 0, 1); },
-    up() { S.holding = false; },
+    // automatic (2026-12-10, the user: the last step needs no hand): the lid drops on by itself a beat after you arrive,
+    // the straw goes in and the drink is served. Order's drink stops at the lid and waits for the swipe to the shake
+    enter() { if (S.sealed) return; lid.visible = true; lid.position.y = 21; straw.visible = false; S.press = 0; S.sealT = 0; },
     update(dt) {
       if (S.sealed) return;
-      if (!S.holding) S.press = Math.max(0, S.press - dt * 4);
+      S.sealT += dt;
+      if (S.sealT > 0.25) S.press = Math.min(1, S.press + dt * 3.2);
       lid.position.y = lerp(21, G.rim + 0.05, smooth(S.press));
       if (S.press >= 1) {
-        S.sealed = true; S.holding = false;
-        Sound.burst(0.06, 1800, 2, 0.3);
+        S.sealed = true;
+        Sound.burst(0.06, 1800, 2, 0.3); buzz(12, 'MEDIUM');
         if (S.std) { hint('蓋好了'); return; }   // Order's drink: no straw, it gets shaken and stickered
         straw.visible = true;
         anim(0.32, (t) => { straw.position.y = lerp(26, 2.2, t * t); }, () => { Sound.ping(900, 0.08, 0.12); setTimeout(finish, 350); });
       }
     },
     done: () => S.std && S.sealed,
-    gate: () => (S.std && !S.sealed ? '先蓋上蓋子' : null),
-    ready: () => (S.std ? !S.holding : !S.sealed),
+    ready: () => S.std && S.sealed,   // the lid going on can't be swiped away
     leave() { if (!S.sealed) lid.visible = false; },
   },
   shake: {
