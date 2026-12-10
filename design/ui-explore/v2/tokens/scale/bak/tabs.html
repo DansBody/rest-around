@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Iansui&family=Patrick+Hand&display=block" rel="stylesheet">
+<title>Refillit UI v2 — the four tab screens (topic 3, part 3)</title>
+<!--
+  Topic 3, key screens, part 3: the tabs besides the shop (see ../DIRECTION.md).
+  menu (菜單: drinks / food / machines) · regs (常客 roster) · exp (遠征 map + dispatch) · friends (朋友).
+  ?s=menu|regs|exp|friends shows one screen at 430x932.
+-->
+<style>
+@font-face{font-family:Bahn;src:url(/assets/fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}   /* Archivo (OFL), the name stays "Bahn" so the mocks keep working */
+@font-face{font-family:Ocr;src:url(/assets/fonts/lcd.woff2) format("woff2")}   /* VT323 for Latin */
+@font-face{font-family:Ocr;src:url(fonts/Cubic_11.ttf);unicode-range:U+2E80-9FFF,U+3000-30FF,U+FF00-FFEF,U+25A0-25FF,U+00B7}   /* Cubic 11 for CJK */
+:root{
+  --ink:#17120F; --oat:#ECE7DE; --foam:#FAF8F3; --roast:#8C847A;
+  --matcha:#A8BC72; --matcha-d:#7E9450; --coral:#FF6B4A;
+  --order:#5E6B78; --order-d:#2B333C; --order-glow:#BFD3E6;
+  --zh:"Noto Sans TC",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0E0B09;font-family:Bahn,var(--zh);color:var(--ink);
+  display:flex;gap:28px;padding:34px;align-items:flex-start;width:max-content}
+body.one{padding:0;gap:0}
+.screen{position:relative;width:430px;height:932px;overflow:hidden;border-radius:34px;background:var(--oat);flex:none}
+body.one .screen{border-radius:0}
+.grain{position:absolute;inset:0;background:url(grain.png);background-size:256px;mix-blend-mode:multiply;pointer-events:none;z-index:90;opacity:.9}
+.abs{position:absolute}
+.cond{font-family:Bahn;font-stretch:62%;font-weight:700;font-variation-settings:"wdth" 62,"wght" 700;letter-spacing:-.01em;line-height:.82}
+.mono{font-family:Ocr,Consolas,monospace}
+.zh{font-family:var(--zh);font-weight:700}
+.tiny{font-size:9px;letter-spacing:.08em;font-weight:600;text-transform:uppercase}
+.hazard{position:absolute;height:16px;background:repeating-linear-gradient(-45deg,var(--ink) 0 10px,var(--matcha) 10px 20px)}
+.sticker{filter:drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 2.5px 0 #fff) drop-shadow(0 -2.5px 0 #fff) drop-shadow(1px 3px 2px rgba(0,0,0,.35))}
+.crt{background:var(--order-d);color:var(--order-glow);
+  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px),radial-gradient(120% 90% at 50% 40%,#3B4652,#1E252C);
+  text-shadow:0 0 4px rgba(191,211,230,.7)}
+svg{display:block}
+.doodle{position:absolute;z-index:9}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(23,18,15,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(23,18,15,.07) 1px,transparent 1px);background-size:26px 26px}
+.paper{background:var(--foam);padding:12px 16px 24px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25));
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),96% 100%,92% calc(100% - 9px),88% 100%,84% calc(100% - 9px),80% 100%,76% calc(100% - 9px),72% 100%,68% calc(100% - 9px),64% 100%,60% calc(100% - 9px),56% 100%,52% calc(100% - 9px),48% 100%,44% calc(100% - 9px),40% 100%,36% calc(100% - 9px),32% 100%,28% calc(100% - 9px),24% 100%,20% calc(100% - 9px),16% 100%,12% calc(100% - 9px),8% 100%,4% calc(100% - 9px),0 100%)}
+/* page title: one giant condensed word + a small zh tag */
+.title{position:absolute;left:14px;top:40px;z-index:5;transform:rotate(-4deg)}
+.title .w{font-size:96px}
+.title .tag{display:inline-block;margin-top:6px;background:var(--ink);color:var(--foam);font-size:12px;padding:4px 9px;letter-spacing:.1em;transform:rotate(3deg)}
+.title .brush{position:absolute;left:-10px;top:30px;width:300px;z-index:-1}
+/* nav */
+.nav{position:absolute;left:0;right:0;bottom:0;height:86px;z-index:30}
+.nav .tabs{position:absolute;left:16px;right:16px;bottom:20px;height:58px;display:flex;gap:6px}
+.nav .tab{flex:1;display:grid;place-items:center;background:var(--ink);clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+.nav .tab.on{background:var(--matcha);transform:translateY(-6px) rotate(-3deg)}
+.nav svg{width:26px;height:26px;stroke:var(--foam);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nav .tab.on svg{stroke:var(--ink)}
+.pill{font-family:var(--zh);font-weight:700;font-size:12px;padding:3px 10px;border:1.5px solid var(--ink);border-radius:999px;background:var(--foam);white-space:nowrap}
+.pill.on{background:var(--ink);color:var(--foam)}
+
+/* ======================= MENU ======================= */
+#menu .alert{position:absolute;right:16px;top:58px;z-index:6;background:var(--coral);border:2px solid var(--ink);font-size:13px;padding:5px 10px;transform:rotate(5deg)}
+#menu .subs{position:absolute;left:-10px;right:-10px;top:180px;height:56px;z-index:6;transform:rotate(-2deg);background:#C9A77B;box-shadow:0 3px 0 var(--ink);
+  display:flex;align-items:center;gap:8px;padding:0 24px;background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 2px,transparent 2px 5px)}
+#menu .subs div{flex:1;height:34px;display:grid;place-items:center;background:var(--foam);font-size:16px;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%);position:relative}
+#menu .subs div.on{background:var(--matcha);flex:1.4}
+#menu .subs div i{position:absolute;right:14px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--coral);border:1.5px solid var(--ink)}
+#menu .cards{position:absolute;left:16px;right:16px;top:262px;display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;z-index:5}
+#menu .card{position:relative;height:262px;background:#fff;border:2px solid var(--ink);padding:132px 12px 10px;box-shadow:4px 4px 0 var(--ink)}
+#menu .card:nth-child(1){transform:rotate(-2deg)}
+#menu .card:nth-child(2){transform:rotate(2deg);margin-top:14px}
+#menu .card:nth-child(3){transform:rotate(1deg)}
+#menu .card:nth-child(4){transform:rotate(-2deg);margin-top:14px}
+#menu .card .ph{position:absolute;left:50%;top:-22px;height:150px;transform:translateX(-50%) rotate(-4deg)}
+#menu .card .bgc{position:absolute;left:0;right:0;top:0;height:118px;clip-path:polygon(0 0,100% 0,100% 80%,0 100%)}
+#menu .card h3{font-size:17px;margin-bottom:3px;white-space:nowrap}
+#menu .card .pr{font-size:20px}
+#menu .card .lv{display:flex;align-items:center;gap:6px;font-size:10px;margin:6px 0 5px;color:var(--roast);font-weight:700;letter-spacing:.06em}
+#menu .card .lv span.b{flex:1;height:8px;background:#E2DCD1;position:relative}
+#menu .card .lv span.b::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--matcha)}
+#menu .card .st{font-size:11px;color:var(--roast);letter-spacing:.04em}
+#menu .card .sig{position:absolute;right:-12px;top:90px;background:var(--ink);color:var(--matcha);font-size:13px;padding:4px 9px;transform:rotate(10deg);z-index:2}
+#menu .card.lock{background:transparent;border:2px dashed var(--roast);box-shadow:none}
+#menu .card.lock .ph{filter:grayscale(1) brightness(.4) opacity(.55)}
+#menu .card.lock h3,#menu .card.lock .pr{color:var(--roast)}
+#menu .card.new{background:transparent;border:2px dashed var(--roast);box-shadow:none;display:grid;place-items:center;padding:0;text-align:center;color:var(--roast)}
+#menu .card.new b{font-size:64px;display:block}
+
+/* ======================= REGULARS ======================= */
+#regs .wage{position:absolute;right:16px;top:58px;z-index:6;background:var(--coral);font-size:20px;padding:6px 12px 5px;transform:rotate(5deg);clip-path:polygon(6% 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%,0 0)}
+#regs .wage small{display:block;font-size:10px;letter-spacing:.1em;margin-bottom:2px}
+#regs .filters{position:absolute;left:18px;top:176px;display:flex;gap:6px;z-index:6}
+#regs .list{position:absolute;left:14px;right:14px;top:220px;display:flex;flex-direction:column;gap:12px;z-index:5}
+#regs .r{position:relative;height:104px;background:#fff;border:2px solid var(--ink);display:grid;grid-template-columns:14px 86px 1fr auto;align-items:center;gap:10px;padding-right:12px;box-shadow:4px 4px 0 var(--ink)}
+#regs .r:nth-child(odd){transform:rotate(-1deg)} #regs .r:nth-child(even){transform:rotate(1deg)}
+#regs .r .c{height:100%;background:var(--c)}
+#regs .r .h{width:86px;height:86px;object-fit:cover;object-position:50% 12%}
+#regs .r .id{font-size:30px}
+#regs .r .role{font-size:10px;color:var(--roast);margin:3px 0 6px;font-weight:700;letter-spacing:.04em}
+#regs .r .sk{display:flex;gap:4px}
+#regs .r .sk span{font-size:11px;padding:1px 7px;border-radius:999px;border:1.5px solid var(--ink);font-family:var(--zh);font-weight:700}
+#regs .r .stt{font-size:12px;padding:5px 9px;text-align:center;line-height:1.25;font-family:var(--zh);font-weight:700;min-width:70px}
+#regs .stt.shop{background:var(--matcha);border:2px solid var(--ink)}
+#regs .stt.away{background:var(--order-d);color:var(--order-glow)}
+#regs .stt.rest{background:var(--oat);color:var(--roast);border:2px dashed var(--roast)}
+#regs .stt.new{background:var(--ink);color:var(--foam);transform:rotate(-6deg)}
+#regs .stt b{display:block;font-family:Bahn;font-size:16px}
+
+/* ======================= EXPEDITION ======================= */
+#exp{background:var(--order-d)}
+#exp .map{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 35%,#3B4652,#1E252C);
+  background-image:linear-gradient(rgba(191,211,230,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(191,211,230,.08) 1px,transparent 1px),radial-gradient(120% 80% at 50% 35%,#3B4652,#1E252C);background-size:24px 24px,24px 24px,auto}
+#exp .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px);z-index:1}
+#exp .title{color:var(--foam)}
+#exp .title .tag{background:var(--matcha);color:var(--ink)}
+#exp .store{position:absolute;right:16px;top:58px;z-index:6;display:flex;align-items:center;gap:6px;background:var(--foam);border:2px solid var(--ink);padding:5px 11px;font-size:14px;transform:rotate(4deg)}
+#exp svg.zones{position:absolute;left:0;top:150px;width:430px;height:420px;z-index:2}
+#exp .pin{position:absolute;z-index:4}
+#exp .home{left:44px;top:430px;width:92px;height:92px;border-radius:50%;background:var(--matcha);border:3px solid var(--ink);display:grid;place-items:center;text-align:center;transform:rotate(-6deg);box-shadow:3px 3px 0 var(--ink)}
+#exp .home b{font-size:30px;display:block}
+#exp .home .zh{font-size:11px}
+#exp .runner{left:262px;top:236px;width:62px}
+#exp .runner .t{position:absolute;left:44px;top:-4px;background:var(--foam);border:2px solid var(--ink);font-size:13px;padding:1px 6px;transform:rotate(6deg)}
+#exp .sheet{position:absolute;left:14px;right:14px;top:574px;z-index:10;transform:rotate(-1deg)}
+#exp .sheet .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px dashed var(--roast);padding-bottom:6px}
+#exp .sheet .hd b{font-size:28px}
+#exp .sheet .dest{display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px}
+#exp .sheet .dest .zh{font-size:19px}
+#exp .sheet .meta{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--roast);font-weight:700}
+#exp .risk{display:flex;gap:2px}
+#exp .risk i{width:12px;height:8px;background:var(--ink)} #exp .risk i.off{background:#D8D1C5}
+#exp .drops{display:flex;gap:6px;margin:8px 0}
+#exp .team{display:flex;align-items:center;gap:10px}
+#exp .slot{width:54px;height:54px;border-radius:50%;border:2.5px solid var(--ink);overflow:hidden;background:var(--oat);display:grid;place-items:center;font-size:28px;color:var(--roast)}
+#exp .slot.empty{border-style:dashed;border-color:var(--roast)}
+#exp .slot img{width:100%;height:100%;object-fit:cover;object-position:50% 14%}
+#exp .go{margin-left:auto;background:var(--matcha);border:3px solid var(--ink);padding:8px 18px 6px;font-size:30px;box-shadow:4px 4px 0 var(--ink);transform:rotate(-3deg)}
+
+/* ======================= FRIENDS ======================= */
+#friends .add{position:absolute;right:16px;top:62px;z-index:6;background:var(--foam);border:2px solid var(--ink);font-size:13px;padding:5px 10px;transform:rotate(4deg)}
+#friends .orders{position:absolute;left:16px;right:16px;top:168px;z-index:6;transform:rotate(-1.5deg)}
+#friends .orders .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px dashed var(--roast);padding-bottom:6px;margin-bottom:4px}
+#friends .orders .hd b{font-size:22px}
+#friends .o{display:grid;grid-template-columns:36px 1fr auto;gap:8px;align-items:center;padding:5px 0;font-size:14px}
+#friends .o img{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:50% 15%;border:2px solid var(--ink);background:var(--oat)}
+#friends .o small{color:var(--roast);font-size:11px;font-weight:600;margin-left:4px}
+#friends .o .cond{font-size:18px}
+#friends .orders .do{margin:8px -16px 0;background:var(--matcha);padding:8px 16px;display:flex;justify-content:space-between;align-items:center;font-size:15px;clip-path:polygon(0 0,100% 10%,99% 100%,1% 90%)}
+#friends .orders .do .cond{font-size:22px}
+#friends .shops{position:absolute;left:10px;right:10px;top:418px;display:flex;justify-content:space-between;z-index:5}
+#friends .sh{width:128px;background:#fff;border:2px solid var(--ink);padding:6px 6px 8px;box-shadow:3px 3px 0 var(--ink)}
+#friends .sh:nth-child(1){transform:rotate(-5deg)} #friends .sh:nth-child(2){transform:rotate(3deg);margin-top:16px} #friends .sh:nth-child(3){transform:rotate(-2deg)}
+#friends .sh .pic{height:118px;background:var(--c);display:grid;place-items:center;overflow:visible;position:relative}
+#friends .sh .pic img.cup{height:112px}
+#friends .sh .pic img.av{position:absolute;left:-12px;top:-16px;width:48px;transform:rotate(-8deg)}
+#friends .sh .nm{font-size:14px;margin:12px 0 2px}
+#friends .sh .sg{font-size:10px;color:var(--roast);font-weight:700}
+#friends .sh .v{margin-top:6px;background:var(--ink);color:var(--foam);font-size:12px;text-align:center;padding:4px 0}
+#friends .battle{position:absolute;left:16px;right:16px;top:670px;height:142px;z-index:5;background:var(--ink);color:var(--foam);padding:22px 18px;transform:rotate(1.5deg);
+  clip-path:polygon(0 6%,100% 0,98% 100%,2% 94%)}
+#friends .battle .w{font-size:44px;color:var(--foam);opacity:.35}
+#friends .battle .zh{font-size:15px;margin-top:8px}
+#friends .battle .lock{position:absolute;right:20px;top:34px;width:54px;height:54px;border-radius:50%;background:var(--matcha);border:3px solid var(--foam);display:grid;place-items:center}
+</style></head>
+<body>
+
+<template id="t-nav-icons">
+  <svg viewBox="0 0 24 24"><path d="M3 10l2-6h14l2 6M4 10v10h16V10M3 10h18M9 20v-6h6v6"/></svg>
+  <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>
+  <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-4 3-6.5 6-6.5s6 2.5 6 6.5M16 5.5a3 3 0 010 5.6M18 14c2 .8 3 3 3 6"/></svg>
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+  <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg>
+</template>
+
+<!-- ======================= MENU ======================= -->
+<section class="screen" id="menu" data-tab="1">
+  <div class="grid"></div>
+  <div class="title">
+    <svg class="brush" viewBox="0 0 260 60"><path d="M6 38c40-16 90-24 150-22 30 1 60 6 96 4-30 10-70 16-110 18-50 2-90 6-136 12z" fill="#A8BC72"/></svg>
+    <div class="w cond">MENU</div><span class="tag zh">菜單</span>
+  </div>
+  <div class="alert zh">機器 1 台可升級</div>
+  <div class="subs cond"><div class="on zh">飲品</div><div class="zh">食物</div><div class="zh">機器<i></i></div></div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="bgc" style="background:#DDE6C4"></div>
+      <img class="ph sticker" src="cut/cup_matcha.png">
+      <span class="sig cond">招牌 · 雨天抹茶</span>
+      <h3 class="zh">冰抹茶拿鐵</h3><div class="pr cond">₩ 4,500</div>
+      <div class="lv"><span>熟練 3</span><span class="b" style="--p:72%"></span></div>
+      <div class="st zh">冰·糖·倒·篩·刷·分·封</div>
+    </div>
+    <div class="card">
+      <div class="bgc" style="background:#F6D5D8"></div>
+      <img class="ph sticker" src="cut/cup_straw.png">
+      <h3 class="zh">草莓牛奶</h3><div class="pr cond">₩ 4,200</div>
+      <div class="lv"><span>熟練 1</span><span class="b" style="--p:25%"></span></div>
+      <div class="st zh">搗·冰·倒·封</div>
+    </div>
+    <div class="card lock">
+      <img class="ph" src="cut/cup_einspanner.png">
+      <h3 class="zh">奶油咖啡</h3><div class="pr cond">₩ ?</div>
+      <div class="lv"><span>需要</span></div>
+      <div class="st zh">遠征：地下咖啡倉的豆子</div>
+    </div>
+    <div class="card new"><div><b class="cond">+</b><span class="zh" style="font-size:13px">之後的飲品<br>柚子氣泡飲……</span></div></div>
+  </div>
+  <div class="nav"><div class="tabs"></div></div>
+  <div class="grain"></div>
+</section>
+
+<!-- ======================= REGULARS ======================= -->
+<section class="screen" id="regs" data-tab="2">
+  <div class="grid"></div>
+  <div class="title">
+    <svg class="brush" viewBox="0 0 260 60"><path d="M6 38c40-16 90-24 150-22 30 1 60 6 96 4-30 10-70 16-110 18-50 2-90 6-136 12z" fill="#A8BC72"/></svg>
+    <div class="w cond" style="font-size:76px">REGULARS</div><span class="tag zh">常客 · 5 / 12</span>
+  </div>
+  <div class="wage cond"><small>月薪合計</small>₩ 1,280</div>
+  <div class="filters"><span class="pill on">全部</span><span class="pill">店裡 2</span><span class="pill">遠征 1</span><span class="pill">休息 1</span></div>
+
+  <div class="list">
+    <div class="r" style="--c:#D9772B"><i class="c"></i><img class="h" src="cut/tall_boy_head.png">
+      <div><div class="id cond">R-07</div><div class="role">前販賣機技師</div><div class="sk"><span>刷茶</span><span>分層</span></div></div>
+      <div class="stt shop">店裡<b>冰抹茶</b></div></div>
+    <div class="r" style="--c:#C8434B"><i class="c"></i><img class="h" src="cut/tall_barista_head.png">
+      <div><div class="id cond">R-02</div><div class="role">前排班員</div><div class="sk"><span>搗果泥</span><span>快手</span></div></div>
+      <div class="stt shop">店裡<b>備料</b></div></div>
+    <div class="r" style="--c:#D9B13B"><i class="c"></i><img class="h" src="cut/tall_boy_b_head.png">
+      <div><div class="id cond">R-03</div><div class="role">前快遞員</div><div class="sk"><span>腳程</span><span>撿零件</span></div></div>
+      <div class="stt away">遠征<b>1:20</b></div></div>
+    <div class="r" style="--c:#A99BD3"><i class="c"></i><img class="h" src="cut/tall_girl_a_head.png">
+      <div><div class="id cond">R-05</div><div class="role">前監視器值班</div><div class="sk"><span>護目鏡</span></div></div>
+      <div class="stt rest">休息<b>9:00</b></div></div>
+    <div class="r" style="--c:#8CC8EE"><i class="c"></i><img class="h" src="cut/tall_girl_c_head.png">
+      <div><div class="id cond">R-08</div><div class="role">剛醒來 · DAY 1</div><div class="sk"><span>？</span></div></div>
+      <div class="stt new">NEW<b>剛加入</b></div></div>
+  </div>
+  <div class="nav"><div class="tabs"></div></div>
+  <div class="grain"></div>
+</section>
+
+<!-- ======================= EXPEDITION ======================= -->
+<section class="screen" id="exp" data-tab="3">
+  <div class="map"></div><div class="scan"></div>
+  <div class="title"><div class="w cond" style="font-size:70px">EXPEDITION</div><span class="tag zh">遠征 · 秩序的城市</span></div>
+  <div class="store zh"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10" fill="none" stroke="#17120F" stroke-width="2.2" stroke-linejoin="round"/></svg>倉庫</div>
+
+  <svg class="zones" viewBox="0 0 430 420">
+    <g fill="none" stroke="#BFD3E6" stroke-width="1.5" opacity=".7">
+      <path d="M20 40l120-20 40 90-130 30z"/><path d="M200 20l190 10-10 120-170-10z"/>
+      <path d="M40 170l150-20 20 110-160 20z" /><path d="M230 170l170-6 10 130-190 10z"/>
+      <path d="M150 300l120-10 20 100-150 10z"/>
+    </g>
+    <g fill="rgba(191,211,230,.12)"><path d="M230 170l170-6 10 130-190 10z"/><path d="M20 40l120-20 40 90-130 30z"/></g>
+    <g font-family="Ocr,Consolas,monospace" font-size="11" fill="#BFD3E6">
+      <text x="34" y="66">Z-1 地下咖啡倉</text><text x="214" y="46">Z-3 頂樓溫室</text>
+      <text x="246" y="194">Z-6 野生茶園</text><text x="166" y="326">Z-4 配給中心</text>
+    </g>
+    <g font-family="Bahn" font-weight="700" font-size="40" fill="#BFD3E6" opacity=".55"><text x="70" y="120">?</text><text x="310" y="262">?</text></g>
+    <path d="M110 322C130 240 190 150 268 102" fill="none" stroke="#A8BC72" stroke-width="4" stroke-dasharray="10 8" stroke-linecap="round"/>
+    <g stroke="#BFD3E6" stroke-width="2" fill="#2B333C"><circle cx="196" cy="232" r="9"/><circle cx="346" cy="370" r="9"/></g>
+    <g fill="#BFD3E6"><circle cx="196" cy="232" r="3"/><circle cx="346" cy="370" r="3"/></g>
+  </svg>
+  <div class="pin home"><div><b class="cond">5-07</b><span class="zh">你的店</span></div></div>
+  <div class="pin runner"><img class="sticker" src="cut/tall_boy_b_head.png" style="width:100%"><span class="t cond">1:20</span></div>
+
+  <div class="sheet"><div class="paper">
+    <div class="hd"><span class="tiny">DISPATCH · 派遣</span><b class="cond">Z-3</b></div>
+    <div class="dest"><span class="zh">廢棄頂樓溫室</span><span class="meta"><span class="cond" style="font-size:20px;color:var(--ink)">4 H</span>風險<span class="risk"><i></i><i></i><i class="off"></i></span></span></div>
+    <div class="drops"><span class="pill">草莓</span><span class="pill">零件</span><span class="pill" style="background:var(--matcha)">燕麥？</span></div>
+    <div class="team"><div class="slot"><img src="cut/tall_girl_a_head.png"></div><div class="slot empty cond">+</div><span class="go cond">GO</span></div>
+  </div></div>
+  <div class="nav"><div class="tabs"></div></div>
+  <div class="grain"></div>
+</section>
+
+<!-- ======================= FRIENDS ======================= -->
+<section class="screen" id="friends" data-tab="4">
+  <div class="grid"></div>
+  <div class="title">
+    <svg class="brush" viewBox="0 0 260 60"><path d="M6 38c40-16 90-24 150-22 30 1 60 6 96 4-30 10-70 16-110 18-50 2-90 6-136 12z" fill="#A8BC72"/></svg>
+    <div class="w cond">FRIENDS</div><span class="tag zh">朋友</span>
+  </div>
+  <div class="add zh">＋ 加朋友</div>
+
+  <div class="orders"><div class="paper">
+    <div class="hd"><span class="tiny">朋友點了你的招牌</span><b class="cond">雨天抹茶</b></div>
+    <div class="o"><img src="cut/tall_girl_a_head.png"><span class="zh">Mina<small>燕麥 3:7 · 少冰</small></span><span class="cond">× 2</span></div>
+    <div class="o"><img src="cut/tall_boy_b_head.png"><span class="zh">Jun<small>照招牌</small></span><span class="cond">× 1</span></div>
+    <div class="do"><span class="zh">做給他們，他們會來店裡拿</span><span class="cond">MAKE →</span></div>
+  </div></div>
+
+  <div class="shops">
+    <div class="sh" style="--c:#F6D5D8"><div class="pic"><img class="cup sticker" src="cut/cup_straw.png"><img class="av sticker" src="cut/tall_girl_a_head.png"></div>
+      <div class="nm zh">Mina 的店</div><div class="sg zh">招牌：初雪草莓</div><div class="v zh">來訪</div></div>
+    <div class="sh" style="--c:#E7D6C0"><div class="pic"><img class="cup sticker" src="cut/cup_einspanner.png"><img class="av sticker" src="cut/tall_boy_b_head.png"></div>
+      <div class="nm zh">Jun 的店</div><div class="sg zh">招牌：夜班奶油</div><div class="v zh">來訪</div></div>
+    <div class="sh" style="--c:#DDE6C4"><div class="pic"><img class="cup sticker" src="cut/cup_matcha.png"><img class="av sticker" src="cut/tall_barista_head.png"></div>
+      <div class="nm zh">Sora 的店</div><div class="sg zh">招牌：苦夏抹茶</div><div class="v zh">來訪</div></div>
+  </div>
+
+  <div class="battle">
+    <div class="w cond">UNDERGROUND<br>BATTLE</div>
+    <div class="zh">地下調飲對決 · LV 15 開放</div>
+    <div class="lock"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="#17120F" stroke-width="2.4"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#17120F" stroke-width="2.4"/></svg></div>
+  </div>
+  <div class="hazard" style="left:-20px;top:660px;width:250px;transform:rotate(-4deg);z-index:6"></div>
+  <div class="nav"><div class="tabs"></div></div>
+  <div class="grain"></div>
+</section>
+
+<script>
+const icons = [...document.getElementById('t-nav-icons').content.querySelectorAll('svg')];
+document.querySelectorAll('.screen').forEach(sc => {
+  const on = +sc.dataset.tab, tabs = sc.querySelector('.nav .tabs');
+  icons.forEach((ic, i) => { const t = document.createElement('div'); t.className = 'tab' + (i === on ? ' on' : ''); t.appendChild(ic.cloneNode(true)); tabs.appendChild(t); });
+});
+const s = new URLSearchParams(location.search).get('s');
+if (s) { document.body.classList.add('one'); document.querySelectorAll('.screen').forEach(e => { if (e.id !== s) e.remove(); }); }
+</script>
+</body></html>

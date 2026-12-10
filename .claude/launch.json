@@ -154,6 +154,16 @@
       "port": 8170
     },
     {
+      "name": "refillit-fx",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tools/devserver.py",
+        "8190"
+      ],
+      "port": 8190,
+      "autoPort": false
+    },
+    {
       "name": "phone-tailscale",
       "runtimeExecutable": "python",
       "runtimeArgs": [

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Iansui&family=Patrick+Hand&display=block" rel="stylesheet">
+<title>Refillit UI v2 — making flow mock (topic 3)</title>
+<!--
+  Topic 3, key screens, part 1: one order from reading it to the guest waking up (see ../DIRECTION.md).
+  Four screens: order (a feeling order to read) · make (the HUD mid-station) · result (the receipt) · awaken (cut-in).
+  Same pieces as mock.html: prototype render, cut-outs in cut/, code-set type, CSS/SVG shapes.
+  ?s=order|make|result|awaken shows one screen at 430x932.
+-->
+<style>
+@font-face{font-family:Bahn;src:url(/assets/fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}   /* Archivo (OFL), the name stays "Bahn" so the mocks keep working */
+@font-face{font-family:Ocr;src:url(/assets/fonts/lcd.woff2) format("woff2")}   /* VT323 for Latin */
+@font-face{font-family:Ocr;src:url(fonts/Cubic_11.ttf);unicode-range:U+2E80-9FFF,U+3000-30FF,U+FF00-FFEF,U+25A0-25FF,U+00B7}   /* Cubic 11 for CJK */
+:root{--fs-micro:10px;--fs-caption:12px;--fs-body:14px;--fs-label:16px;--fs-title:20px;--fs-head:28px;--fs-display:44px;--fs-hero:76px;--fs-poster:160px;
+  --ink:#17120F; --oat:#ECE7DE; --foam:#FAF8F3; --roast:#8C847A;
+  --matcha:#A8BC72; --matcha-d:#7E9450; --coral:#FF6B4A;
+  --order:#5E6B78; --order-d:#2B333C; --order-glow:#BFD3E6;
+  --sky:#8CC8EE; --sky-d:#4E93C4;
+  --zh:"Noto Sans TC",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0E0B09;font-family:Bahn,var(--zh);color:var(--ink);
+  display:flex;gap:28px;padding:34px;align-items:flex-start;width:max-content}
+body.one{padding:0;gap:0}
+.screen{position:relative;width:430px;height:932px;overflow:hidden;border-radius:34px;background:var(--oat);flex:none}
+body.one .screen{border-radius:0}
+.grain{position:absolute;inset:0;background:url(grain.png);background-size:256px;mix-blend-mode:multiply;pointer-events:none;z-index:90;opacity:.9}
+.abs{position:absolute}
+.cond{font-family:Bahn;font-stretch:62%;font-weight:700;font-variation-settings:"wdth" 62,"wght" 700;letter-spacing:-.01em;line-height:.82}
+.mono{font-family:Ocr,Consolas,monospace}
+.ink-font{font-family:"Patrick Hand",Iansui}
+.zh{font-family:var(--zh);font-weight:700}
+.tiny{font-size:var(--fs-micro);letter-spacing:.08em;font-weight:600;text-transform:uppercase}
+.halftone{background-image:radial-gradient(var(--ink) 1.1px,transparent 1.3px);background-size:7px 7px}
+.hazard{position:absolute;height:16px;background:repeating-linear-gradient(-45deg,var(--ink) 0 10px,var(--matcha) 10px 20px)}
+.sticker{filter:drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 2.5px 0 #fff) drop-shadow(0 -2.5px 0 #fff) drop-shadow(1px 3px 2px rgba(0,0,0,.35))}
+.crt{background:var(--order-d);color:var(--order-glow);
+  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px),radial-gradient(120% 90% at 50% 40%,#3B4652,#1E252C);
+  text-shadow:0 0 4px rgba(191,211,230,.7)}
+.crt b{color:#fff;font-weight:400}
+svg{display:block}
+.doodle{position:absolute;z-index:9}
+/* torn receipt paper */
+.paper{background:var(--foam);padding:14px 16px 26px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25));
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),96% 100%,92% calc(100% - 9px),88% 100%,84% calc(100% - 9px),80% 100%,76% calc(100% - 9px),72% 100%,68% calc(100% - 9px),64% 100%,60% calc(100% - 9px),56% 100%,52% calc(100% - 9px),48% 100%,44% calc(100% - 9px),40% 100%,36% calc(100% - 9px),32% 100%,28% calc(100% - 9px),24% 100%,20% calc(100% - 9px),16% 100%,12% calc(100% - 9px),8% 100%,4% calc(100% - 9px),0 100%)}
+.paper .no{font-size:var(--fs-body);display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px dashed var(--roast);padding-bottom:6px}
+.paper .no b{font-size:var(--fs-display)}
+.paper h2{font-size:var(--fs-head);margin:8px 0 6px;letter-spacing:.02em}
+.row{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:6px;font-size:var(--fs-caption);padding:6px 0;border-top:1px solid #E2DCD1}
+.row .k{font-weight:700;letter-spacing:.1em;color:var(--roast);font-size:var(--fs-micro)}
+.row .v{font-weight:800;font-size:var(--fs-body)}
+.pips{display:flex;gap:3px}
+.pips i{width:8px;height:8px;border-radius:50%;background:#D8D1C5}
+.pips i.on{background:var(--matcha-d)}
+/* the drip-lid button from the shop */
+.lidbtn{position:absolute;width:236px;height:178px;z-index:12;transform:rotate(-7deg)}
+.lidbtn svg{position:absolute;inset:0;width:100%;height:100%}
+.lidbtn .lbl{position:absolute;left:30px;top:62px;font-size:var(--fs-hero);color:var(--ink);z-index:3}
+.lidbtn .sub{position:absolute;left:34px;top:126px;font-size:var(--fs-caption);letter-spacing:.12em;z-index:3}
+.sleeve{position:absolute;left:-10px;right:-10px;height:62px;z-index:11;transform:rotate(-3.5deg);
+  background:#C9A77B;box-shadow:0 3px 0 var(--ink);display:flex;align-items:center;gap:6px;padding:0 24px;
+  background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 2px,transparent 2px 5px)}
+.seg{flex:1;height:34px;display:grid;place-items:center;background:var(--foam);font-size:var(--fs-title);color:var(--roast);clip-path:polygon(14% 0,100% 0,86% 100%,0 100%)}
+.seg.done{background:var(--ink);color:var(--matcha)}
+.seg.cur{background:var(--matcha);color:var(--ink);flex:2.2;font-size:var(--fs-label);letter-spacing:.06em}
+.hint{position:absolute;left:0;right:0;bottom:0;height:128px;background:var(--ink);color:var(--foam);z-index:12;padding:36px 22px 0}
+.hint .drip{position:absolute;top:-26px;left:0;width:100%}
+.hint .lab{font-size:var(--fs-label);color:var(--matcha);letter-spacing:.14em}
+.hint .txt{font-size:var(--fs-title);margin-top:6px;line-height:1.35}
+.hint .txt em{font-style:normal;color:var(--matcha)}
+
+/* ======================= ORDER (a feeling order) ======================= */
+#order .bg{position:absolute;inset:0;background:url(bg_step0.png) center/cover;filter:grayscale(.5) brightness(.72)}
+#order .skyslab{position:absolute;left:-70px;top:104px;width:330px;height:430px;background:var(--sky);z-index:1;transform:rotate(-6deg);
+  clip-path:polygon(0 6%,70% 0,100% 10%,92% 60%,100% 100%,8% 94%)}
+#order .skyslab::after{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--sky-d) 1.3px,transparent 1.5px);background-size:8px 8px;opacity:.5;
+  clip-path:polygon(50% 0,100% 0,100% 60%)}
+#order .girl{position:absolute;left:-16px;top:112px;width:252px;z-index:5}
+#order .top{position:absolute;left:16px;right:16px;top:44px;display:flex;justify-content:space-between;align-items:center;z-index:10}
+#order .top .tag{background:var(--ink);color:var(--foam);font-size:var(--fs-body);letter-spacing:.08em;padding:6px 10px;transform:rotate(-2deg)}
+#order .top .feel{background:var(--matcha);color:var(--ink);font-size:var(--fs-body);letter-spacing:.08em;padding:6px 10px;transform:rotate(3deg);border:2px solid var(--ink)}
+#order .bubble{position:absolute;right:16px;top:118px;width:186px;z-index:8;background:#fff;border:3px solid var(--ink);padding:14px 14px 16px;transform:rotate(3deg);
+  box-shadow:5px 5px 0 var(--ink)}
+#order .bubble p{font-size:var(--fs-title);line-height:1.42}
+#order .bubble .tiny{color:var(--roast);margin-top:8px}
+#order .bubble .tail{position:absolute;left:-30px;top:70px;width:34px}
+#order .ticket{position:absolute;left:18px;right:18px;top:492px;z-index:10;transform:rotate(-2deg)}
+#order .chips{display:flex;gap:5px;flex-wrap:nowrap}
+#order .c{font-family:var(--zh);font-weight:700;font-size:var(--fs-body);padding:3px 9px;border:1.5px solid var(--ink);border-radius:999px;background:var(--foam);color:var(--ink)}
+#order .c.off{border-color:#CFC8BC;color:#B5AEA3}
+#order .c.pick{background:var(--matcha);transform:rotate(-4deg);box-shadow:2px 2px 0 var(--ink)}
+#order .row{grid-template-columns:64px 1fr}
+#order .lidbtn{right:-6px;bottom:20px}
+#order .note{position:absolute;left:20px;bottom:54px;width:170px;z-index:11;color:var(--foam);font-size:var(--fs-body);line-height:1.45}
+#order .note .tiny{color:var(--matcha);display:block;margin-bottom:4px}
+
+/* ======================= MAKE (HUD mid-station) ======================= */
+#make .bg{position:absolute;inset:0;background:url(bg_step0.png) center/cover}
+#make .wash{position:absolute;inset:0;background:linear-gradient(180deg,rgba(23,18,15,.0) 55%,rgba(23,18,15,.35))}
+#make .stub{position:absolute;left:14px;top:44px;width:238px;transform:rotate(-3deg);z-index:10}
+#make .stub .paper{padding:10px 14px 22px}
+#make .stub .l1{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-caption);color:var(--roast)}
+#make .stub .l1 b{font-size:var(--fs-label);color:var(--ink)}
+#make .stub .row{background:var(--matcha);margin:6px -14px 0;padding:6px 14px;border:0;clip-path:polygon(0 8%,100% 0,98% 100%,2% 92%)}
+#make .stub .row .k{color:var(--ink)}
+#make .guest{position:absolute;right:16px;top:40px;width:78px;z-index:11;transform:rotate(8deg)}
+#make .guest .pat{height:8px;margin:6px 4px 0;background:var(--foam);border:1.5px solid var(--ink)}
+#make .guest .pat i{display:block;height:100%;width:72%;background:var(--sky)}
+#make .alert{position:absolute;right:-8px;top:168px;width:218px;padding:9px 14px 10px 30px;transform:rotate(4deg);z-index:9;font-size:var(--fs-caption);line-height:1.5;
+  clip-path:polygon(0 8%,94% 0,100% 18%,100% 100%,8% 100%,0 86%)}
+#make .alert .dot{position:absolute;left:12px;top:13px;width:9px;height:9px;border-radius:50%;background:var(--coral);box-shadow:0 0 6px var(--coral)}
+#make .count{position:absolute;left:322px;top:372px;z-index:9;color:var(--foam);transform:rotate(6deg);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+#make .count b{font-size:var(--fs-hero)}
+#make .count span{font-size:var(--fs-display)}
+#make .edge{position:absolute;right:0;top:560px;width:26px;height:110px;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  background:linear-gradient(90deg,transparent,rgba(23,18,15,.55));color:var(--matcha);font-size:var(--fs-title);font-weight:700}
+#make .sleeve{top:706px}
+
+/* ======================= RESULT (the receipt) ======================= */
+#result .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(23,18,15,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(23,18,15,.07) 1px,transparent 1px);background-size:26px 26px}
+#result .slab{position:absolute;left:-30px;top:84px;width:500px;height:380px;background:var(--ink);transform:rotate(-5deg);z-index:1;
+  clip-path:polygon(0 8%,64% 0,100% 6%,97% 88%,60% 100%,0 92%)}
+#result .cup{position:absolute;left:30px;top:96px;width:150px;z-index:4;transform:rotate(-7deg)}
+#result .grade{position:absolute;left:206px;top:104px;z-index:5;color:var(--matcha);transform:rotate(-4deg)}
+#result .grade b{font-size:210px;display:block;-webkit-text-stroke:4px var(--foam);paint-order:stroke fill}
+#result .grade .tiny{color:var(--foam);font-size:var(--fs-caption);margin-top:6px;letter-spacing:.14em}
+#result .stamp{position:absolute;left:300px;top:126px;width:104px;height:104px;border:4px solid var(--foam);border-radius:50%;z-index:6;transform:rotate(14deg);
+  display:grid;place-items:center;text-align:center;color:var(--foam);font-size:var(--fs-caption);letter-spacing:.1em;line-height:1.1}
+#result .stamp b{font-size:var(--fs-head);display:block}
+#result .guest{position:absolute;right:10px;top:316px;width:96px;z-index:12;transform:rotate(10deg)}
+#result .guest .say{position:absolute;left:-64px;top:6px;background:#fff;border:2.5px solid var(--ink);padding:2px 8px;font-size:var(--fs-title);transform:rotate(-14deg)}
+#result .ticket{position:absolute;left:22px;right:22px;top:402px;z-index:10;transform:rotate(1.5deg)}
+#result .row{grid-template-columns:62px 1fr 28px}
+#result .mk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-body);font-weight:800}
+#result .mk.ok{background:var(--matcha);border:2px solid var(--ink)}
+#result .mk.mid{background:var(--foam);border:2px dashed var(--roast);color:var(--roast)}
+#result .row small{color:var(--roast);font-weight:600;font-size:var(--fs-caption);margin-left:6px}
+#result .sum{display:flex;justify-content:space-between;align-items:center;border-top:1.5px dashed var(--roast);margin-top:6px;padding-top:8px;font-size:var(--fs-label)}
+#result .tip{background:var(--coral);margin:6px -16px 0;padding:5px 16px;display:flex;justify-content:space-between;font-size:var(--fs-label);clip-path:polygon(0 0,100% 10%,99% 100%,1% 90%)}
+#result .meter{position:absolute;left:22px;right:22px;top:742px;z-index:11}
+#result .meter .lab{display:flex;justify-content:space-between;align-items:flex-end}
+#result .meter .lab .zh{font-size:var(--fs-label)}
+#result .meter .lab b{font-size:var(--fs-head)}
+#result .meter .segs{display:flex;gap:4px;margin-top:6px}
+#result .meter .segs i{flex:1;height:16px;background:#D8D1C5;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)}
+#result .meter .segs i.on{background:var(--sky)}
+#result .meter .segs i.on:last-of-type{background:var(--sky)}
+#result .next{position:absolute;left:22px;right:22px;bottom:30px;height:66px;z-index:12;background:var(--ink);color:var(--foam);
+  display:flex;align-items:center;justify-content:space-between;padding:0 22px;transform:rotate(-1.5deg);clip-path:polygon(0 0,100% 6%,100% 100%,3% 100%)}
+#result .next .cond{font-size:var(--fs-display);color:var(--sky)}
+#result .next .zh{font-size:var(--fs-label)}
+
+/* ======================= AWAKEN (cut-in) ======================= */
+#awaken{background:#CFCBC4}
+#awaken .grey{position:absolute;right:-120px;top:40px;width:560px;filter:grayscale(1) contrast(.8) brightness(1.1);opacity:.55}
+#awaken .sky{position:absolute;inset:0;background:var(--sky);z-index:1;clip-path:polygon(0 22%,100% 46%,100% 100%,0 100%)}
+#awaken .rays{position:absolute;inset:0;z-index:2;clip-path:polygon(0 22%,100% 46%,100% 100%,0 100%);
+  background:repeating-conic-gradient(from 0deg at 52% 58%,rgba(255,255,255,.42) 0 2.2deg,transparent 2.2deg 9deg)}
+#awaken .dots{position:absolute;left:0;bottom:0;width:260px;height:300px;z-index:2;background-image:radial-gradient(var(--sky-d) 1.6px,transparent 1.8px);background-size:9px 9px;
+  clip-path:polygon(0 20%,100% 100%,0 100%)}
+#awaken .edge{position:absolute;left:-20px;top:190px;width:500px;height:12px;background:var(--ink);transform:rotate(13.5deg);transform-origin:0 0;z-index:3}
+#awaken .big{position:absolute;left:14px;top:96px;z-index:4;transform:rotate(-7deg);color:var(--foam);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
+#awaken .big b{display:block;font-size:var(--fs-poster)}
+#awaken .big b+b{color:var(--sky);margin-left:96px;margin-top:-6px}
+#awaken .tag{position:absolute;right:16px;top:46px;z-index:6;background:var(--ink);color:var(--foam);font-size:var(--fs-body);letter-spacing:.08em;padding:6px 10px;transform:rotate(4deg)}
+#awaken .girl{position:absolute;left:136px;top:318px;width:272px;z-index:5}
+#awaken .say{position:absolute;left:16px;top:452px;z-index:7;background:#fff;border:3px solid var(--ink);padding:10px 14px;transform:rotate(-5deg);box-shadow:4px 4px 0 var(--ink)}
+#awaken .say p{font-size:var(--fs-title);line-height:1.35}
+#awaken .pin{position:absolute;left:44px;top:600px;width:58px;z-index:8;transform:rotate(-10deg)}
+#awaken .pinlab{position:absolute;left:22px;top:664px;z-index:8;font-family:"Patrick Hand",Iansui;font-size:var(--fs-title);color:var(--ink);transform:rotate(-8deg)}
+#awaken .go{position:absolute;left:22px;right:22px;bottom:72px;height:74px;z-index:12;background:var(--matcha);border:3px solid var(--ink);
+  display:flex;align-items:center;justify-content:space-between;padding:0 20px;transform:rotate(-1.5deg);
+  clip-path:polygon(0 0,100% 6%,100% 100%,3% 100%);box-shadow:6px 6px 0 var(--ink)}
+#awaken .go .cond{font-size:var(--fs-display)}
+#awaken .go .zh{font-size:var(--fs-label)}
+#awaken .later{position:absolute;left:24px;bottom:26px;z-index:12;font-size:var(--fs-body);color:var(--foam);background:var(--ink);padding:5px 12px;border-radius:999px;transform:rotate(-2deg)}
+</style></head>
+<body>
+
+<!-- ======================= ORDER ======================= -->
+<section class="screen" id="order">
+  <div class="bg"></div>
+  <div class="skyslab"></div>
+  <img class="girl sticker" src="cut/tall_girl_c.png">
+  <div class="top"><span class="tag cond">No.031 · 剛醒來</span><span class="feel cond">FEELING ORDER</span></div>
+
+  <div class="bubble">
+    <svg class="tail" viewBox="0 0 34 30"><path d="M32 2L2 16l30 12" fill="#fff" stroke="#17120F" stroke-width="3" stroke-linejoin="round"/></svg>
+    <p class="zh">有點苦，<br>後面甜甜的，<br>像外婆家<br>的院子……</p>
+    <div class="tiny">她叫不出飲料的名字</div>
+  </div>
+
+  <svg class="doodle" style="left:236px;top:384px" width="180" height="104" viewBox="0 0 180 104">
+    <text x="18" y="26" font-family="'Patrick Hand',Iansui" font-size="20" fill="#FAF8F3" stroke="#17120F" stroke-width="5" paint-order="stroke">bitter = strong?</text>
+    <path d="M70 38c-6 22-20 40-44 56m0 0l16-2m-16 2l4-16" fill="none" stroke="#A8BC72" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+
+  <div class="ticket">
+    <div class="paper">
+      <div class="no"><span class="tiny">YOUR GUESS · 冰抹茶拿鐵</span><b class="cond">No.031</b></div>
+      <div class="row"><span class="k">MATCHA</span><span class="chips"><span class="c">淡</span><span class="c">標準</span><span class="c pick">濃</span></span></div>
+      <div class="row"><span class="k">SWEET</span><span class="chips"><span class="c">無糖</span><span class="c pick">微糖</span><span class="c">半糖</span><span class="c">全糖</span></span></div>
+      <div class="row"><span class="k">ICE</span><span class="chips"><span class="c">去冰</span><span class="c">少冰</span><span class="c pick">正常</span><span class="c">多冰</span></span></div>
+      <div class="row"><span class="k">MILK</span><span class="chips"><span class="c pick">鮮奶</span><span class="c off">低脂</span><span class="c off">燕麥</span></span></div>
+    </div>
+  </div>
+
+  <div class="note zh"><span class="tiny cond">猜錯也能做</span>只是喚醒會弱一點</div>
+  <div class="lidbtn">
+    <svg viewBox="0 0 236 178">
+      <path d="M14 40c0-22 20-30 40-30h130c22 0 40 8 40 30v14H14z" fill="#17120F"/>
+      <path d="M6 54h226v70c0 8-6 10-12 10h-60c-6 0-8 4-8 10v16c0 7-4 10-9 10s-9-3-9-10v-8c0-6-3-8-8-8H74c-5 0-7 4-7 10v24c0 7-4 10-9 10s-9-3-9-10v-26c0-6-3-8-8-8H18c-8 0-12-4-12-12z" fill="#A8BC72" stroke="#17120F" stroke-width="4"/>
+      <rect x="86" y="0" width="18" height="26" rx="4" fill="#17120F"/>
+    </svg>
+    <div class="lbl cond">MAKE</div><div class="sub cond">猜好了就開始</div>
+  </div>
+  <div class="grain"></div>
+</section>
+
+<!-- ======================= MAKE ======================= -->
+<section class="screen" id="make">
+  <div class="bg"></div><div class="wash"></div>
+
+  <div class="stub">
+    <div class="paper">
+      <div class="l1"><span class="tiny">No.031 · 點一下展開 ▾</span><b class="zh">冰抹茶拿鐵</b></div>
+      <div class="row"><span class="k">ICE</span><span class="v zh">正常 6 顆</span><span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></span></div>
+    </div>
+  </div>
+  <div class="guest abs"><img class="sticker" src="cut/tall_girl_c_head.png" style="width:100%"><div class="pat"><i></i></div></div>
+
+  <div class="hazard" style="right:-30px;top:150px;width:200px;transform:rotate(-30deg);z-index:8"></div>
+  <div class="alert crt mono"><span class="dot"></span>ORDER // DRONE<br><b>巡邏接近 Z-5 · 00:40</b><br>做完前別抬頭 ▮</div>
+
+  <svg class="doodle" style="left:30px;top:268px" width="210" height="130" viewBox="0 0 210 130">
+    <text x="0" y="24" font-family="'Patrick Hand',Iansui" font-size="28" fill="#FAF8F3" stroke="#17120F" stroke-width="5" paint-order="stroke">grab one!</text>
+    <path d="M30 118C40 70 100 44 176 70m0 0l-18-12m18 12l-16 12" fill="none" stroke="#A8BC72" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="count cond"><b>2</b><span>/6</span></div>
+  <div class="edge"><span>›</span><span>›</span><span>›</span></div>
+
+  <div class="sleeve cond">
+    <div class="seg cur">01 · 冰塊</div>
+    <div class="seg">2</div><div class="seg">3</div><div class="seg">4</div><div class="seg">5</div><div class="seg">6</div><div class="seg">7</div>
+  </div>
+  <div class="hint">
+    <svg class="drip" viewBox="0 0 430 30" preserveAspectRatio="none"><path d="M0 26h40c6 0 8-6 8-12 0-5 4-8 8-8s8 3 8 8c0 9 4 12 10 12h90c5 0 7-4 7-9s3-7 6-7 6 3 6 9-2 7 6 7h120c6 0 8-10 8-16s4-10 9-10 9 4 9 10-2 16 8 16H430v4H0z" fill="#17120F"/></svg>
+    <div class="lab cond">STEP 1/7 · ICE</div>
+    <div class="txt zh">從冰桶抓一顆冰，對準杯口放開<br>還要 <em>4</em> 顆</div>
+  </div>
+  <div class="grain"></div>
+</section>
+
+<!-- ======================= RESULT ======================= -->
+<section class="screen" id="result">
+  <div class="grid"></div>
+  <div class="slab"></div>
+  <img class="cup sticker" src="cut/cup_matcha.png">
+  <div class="grade cond"><b>A</b><span class="tiny">GRADE · 34 秒</span></div>
+  <div class="stamp cond"><span>NO.031<b>SERVED</b>12·08</span></div>
+  <svg class="doodle" style="left:150px;top:300px;z-index:6" width="70" height="60" viewBox="0 0 70 60"><path d="M6 40c10-20 30-30 58-30M10 54c16-8 34-10 54-8" fill="none" stroke="#A8BC72" stroke-width="4" stroke-linecap="round"/></svg>
+
+  <div class="guest abs"><img class="sticker" src="cut/tall_girl_c_head.png" style="width:100%"><span class="say zh">……！</span></div>
+
+  <div class="ticket">
+    <div class="paper">
+      <div class="no"><span class="tiny">RECEIPT · 冰抹茶拿鐵</span><b class="cond">No.031</b></div>
+      <div class="row"><span class="k">MATCHA</span><span class="v zh">濃 4.3g<small>猜對了</small></span><span class="mk ok">✓</span></div>
+      <div class="row"><span class="k">SWEET</span><span class="v zh">微糖 1 下<small>猜對了</small></span><span class="mk ok">✓</span></div>
+      <div class="row"><span class="k">ICE</span><span class="v zh">正常 6 顆</span><span class="mk ok">✓</span></div>
+      <div class="row"><span class="k">MILK</span><span class="v zh">鮮奶<small>倒過標誌一點</small></span><span class="mk mid">△</span></div>
+      <div class="row"><span class="k">LAYER</span><span class="v zh">分層清楚</span><span class="mk ok">✓</span></div>
+      <div class="sum cond"><span>小計</span><span>₩ 4,500</span></div>
+      <div class="tip cond"><span>小費</span><span>+ ₩ 600</span></div>
+    </div>
+  </div>
+
+  <div class="meter">
+    <div class="lab"><span class="zh">她好像嚐到了什麼……</span><b class="cond">92%</b></div>
+    <div class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+  </div>
+  <div class="next"><span class="cond">AWAKEN</span><span class="zh">看她 →</span></div>
+  <div class="grain"></div>
+</section>
+
+<!-- ======================= AWAKEN ======================= -->
+<section class="screen" id="awaken">
+  <img class="grey" src="cut/street.png">
+  <div class="sky"></div><div class="rays"></div><div class="dots"></div>
+  <div class="big cond"><b>SKY</b><b>BLUE</b></div>
+  <div class="tag zh">No.031 醒了 · 她的顏色是天空藍</div>
+  <img class="girl sticker" src="cut/tall_girl_c.png">
+  <div class="say"><p class="zh">……這是，<br>味道？</p></div>
+  <svg class="pin" viewBox="0 0 58 58"><circle cx="29" cy="29" r="26" fill="#FAF8F3" stroke="#17120F" stroke-width="3"/><path d="M17 40c0-14 8-24 24-25-1 15-10 24-24 25zm0 0l12-12" fill="#A8BC72" stroke="#17120F" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+  <div class="pinlab">for you</div>
+  <div class="go"><span class="cond">REGULAR</span><span class="zh">給她葉子別針 · 成為常客 →</span></div>
+  <div class="later zh">下次再說</div>
+  <div class="grain"></div>
+</section>
+
+<script>
+const s = new URLSearchParams(location.search).get('s');
+if (s) { document.body.classList.add('one'); document.querySelectorAll('.screen').forEach(e => { if (e.id !== s) e.remove(); }); }
+</script>
+</body></html>

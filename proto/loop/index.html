@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#17120F">
 <title>Refillit · 營業循環原型</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+KR:wght@900&display=swap">
 <link rel="stylesheet" href="design/ui-explore/v2/kit/tokens.css">
 <link rel="stylesheet" href="proto/loop/loop.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
@@ -33,13 +33,13 @@
   <div class="sus crt mono" id="sus" title="可疑度">可疑 <span></span></div>
 </div>
 
-<div id="queue" class="ui"></div>
 <div id="regs" class="ui"></div>
 
 <button id="makebtn" class="ui">
   <img class="lid" src="design/ui-explore/v2/kit/cut/ui_make.png" alt=""><img class="lid hot" src="design/ui-explore/v2/kit/cut/ui_make_hot.png" alt="">
   <span class="lbl cond">MAKE</span>
 </button>
+<button id="cupinfo" class="ui" hidden></button>
 
 <button id="fixbtn" class="ui"><svg viewBox="0 0 40 40"><path d="M8 32l14-14M20 8l8-2 6 6-2 8-6-6z" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="cond">FIX</b><span>裝修</span><i></i></button>
 
@@ -77,7 +77,7 @@
     <div class="tiny">叫不出飲料的名字</div>
   </div>
   <div class="ticket"><div class="paper" id="rd-rows"></div></div>
-  <div class="note"><span class="tiny cond">猜錯也能做</span>只是喚醒會弱一點</div>
+  <div class="note"><span class="tiny cond">邊做邊問</span>苦不苦、甜不甜、冰不冰，做的時候她會告訴你</div>
   <button class="lidbtn" id="rd-go">
     <img class="lid" src="design/ui-explore/v2/kit/cut/ui_make.png" alt=""><img class="lid hot" src="design/ui-explore/v2/kit/cut/ui_make_hot.png" alt="">
     <span class="lbl cond">MAKE</span>

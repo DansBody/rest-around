@@ -1,0 +1,186 @@
+<!doctype html>
+<!-- UI v2 topic 4 (motion) prototype: three moments from the draft motion rules, played over the existing mocks.
+  ?play=iris    shop -> making, through a cup-silhouette iris, then the HUD grows in piece by piece
+  ?play=patrol  Order patrol alert: coral tapes slap on one frame apart, the shop goes grey, a CRT panel boots, then shuts off
+  ?play=awaken  the awakening meter climbs to 99 %, holds, snaps to 100 % with an ink burst, then the sticker band slams down
+  ?play=all     the three in a loop (default). Page is 430 x 980: the phone is 932 tall, the strip under it names the moment. -->
+<html lang="zh-Hant"><head><meta charset="utf-8"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Iansui&family=Patrick+Hand&display=block" rel="stylesheet"><title>Refillit UI v2 — motion prototype</title>
+<style>
+@font-face{font-family:Bahn;src:url(/assets/fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}   /* Archivo (OFL), the name stays "Bahn" so the mocks keep working */
+@font-face{font-family:Ocr;src:url(/assets/fonts/lcd.woff2) format("woff2")}   /* VT323 for Latin */
+@font-face{font-family:Ocr;src:url(fonts/Cubic_11.ttf);unicode-range:U+2E80-9FFF,U+3000-30FF,U+FF00-FFEF,U+25A0-25FF,U+00B7}   /* Cubic 11 for CJK */
+:root{--ink:#17120F;--foam:#FAF8F3;--matcha:#A8BC72;--coral:#FF6B4A;--sky:#8CC8EE;--sky-d:#4E93C4;--slate:#2B333B;--crt:#9FE3B4;
+  --zh:"Noto Sans TC",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;width:430px;height:980px;background:#0E0B09;overflow:hidden;font-family:Bahn,var(--zh)}
+.phone{position:absolute;left:0;top:0;width:430px;height:932px;overflow:hidden;background:#000}
+.phone iframe{position:absolute;inset:0;width:430px;height:932px;border:0;transition:none}
+.cap{position:absolute;left:0;right:0;bottom:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--foam);background:var(--ink);border-top:3px solid var(--matcha)}
+.cap b{font-stretch:62%;font-variation-settings:"wdth" 62;font-size:22px;letter-spacing:.02em}
+.cap span{font-family:var(--zh);font-weight:700;font-size:13px;opacity:.8}
+.layer{position:absolute;inset:0;pointer-events:none;z-index:10}
+/* cup iris: a black sheet with a cup-shaped hole, the hole scales */
+#iris{display:none}
+/* patrol tapes */
+.tape{position:absolute;left:-160px;width:760px;height:50px;background:var(--coral);border-top:3px solid var(--ink);border-bottom:3px solid var(--ink);
+  display:flex;align-items:center;white-space:nowrap;overflow:hidden;font-weight:700;color:var(--ink);box-shadow:0 6px 0 rgba(0,0,0,.25)}
+.tape span{font-stretch:62%;font-variation-settings:"wdth" 62;font-size:26px;letter-spacing:.04em;padding-left:20px}
+.tape span i{font-style:normal;font-family:var(--zh);font-size:19px;margin:0 6px}
+.crt{position:absolute;left:44px;top:330px;width:342px;padding:20px 22px 24px;background:var(--slate);border:4px solid var(--ink);border-radius:14px;
+  box-shadow:0 0 0 6px #4A545E,8px 10px 0 6px rgba(0,0,0,.45);font-family:Ocr,monospace;color:var(--crt);overflow:hidden}
+.crt::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px);pointer-events:none}
+.crt p{margin:0 0 8px;font-size:17px;letter-spacing:.06em;opacity:0;text-shadow:0 0 6px rgba(159,227,180,.7)}
+.crt p.z{font-family:var(--zh);font-weight:700;font-size:18px}
+.crt p.big{font-size:34px;letter-spacing:.02em}
+/* awaken meter */
+.meter{position:absolute;left:14px;right:14px;top:700px;height:74px;background:var(--foam);border:3px solid var(--ink);padding:10px 12px;transform:rotate(-2deg);box-shadow:5px 5px 0 var(--ink)}
+.meter .lab{display:flex;justify-content:space-between;font-family:var(--zh);font-weight:700;font-size:13px;color:var(--ink)}
+.meter .lab b{font-family:Bahn;font-stretch:62%;font-variation-settings:"wdth" 62;font-size:30px;line-height:.8;color:var(--sky-d)}
+.meter .bar{margin-top:6px;height:16px;background:#E2DDD3;border:2px solid var(--ink);position:relative;overflow:visible}
+.meter .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--sky)}
+#burst{position:absolute;width:260px;height:260px;margin:-130px 0 0 -130px;opacity:0}
+.flash{position:absolute;inset:0;background:#fff;opacity:0}
+.band{position:absolute;left:-20px;right:-20px;top:40px;height:170px;transform:rotate(-4deg);background:var(--ink);
+  clip-path:polygon(0 8%,5% 0,12% 9%,20% 2%,30% 10%,41% 1%,52% 9%,63% 2%,74% 10%,85% 0,94% 8%,100% 3%,100% 92%,93% 100%,82% 91%,70% 99%,58% 90%,46% 100%,34% 92%,22% 100%,10% 91%,0 98%);opacity:0}
+.band img{position:absolute;filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)}
+.band .word{position:absolute;left:150px;top:28px;font-weight:700;font-stretch:62%;font-variation-settings:"wdth" 62;font-size:92px;line-height:.8;color:var(--sky);
+  -webkit-text-stroke:3px var(--foam);paint-order:stroke;transform:rotate(3deg)}
+.band .sub{position:absolute;left:156px;top:112px;font-family:var(--zh);font-weight:700;font-size:20px;color:var(--foam);background:var(--coral);padding:2px 10px;transform:rotate(-2deg)}
+.pin{position:absolute;left:300px;top:250px;width:96px;height:96px;opacity:0}
+.ring{position:absolute;left:300px;top:250px;width:96px;height:96px;border-radius:50%;border:5px solid var(--matcha);opacity:0}
+</style></head>
+<body>
+<div class="phone">
+  <iframe id="A"></iframe>
+  <iframe id="B" style="visibility:hidden"></iframe>
+  <svg class="layer" id="iris" viewBox="0 0 430 932" preserveAspectRatio="none">
+    <defs><mask id="m"><rect width="430" height="932" fill="#fff"/>
+      <g id="cupg" transform="translate(215 466) scale(9) translate(-50 -52)">
+        <path fill="#000" d="M51 2h6l-3 26h-6z M24 38a26 16 0 0 1 52 0z M27 38h46l-6 56H33z"/></g></mask></defs>
+    <rect width="430" height="932" fill="#17120F" mask="url(#m)"/>
+  </svg>
+  <div class="layer" id="fx"></div>
+</div>
+<div class="cap"><b id="capw">MOTION</b><span id="capz"></span></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const A = $('#A'), B = $('#B'), fx = $('#fx');
+const OUT_EXPO = 'cubic-bezier(.16,1,.3,1)', IN = 'cubic-bezier(.55,0,.9,.4)', BACK = 'cubic-bezier(.3,1.6,.5,1)';
+function load(frame, url) { return new Promise((r) => { frame.onload = () => setTimeout(r, 350); frame.src = url; }); }
+function cap(w, z) { $('#capw').textContent = w; $('#capz').textContent = z; }
+function swap() { A.style.visibility = 'hidden'; B.style.visibility = 'visible'; }
+function reset() { A.style.visibility = 'visible'; B.style.visibility = 'hidden'; A.style.filter = ''; fx.innerHTML = ''; }
+
+// 1) shop -> making through a cup iris, then the HUD grows in (rule 1: chrome snaps, content grows)
+async function iris() {
+  cap('SHOP → MAKE', '杯子光圈：收 200 ms · 黑 100 ms · 開 330 ms，接著 HUD 依序長出來');
+  await Promise.all([load(A, 'shop.html?s=open&nav=D&amb=1'), load(B, 'make.html?s=make')]);
+  reset(); await sleep(900);
+  const svg = $('#iris'), g = $('#cupg'); svg.style.display = 'block';
+  const sc = (s) => `translate(215 466) scale(${s}) translate(-50 -52)`;
+  await animAttr(g, 'transform', 22, 0.01, 200, (t) => t * t * t, sc);
+  await sleep(100);
+  swap();
+  const kids = [...B.contentDocument.querySelectorAll('#make > *')];
+  kids.forEach((k) => (k.style.opacity = 0));
+  const open = animAttr(g, 'transform', 0.01, 22, 330, (t) => 1 - Math.pow(1 - t, 4), sc);
+  await sleep(120);
+  kids.forEach((k, i) => k.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 220, delay: i * 45, easing: OUT_EXPO, fill: 'forwards' }));
+  await open; svg.style.display = 'none';
+  await sleep(1800);
+  kids.forEach((k) => { k.getAnimations().forEach((a) => a.cancel()); k.style.opacity = ''; });
+}
+function animAttr(el, attr, from, to, ms, ease, fmt) {
+  return new Promise((res) => { const t0 = performance.now();
+    (function f(now) { const k = Math.min(1, (now - t0) / ms); el.setAttribute(attr, fmt(from + (to - from) * ease(k)));
+      if (k < 1) requestAnimationFrame(f); else res(); })(t0); });
+}
+
+// 2) Order patrol: coral tapes slap on from in front of the camera, the shop greys out, a CRT boots, then powers off
+async function patrol() {
+  cap('ORDER PATROL', '封鎖膠帶一條隔一格拍上 · 店面轉灰 · CRT 一行一行開機 · 關機收線');
+  await load(A, 'shop.html?s=open&nav=D&amb=1'); reset(); await sleep(900);
+  const rows = [[150, -11], [300, 7], [470, -5], [620, 12], [770, -8]];
+  const txt = 'ORDER // PATROL <i>巡邏中</i> · DO NOT SERVE DESYNC · <i>請勿接待失調者</i> · ';
+  const tapes = rows.map(([y, r]) => { const d = document.createElement('div'); d.className = 'tape';
+    d.style.top = `${y}px`; d.style.transform = `rotate(${r}deg)`; d.innerHTML = `<span>${txt.repeat(3)}</span>`; d.style.opacity = 0; fx.append(d); return [d, r]; });
+  A.animate([{ filter: 'none' }, { filter: 'grayscale(1) brightness(.72)' }], { duration: 120, delay: 60, fill: 'forwards' });
+  tapes.forEach(([d, r], i) => d.animate([
+    { opacity: .45, transform: `rotate(${r * 1.6}deg) scale(1.8)`, filter: 'blur(6px)' },
+    { opacity: 1, transform: `rotate(${r}deg) scale(1)`, filter: 'blur(0)' }],
+    { duration: 140, delay: i * 50, easing: OUT_EXPO, fill: 'forwards' }));
+  await sleep(5 * 50 + 140);
+  fx.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-5px,4px)' }, { transform: 'translate(4px,-3px)' }, { transform: 'translate(0,0)' }],
+    { duration: 140, easing: 'steps(3)' });
+  await sleep(500);
+  const crt = document.createElement('div'); crt.className = 'crt';
+  crt.innerHTML = '<p>ORDER //SYS 7.2</p><p class="big">PATROL 02:14</p><p class="z">巡邏中 · 掃描抹茶巷</p><p>SCAN ▮▮▮▯▯</p><p class="z">發現失調者時請通報</p>';
+  fx.append(crt);
+  crt.animate([{ transform: 'scale(1,.02)', filter: 'brightness(3)' }, { transform: 'scale(1,1)', filter: 'brightness(1)' }], { duration: 160, easing: 'steps(4)', fill: 'forwards' });
+  await sleep(160);
+  [...crt.querySelectorAll('p')].forEach((p, i) => p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: i * 66, fill: 'forwards' }));
+  await sleep(1900);
+  // power off: collapse to a line, then a dot, the tapes peel away, colour comes back
+  await crt.animate([{ transform: 'scale(1,1)', filter: 'brightness(1)' }, { transform: 'scale(1,.02)', filter: 'brightness(4)', offset: .55 }, { transform: 'scale(0,.02)', filter: 'brightness(4)' }],
+    { duration: 300, easing: 'steps(6)', fill: 'forwards' }).finished;
+  tapes.forEach(([d, r], i) => d.animate([{ transform: `rotate(${r}deg)`, opacity: 1 }, { transform: `rotate(${r}deg) translateX(${i % 2 ? 520 : -520}px)`, opacity: 1 }],
+    { duration: 260, delay: i * 40, easing: IN, fill: 'forwards' }));
+  A.animate([{ filter: 'grayscale(1) brightness(.72)' }, { filter: 'none' }], { duration: 240, delay: 200, fill: 'forwards' });
+  await sleep(1400);
+}
+
+// 3) awakening: the meter climbs to 99, holds (suspense), snaps to 100 with an ink burst, white frame, sticker band slams down, leaf pin stamps
+async function awaken() {
+  cap('AWAKEN', '計量條漲到 99% 停住 · 1 格跳 100% 噴墨 · 貼紙帶砸下 · 葉子徽章蓋章');
+  await Promise.all([load(A, 'make.html?s=result'), load(B, 'make.html?s=awaken')]); reset(); await sleep(700);
+  const m = document.createElement('div'); m.className = 'meter';
+  m.innerHTML = '<div class="lab"><span>她好像嚐到了什麼…… 覺醒度</span><b>0%</b></div><div class="bar"><i></i></div>'; fx.append(m);
+  m.animate([{ transform: 'rotate(-2deg) translateY(40px)', opacity: 0 }, { transform: 'rotate(-2deg)', opacity: 1 }], { duration: 220, easing: OUT_EXPO });
+  await sleep(260);
+  const num = $('b', m), bar = $('.bar i', m), t0 = performance.now();
+  await new Promise((res) => (function f(now) { const k = Math.min(1, (now - t0) / 1300), v = 99 * (1 - Math.pow(1 - k, 3));
+    num.textContent = `${Math.floor(v)}%`; bar.style.width = `${v}%`; if (k < 1) requestAnimationFrame(f); else res(); })(t0));
+  // hold on 99 with a tiny tremble, like Splatoon holding on the tie
+  num.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-1.5px)' }, { transform: 'translateX(1.5px)' }, { transform: 'translateX(0)' }], { duration: 200, iterations: 3, easing: 'steps(3)' });
+  await sleep(650);
+  num.textContent = '100%'; bar.style.width = '100%'; bar.style.background = 'var(--sky-d)';
+  const r = bar.getBoundingClientRect();
+  const burst = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); burst.id = 'burst'; burst.setAttribute('viewBox', '-130 -130 260 260');
+  let pts = ''; for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, R = i % 2 ? 46 : 112 + (i % 4) * 10; pts += `${Math.cos(a) * R},${Math.sin(a) * R} `; }
+  burst.innerHTML = `<polygon points="${pts}" fill="#8CC8EE" stroke="#17120F" stroke-width="4" stroke-linejoin="round"/><circle r="30" fill="#FAF8F3" stroke="#17120F" stroke-width="4"/>`;
+  burst.style.left = `${r.right}px`; burst.style.top = `${r.top + r.height / 2}px`; fx.append(burst);
+  burst.animate([{ opacity: 1, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.1) rotate(8deg)', offset: .5 }, { opacity: 0, transform: 'scale(1.25) rotate(12deg)' }], { duration: 380, easing: OUT_EXPO, fill: 'forwards' });
+  m.animate([{ transform: 'rotate(-2deg) translate(-6px,3px)' }, { transform: 'rotate(-2deg) translate(5px,-2px)' }, { transform: 'rotate(-2deg)' }], { duration: 130, easing: 'steps(3)' });
+  await sleep(420);
+  const fl = document.createElement('div'); fl.className = 'flash'; fx.append(fl);
+  fl.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: 130, fill: 'forwards' });
+  await sleep(66); swap(); m.remove(); burst.remove();
+  const band = document.createElement('div'); band.className = 'band';
+  band.innerHTML = '<img src="cut/tall_girl_c_head.png" style="left:18px;top:10px;width:132px;transform:rotate(-8deg)">'
+    + '<img src="cut/cup_matcha.png" style="right:30px;top:6px;height:150px;transform:rotate(10deg)">'
+    + '<img src="cut/whisk.png" style="right:118px;top:86px;height:84px;transform:rotate(-24deg)">'
+    + '<div class="word">AWAKE!</div><div class="sub">常客 +1 · 天空藍</div>';
+  fx.append(band);
+  await band.animate([
+    { opacity: .5, transform: 'rotate(-10deg) translateY(-160px) scale(1.25)', filter: 'blur(5px)' },
+    { opacity: 1, transform: 'rotate(-3deg) translateY(10px) scale(.98)', filter: 'blur(0)', offset: .55 },
+    { opacity: 1, transform: 'rotate(-4deg)', filter: 'blur(0)' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' }).finished;
+  await sleep(380);
+  const pin = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); pin.setAttribute('viewBox', '0 0 96 96'); pin.setAttribute('class', 'pin');
+  pin.innerHTML = '<circle cx="48" cy="48" r="44" fill="#FAF8F3" stroke="#17120F" stroke-width="5"/><path d="M28 64C30 38 48 24 70 24c0 24-16 42-40 42" fill="#A8BC72" stroke="#17120F" stroke-width="5" stroke-linejoin="round"/><path d="M30 64L56 38" stroke="#17120F" stroke-width="4" stroke-linecap="round"/>';
+  const ring = document.createElement('div'); ring.className = 'ring'; fx.append(ring, pin);
+  pin.animate([{ opacity: 0, transform: 'scale(2.2) rotate(-30deg)' }, { opacity: 1, transform: 'scale(.9) rotate(6deg)', offset: .6 }, { opacity: 1, transform: 'scale(1) rotate(0deg)' }], { duration: 200, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
+  await sleep(120);
+  ring.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2)', borderWidth: '1px' }], { duration: 300, easing: OUT_EXPO, fill: 'forwards' });
+  await sleep(2000);
+}
+
+const play = new URLSearchParams(location.search).get('play') || 'all';
+const SEQ = { iris, patrol, awaken };
+(async () => {
+  do { for (const k of play === 'all' ? ['iris', 'patrol', 'awaken'] : [play]) { await SEQ[k](); window.__motionDone = k; } } while (!new URLSearchParams(location.search).has('once'));
+})();
+</script>
+</body></html>

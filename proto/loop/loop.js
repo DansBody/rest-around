@@ -1,6 +1,6 @@
 // Refillit · the shop's loop (2026-12-09). Stage 1's skeleton (design/core/LIVE_OPS_PLAN.md): the 3D shop
 // (proto/shop) and the hand-made counter (proto/matcha) joined into one loop, each in its own frame:
-//   guests queue as stickers → tap one (or the MAKE lid, which always points at the most valuable job) → a feeling
+//   guests queue at the window → tap one (or the MAKE cup, which always points at the most valuable job) → a feeling
 //   order is read first → make it by hand (the counter irises open) → receipt → for a feeling order, the awakening bar
 //   (how well you read them + how well you made it) → cut-in in their own colour → leaf pin = a new 常客 (regular)
 //   → back in the shop, the colour spreads a little further and the regular starts taking the routine orders she knows.
@@ -79,6 +79,7 @@ function sold(kind, grade, byReg) {
 }
 const queue = [];   // { no, type: 'feel'|'named'|'std', f (feeler), g (named guest), order, by (regular code), t, dur }
 let making = null, opened = false, clock = 0, nextArrive = 2.5, nextPatrol = 120, patrolT = 0;
+let cup = null, cupWant = '';   // the 3D MAKE cup, once cup3d.js has loaded (see syncCup)
 
 // ---------------------------------------------------------------- YOU (level) and 今日 (today's goals)
 // XP comes from the work itself: cups you make (more for a good grade), the regulars' cups, the inspector's drink,
@@ -105,10 +106,21 @@ const done = (g) => (today().p[g.id] || 0) >= g.n;
 function gain(xp) {
   st.xp += xp; let up = false;
   while (st.xp >= lvNeed(st.lv)) { st.xp -= lvNeed(st.lv); st.lv++; up = true; }
-  if (up) setTimeout(() => {
+  if (up) setTimeout(() => moment(`LV ${String(st.lv).padStart(2, '0')}`, '레벨 업 · 升級', () => {
     const me = $('#me'); me.classList.remove('up'); void me.offsetWidth; me.classList.add('up');
-    toast(`升級 <b>LV ${String(st.lv).padStart(2, '0')}</b>`, 2200); ping(1320, 0.12, 0.1); setTimeout(() => ping(1980, 0.2, 0.1), 120);
-  }, 1300);
+    ping(1320, 0.12, 0.1); setTimeout(() => ping(1980, 0.2, 0.1), 120);
+  }, `升級 <b>LV ${String(st.lv).padStart(2, '0')}</b>`), 1300);
+}
+// a rare moment gets the full snack pile (fx.celebrate), but only once nothing else big is on screen: the counter,
+// the awakening, the cut-in, the new regular's card, a feeling order, or another celebration. "Reduce motion": a toast.
+function moment(big, small, then, fallback) {
+  const busy = () => making || ['#wake', '#cut', '#card', '#read'].some((s) => !$(s).hidden) || fx.celebrating();
+  const go = () => {
+    if (busy()) { setTimeout(go, 400); return; }
+    if (!fx.celebrate(big, small)) toast(fallback, 2200);
+    then?.();
+  };
+  go();
 }
 function renderMe() {
   $('#me-lv').textContent = `LV ${String(st.lv).padStart(2, '0')}`;
@@ -157,7 +169,7 @@ $('#td-allgo').addEventListener('click', () => {
   const d = today(); if (d.all || d.got.length !== GOALS.length) return;
   d.all = true; st.vouchers += ALL_BONUS.vouchers; st.won += ALL_BONUS.won; save();
   bumpMoney(); ping(880, 0.2, 0.1); setTimeout(() => ping(1320, 0.3, 0.1), 160);
-  toast(`今日全部完成 <b>研習券 +${ALL_BONUS.vouchers} · +${won(ALL_BONUS.won)}</b>`, 2400);
+  moment('ALL CLEAR', `다 했다 · 今日全部完成 · 研習券 +${ALL_BONUS.vouchers}`, null, `今日全部完成 <b>研習券 +${ALL_BONUS.vouchers} · +${won(ALL_BONUS.won)}</b>`);
   openToday(); render();
 });
 $('#me').addEventListener('click', () => {
@@ -165,6 +177,12 @@ $('#me').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- the two frames
+// ?face=0: the counter without the guest at its window (proto/matcha/guestface.js). A new frame, not a new src:
+// re-pointing the half-loaded one left the counter's module never running
+if (q.get('face') === '0') {
+  const f = $('#matcha').cloneNode(); f.src = 'proto/matcha/index.html?embed=1&face=0';
+  $('#matcha').replaceWith(f);
+}
 const shopF = $('#shop'), makeF = $('#matcha');
 const ready = { shop: false, matcha: false };
 const toShop = (m) => shopF.contentWindow?.postMessage(m, '*');
@@ -196,8 +214,17 @@ function syncShop() {
   toShop({ cmd: 'cast', show: { sit: c && !atCounter, counter: c && atCounter } });
   syncGuests();
 }
-// the queue as people at the window: the shop walks them in and out (proto/shop guests)
-const syncGuests = () => toShop({ cmd: 'guests', list: queue.map((x) => ({ no: x.no, type: x.type })) });
+// the queue as people at the window: the shop walks them in and out (proto/shop guests) and their tags carry what the
+// ticket stickers did: how long they have waited, the regular making theirs, and which one the cup will make next
+const WAIT_FULL = 90;   // s to a full wait bar (no penalty: it only shows who has waited longest)
+function syncGuests() {
+  const b = best();
+  toShop({ cmd: 'guests', list: queue.map((x) => {
+    const reg = x.by && FEELERS.find((f) => f.code === x.by);
+    return { no: x.no, type: x.type, next: x === b, wait: Math.min(1, Math.max(0, (clock - x.t) / WAIT_FULL)),
+      by: reg ? { code: reg.code, img: `${CUT}${reg.img}_head.png`, prog: x.prog || 0 } : null };
+  }) });
+}
 
 // ---------------------------------------------------------------- little sounds (the parent's own, for the shop side)
 let ac = null;
@@ -240,7 +267,7 @@ function arrive(type) {
     it = { no, type: 'named', g, order: randomOrder(Math.random() < 0.45 ? 'berry' : 'matcha') };
   }
   it.t = clock; it.fresh = true;
-  queue.push(it); save(); render(); syncGuests(); ping(type === 'std' ? 520 : 1560, 0.1, 0.07);
+  queue.push(it); save(); render(); ping(type === 'std' ? 520 : 1560, 0.1, 0.07);
   if (type === 'std') toast('秩序的巡檢機器人進店了');
 }
 function pickArrival() {
@@ -275,7 +302,7 @@ function regsWork(dt) {
 }
 function leave(it) {
   const i = queue.indexOf(it); if (i >= 0) queue.splice(i, 1);
-  render(); syncGuests();
+  render();
 }
 
 // ---------------------------------------------------------------- the shop's own patrol (a drone down the street)
@@ -299,34 +326,11 @@ function optsLine(o) {
   return [o.kind === 'berry' ? o.pulp : o.strength, o.sweet, o.ice].join(' / ');
 }
 function render() {
-  const el = $('#queue'), W = el.clientWidth, n = queue.length, b = best();
-  const keep = new Set();
-  queue.forEach((it, i) => {
-    let s = el.querySelector(`[data-no="${it.no}"]`);
-    if (!s) {
-      s = document.createElement('div'); s.dataset.no = it.no; s.className = 'q in';
-      s.addEventListener('click', () => { if (!it.by) begin(it); });
-      el.appendChild(s);
-    }
-    keep.add(s);
-    const no = `#${String(it.no).padStart(2, '0')}`;
-    const head = HEAD(it);
-    s.className = `q ${it.fresh ? 'in' : ''} ${it.type} ${it.type === 'feel' ? 'grey' : ''} ${it.by ? 'taken' : ''} ${it === b ? 'next' : ''}`;
-    it.fresh = false;
-    const reg = it.by && FEELERS.find((f) => f.code === it.by);
-    const html = `${head ? `<img class="head sticker" src="${CUT}${head}.png" alt="">` : `<img class="head sticker" src="${CUT}crt.png" alt="" style="width:70px">`}
-      <div class="pos ${it.type === 'std' ? 'crt' : ''}"><span class="tiny">${no} · ${it.type === 'feel' ? '剛醒來' : it.type === 'std' ? '秩序' : '熟客'}</span>
-      ${it.type === 'feel' ? `<b>「${it.f.say.split('\n')[0]}」</b>` : `<b>${DRINK[it.order.kind]}</b><span class="o">${optsLine(it.order)}</span>`}<div class="bar"></div></div>
-      ${it.type === 'feel' ? '<div class="only">只有你能做</div>' : ''}
-      ${reg ? `<div class="who"><img src="${CUT}${reg.img}_head.png" alt="">${reg.code}<i></i></div>` : ''}`;
-    if (s._html !== html) { s.innerHTML = html; s._html = html; }   // (rebuilding it every tick would reload the pictures)
-    if (reg) s.querySelector('.who i').style.setProperty('--p', `${Math.round(it.prog * 100)}%`);
-    const step = n > 1 ? Math.min(136, (W - 130) / (n - 1)) : 0;
-    s.style.left = `${i * step}px`; s.style.top = `${[16, 0, 22, 6][i % 4]}px`;
-    s.style.transform = `rotate(${[-7, 5, -3, 4][i % 4]}deg)`; s.style.zIndex = 10 - i;
-  });
-  [...el.children].forEach((c) => { if (!keep.has(c)) c.remove(); });
-  // the lid
+  const b = best();
+  // 2026-12-09: no ticket stickers. Each order is a person in line at the window (their tag: number, wait, the regular
+  // making it) and the cup at the bottom right shows the one it will make next (#cupinfo).
+  // the cup and its line: which order it makes next, and how many are waiting
+  syncCup(); cupInfo(b); syncGuests();
   const mb = $('#makebtn');
   mb.classList.toggle('idle', !b); mb.classList.toggle('pulse', !!b && b.type === 'feel'); mb.classList.toggle('hot', !!b && b.type === 'std');
   // header
@@ -398,7 +402,7 @@ const nav = makeNav({
   onTab: (i, what) => {
     if (i < 0) { toast(`還沒開放 · ${what}`); return; }
     const home = i === 0;
-    fx.tab(i, what);   // the milk splash: keeps what is on screen until it is covered, then swaps
+    fx.tab(i, what);   // the snack rain: keeps what is on screen until it is covered, then swaps
     document.body.classList.toggle('tab', !home);
     const menu = what === 'menu';
     $('#menuv').hidden = !menu; $('#tabview').hidden = home || menu;
@@ -442,6 +446,50 @@ $('#fx-list').addEventListener('click', (e) => {
 });
 function bumpMoney() { const m = $('#money'); m.classList.add('bump'); setTimeout(() => m.classList.remove('bump'), 220); }
 $('#makebtn').addEventListener('click', () => { const b = best(); if (b) begin(b); else toast('還沒有客人'); });
+$('#cupinfo').addEventListener('click', () => { const b = best(); if (b) begin(b); });
+
+// ---------------------------------------------------------------- the MAKE cup (proto/loop/cup3d.js)
+// A real 3D iced cup stands where the lid was: empty with no one waiting, filled with the next drink when a guest
+// comes, and tapped it dives you into that drink, which drains away off the counter. The flat lid stays as the
+// fallback (no WebGL, or "reduce motion").
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const DRINK_OF = (kind) => (kind === 'std' ? 'berry' : kind || 'matcha');   // Order's STD-07 is a strawberry milk
+const cupKind = (it) => (it.type === 'feel' ? 'matcha' : DRINK_OF(it.order.kind));   // a feeling order: no one knows yet
+function syncCup() {
+  if (!cup || making) return;
+  const b = best(), want = b ? `order:${cupKind(b)}` : 'idle';
+  if (want === cupWant) return;
+  const was = cupWant; cupWant = want;
+  if (b) cup.play('order', { kind: cupKind(b), full: was.startsWith('order') });   // another drink comes first: no re-pour
+  else cup.play('idle');
+}
+// beside the cup: the order it makes next in one line, and how many are in line
+function cupInfo(b) {
+  const el = $('#cupinfo');
+  el.hidden = !b;
+  if (!b) return;
+  const no = `#${String(b.no).padStart(2, '0')}`, wait = queue.filter((x) => !x.by).length;
+  el.className = `ui ${b.type}`;
+  const html = b.type === 'feel' ? `<small>${no} · 剛醒來</small><b>說不出名字</b><span>只說得出感覺 · 只有你能做</span>`
+    : b.type === 'std' ? `<small>${no} · 秩序 STD-07</small><b>標準飲料</b><span>照規格</span>`
+    : `<small>${no} · 熟客</small><b>${DRINK[b.order.kind]}</b><span>${optsLine(b.order)}</span>`;
+  const full = `${html}${wait > 1 ? `<i class="n cond">${wait}<em>人</em></i>` : ''}`;
+  if (el._html !== full) { el.innerHTML = full; el._html = full; }
+}
+function cupAnchor() { const r = $('#makebtn').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 6 }; }
+function openMakeNow() {   // the screen is all drink: put the counter underneath at once
+  const m = $('#make'); m.style.transition = 'none'; m.classList.add('open'); void m.offsetWidth; m.style.transition = '';
+}
+if (!reduce.matches && !new URLSearchParams(location.search).has('flatcup')) {
+  import('./cup3d.js').then(({ createCup }) => createCup({
+    drinks: { matcha: 'proto/loop/drink_matcha.jpg', berry: 'proto/loop/drink_berry.jpg' },
+    anchor: cupAnchor, onCover: openMakeNow, paused: () => document.body.classList.contains('tabv'),
+  })).then((c) => {
+    cup = c; document.body.classList.add('cup3'); cup.relayout();
+    if (making) cup.show(false);
+    syncCup();
+  }).catch((e) => console.warn('3D cup off, the flat lid stays:', e));
+}
 
 // ---------------------------------------------------------------- a job: read (feeling orders) → make
 let guess = null;
@@ -450,42 +498,44 @@ function begin(it) {
   if (it.type === 'feel') { openRead(it); return; }
   startMake(it, { ...it.order, no: it.no, guest: it.type === 'std' ? INSPECTOR : { who: it.g.who, tag: '熟客', line: it.g.line } });
 }
+// 2026-12-09: no guessing form. The player picks only which drink it is (the guest says when it isn't); how strong,
+// how sweet, how cold is found at the counter, where the guest tastes as you make it (proto/matcha TASTE).
+const NOT_THIS = { matcha: '……不是這個顏色。', berry: '……不是粉紅色的那個。' };
 function openRead(it) {
   const f = it.f, L = $('#read');
   L.style.setProperty('--g', `var(--${f.col})`);
   $('.fig', L).src = `${CUT}${f.img}.png`;
   $('#rd-no').textContent = `No.${String(it.no).padStart(3, '0')} · 剛醒來`;
   $('#rd-say').textContent = f.say;
-  guess = { kind: null, strength: null, pulp: null, sweet: null, ice: null };
+  guess = { kind: null, no: [], she: f.she };
+  $('.note', L).innerHTML = `<span class="tiny cond">邊做邊問</span>苦不苦、甜不甜、冰不冰，做的時候${f.she}會告訴你`;
   L.hidden = false; L.dataset.no = it.no;
   drawRows();
 }
 function drawRows() {
-  const rows = [['DRINK', 'kind', OPT.kind]];
-  if (guess.kind === 'berry') rows.push(['FRUIT', 'pulp', OPT.pulp]);
-  else rows.push(['MATCHA', 'strength', OPT.strength]);
-  rows.push(['SWEET', 'sweet', OPT.sweet], ['ICE', 'ice', OPT.ice]);
-  $('#rd-rows').innerHTML = `<div class="no"><span class="tiny">YOUR GUESS · 你的解讀</span><span class="tiny">MILK 鮮奶</span></div>` + rows.map(([k, key, opts]) =>
-    `<div class="row"><span class="k">${k}</span><span class="chips">${opts.map((o) => {
-      const [v, label] = Array.isArray(o) ? o : [o, o];
-      const off = key === 'strength' && !guess.kind;
-      return `<button class="c ${guess[key] === v ? 'pick' : ''}" data-k="${key}" data-v="${v}" ${off ? 'style="opacity:.45"' : ''}>${label}</button>`;
-    }).join('')}</span></div>`).join('');
+  $('#rd-rows').innerHTML = `<div class="no"><span class="tiny">${guess.she}想喝的是…… · WHICH DRINK</span><span class="tiny">MILK 鮮奶</span></div>
+    <div class="row pick2"><span class="chips">${OPT.kind.map(([v, label]) => `<button class="c big ${guess.kind === v ? 'pick' : ''} ${guess.no.includes(v) ? 'no' : ''}" data-v="${v}">${label}</button>`).join('')}</span></div>`;
+  $('#rd-go').classList.toggle('off', !guess.kind);
 }
 $('#rd-rows').addEventListener('click', (e) => {
-  const c = e.target.closest('.c'); if (!c) return;
-  guess[c.dataset.k] = c.dataset.v; ping(1900, 0.05, 0.05); drawRows();
+  const c = e.target.closest('.c'); if (!c || c.classList.contains('no')) return;
+  const it = queue.find((x) => x.no === +$('#read').dataset.no), v = c.dataset.v;
+  if (!it) { $('#read').hidden = true; return; }   // she left the line while the card was open
+  if (v === it.f.truth.kind) { guess.kind = v; ping(1900, 0.05, 0.05); $('#rd-say').textContent = '……嗯。是這個。'; }
+  else { guess.no.push(v); ping(420, 0.12, 0.06); $('#rd-say').textContent = NOT_THIS[v]; }
+  drawRows();
 });
 $('#rd-back').addEventListener('click', () => { $('#read').hidden = true; });
 $('#rd-go').addEventListener('click', () => {
-  const missing = !guess.kind ? '飲品' : !(guess.kind === 'berry' ? guess.pulp : guess.strength) ? (guess.kind === 'berry' ? '果肉' : '濃度') : !guess.sweet ? '甜度' : !guess.ice ? '冰量' : null;
-  if (missing) { toast(`還沒圈${missing}`); return; }
+  if (!guess.kind) { toast(`先選${guess.she}想喝的是哪一杯`); return; }
   const it = queue.find((x) => x.no === +$('#read').dataset.no);
   $('#read').hidden = true;
-  const o = { kind: guess.kind, sweet: guess.sweet, ice: guess.ice, milk: [{ i: 0, p: 1 }], feel: true };
-  if (guess.kind === 'berry') o.pulp = guess.pulp; else o.strength = guess.strength;
-  it.guess = { ...guess };
-  startMake(it, { ...o, no: it.no, guest: { who: `No.${String(it.no).padStart(3, '0')}`, tag: '剛醒來', line: it.f.say.split('\n')[0] } });
+  if (!it) return;
+  const t = it.f.truth;
+  const o = { kind: t.kind, sweet: t.sweet, ice: t.ice, milk: [{ i: 0, p: 1 }], feel: true };
+  if (t.kind === 'berry') o.pulp = t.pulp; else o.strength = t.strength;
+  it.guess = { kind: t.kind, miss: guess.no.length };
+  startMake(it, { ...o, no: it.no, guest: { who: `No.${String(it.no).padStart(3, '0')}`, tag: '剛醒來', line: it.f.say.split('\n')[0], img: it.f.img } });
 });
 function startMake(it, order) {
   making = it;
@@ -493,14 +543,17 @@ function startMake(it, order) {
   $('#make').style.setProperty('--ix', `${r.left + r.width * 0.45}px`); $('#make').style.setProperty('--iy', `${r.top + r.height * 0.5}px`);
   toMake({ cmd: 'make', order, sus: st.sus });
   document.body.classList.add('making');
-  requestAnimationFrame(() => $('#make').classList.add('open'));
+  if (cup && !reduce.matches) {   // dive into the drink; the counter opens under it (openMakeNow), then the drink drains off
+    cupWant = '';
+    cup.play('go', { kind: DRINK_OF(order.kind), slow: fx.firstToday('dive') ? 1 : 0.55 })   // every drink: full dive once a day, ~0.7 s after.then(() => { if (making === it) cup.show(false); });
+  } else requestAnimationFrame(() => $('#make').classList.add('open'));
   setTimeout(() => toShop({ cmd: 'pause', on: true }), 560);
   ping(1180, 0.1, 0.06);
 }
 function closeMake() {
   toShop({ cmd: 'pause', on: false });
   $('#make').classList.remove('open');
-  setTimeout(() => { toMake({ cmd: 'pause', on: true }); document.body.classList.remove('making'); }, 560);
+  setTimeout(() => { toMake({ cmd: 'pause', on: true }); document.body.classList.remove('making'); if (cup) { cup.show(true); syncCup(); } }, 560);
 }
 
 // ---------------------------------------------------------------- served: pay, or the awakening
@@ -532,14 +585,15 @@ function wake(it, m) {
   L.style.setProperty('--guest', `var(--${f.col})`); L.style.setProperty('--guest-d', `var(--${f.col === 'sky' ? 'sky-d' : f.col})`);
   L.style.setProperty('--gs', '.9');
   $('.head', L).src = `${CUT}${f.img}_head.png`;
-  const rows = [['DRINK', DRINK[g.kind], g.kind === t.kind, DRINK[t.kind]]];
-  if (g.kind === t.kind) rows.push([t.kind === 'berry' ? 'FRUIT' : 'MATCHA', t.kind === 'berry' ? g.pulp : g.strength, (t.kind === 'berry' ? g.pulp === t.pulp : g.strength === t.strength), t.kind === 'berry' ? t.pulp : t.strength]);
-  else rows.push([t.kind === 'berry' ? 'FRUIT' : 'MATCHA', '—', false, t.kind === 'berry' ? t.pulp : t.strength]);
-  rows.push(['SWEET', g.sweet, g.sweet === t.sweet, t.sweet], ['ICE', g.ice, g.ice === t.ice, t.ice]);
-  const read = (rows[0][2] ? 2 : 0) + rows.slice(1).filter((r) => r[2]).length;   // the drink counts double
-  const readK = read / 5, craft = m.total ?? 0;
-  const val = Math.min(1, 0.55 * craft + 0.45 * readK);
-  $('#wk-rows').innerHTML = rows.map(([k, mine, ok, truth]) => `<li><small>${k}</small><span>${mine}${ok ? '' : `<em>她想要的是 ${truth}</em>`}</span><i class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'}</i></li>`).join('')
+  // the taste: how close each thing she tasted came (the counter's own items), the drink found first try or not
+  const TASTED = t.kind === 'berry' ? ['果肉', '甜度', '冰塊'] : ['抹茶粉', '甜度', '冰塊'];
+  const NAME = { 抹茶粉: '苦度', 果肉: '口感', 甜度: '甜度', 冰塊: '冰' };
+  const its = (m.items || []).filter((x) => TASTED.includes(x.k));
+  const taste = its.length ? its.reduce((a, x) => a + x.s, 0) / its.length : 0, craft = m.total ?? 0;
+  const val = Math.max(0, Math.min(1, 0.6 * taste + 0.4 * craft - 0.1 * (g.miss || 0)));
+  const say = (s) => (s >= 0.99 ? '剛好' : s >= 0.5 ? '差一點' : '差很多');
+  $('#wk-rows').innerHTML = `<li><small>DRINK</small><span>${DRINK[t.kind]}${g.miss ? '<em>第二次才找對</em>' : ''}</span><i class="${g.miss ? 'bad' : 'ok'}">${g.miss ? '△' : '✓'}</i></li>`
+    + its.map((x) => `<li><small>${NAME[x.k]}</small><span>${say(x.s)}${x.s < 0.99 ? `<em>${f.she}要的是 ${x.k === '抹茶粉' ? t.strength : x.k === '果肉' ? t.pulp : x.k === '甜度' ? t.sweet : t.ice}</em>` : ''}</span><i class="${x.s >= 0.99 ? 'ok' : 'bad'}">${x.s >= 0.99 ? '✓' : x.s >= 0.5 ? '△' : '✗'}</i></li>`).join('')
     + `<li><small>MADE</small><span>手做 ${m.grade || '—'}<em>${Math.round(craft * 100)} 分</em></span><i class="${craft >= 0.8 ? 'ok' : 'bad'}">${craft >= 0.8 ? '✓' : '△'}</i></li>`;
   const N = 20, segs = $('#wk-segs');
   segs.innerHTML = Array.from({ length: N }, (_, i) => `<i class="${i === Math.round(WAKE_AT * N) - 1 ? 'th' : ''}"></i>`).join('');
@@ -618,4 +672,4 @@ function frame(now) {
 render();
 requestAnimationFrame(frame);
 addEventListener('resize', render);
-window.__loop = { st, queue, arrive, begin, served, get making() { return making; }, render, FEELERS, FIX, openFix, renderMenu, openToday, GOALS, toShop, toMake };
+window.__loop = { st, queue, arrive, begin, served, get cup() { return cup; }, get making() { return making; }, render, FEELERS, FIX, openFix, renderMenu, openToday, GOALS, toShop, toMake };

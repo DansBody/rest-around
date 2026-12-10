@@ -18,7 +18,7 @@ iframe { border: 0; display: block; width: 100%; height: 100%; }
   background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 40%, var(--order-mid), var(--order-deep)); }
 .ui { position: fixed; z-index: 10; }
 #grain { inset: 0; background: url('../../design/ui-explore/v2/kit/grain.png'); background-size: 256px; mix-blend-mode: multiply; opacity: .25; pointer-events: none; z-index: 80; }
-body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, body.making #patrolbar { visibility: hidden; }
+body.making #hud, body.making #cupinfo, body.making #regs, body.making #makebtn, body.making #patrolbar { visibility: hidden; }
 
 /* ---------------------------------------------------------------- header */
 #hud { left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); height: 110px; pointer-events: none; }
@@ -35,33 +35,6 @@ body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, b
 .sus i { width: 8px; height: 8px; background: var(--order-mid); }
 .sus i.on { background: var(--order-glow); }
 .sus.hot i.on { background: var(--coral); box-shadow: var(--glow-coral); }
-
-/* ---------------------------------------------------------------- the queue: guests as stickers with POS cups */
-#queue { left: 4px; right: 84px; top: calc(max(8px, env(safe-area-inset-top)) + 104px); height: 150px; pointer-events: none; }
-.q { position: absolute; width: 128px; pointer-events: auto; cursor: pointer; transition: left .35s, top .35s, transform .35s, opacity .3s; }
-.q.in { animation: qin .45s cubic-bezier(.2,1.6,.4,1); }
-@keyframes qin { from { opacity: 0; transform: translateY(-30px) rotate(-20deg) scale(.6); } }
-.q .head { width: 62px; display: block; }
-.q.grey .head { filter: var(--edge) grayscale(.9) brightness(1.05) drop-shadow(1px 3px 2px rgba(0,0,0,.35)); }
-.q .pos { position: absolute; left: 42px; top: 12px; width: 88px; background: var(--white); border: var(--line-hair) solid var(--ink); padding: 4px 6px 5px; font-size: var(--fs-micro); line-height: 1.25; box-shadow: var(--sh-s); }
-.q .pos .tiny { font-family: Cond; font-stretch: 62%; font-weight: 700; display: block; }
-.q .pos b { display: block; font-size: var(--fs-body); font-weight: 900; margin-top: 1px; }
-.q .pos .o { display: block; color: var(--roast-d); font-weight: 700; }
-.q .pos .bar { height: 7px; margin-top: 3px; background: repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 3px,var(--ink) 3px 5px,transparent 5px 6px); }
-.q.feel .pos { background: var(--matcha); }
-.q.feel .pos b { font-family: Ocr, var(--zh); font-weight: 400; font-size: var(--fs-caption); line-height: 1.25; }
-.q.std .pos { border-color: var(--order-glow); }
-.q.std .pos .tiny, .q.std .pos b, .q.std .pos .o { color: var(--order-glow); }
-.q .only { position: absolute; left: 50px; top: 84px; background: var(--foam); border: var(--line-s) solid var(--ink); font-size: var(--fs-caption); font-weight: 900; padding: 1px 7px; transform: rotate(-6deg); white-space: nowrap; }
-.q .who { position: absolute; left: 46px; top: 86px; display: flex; align-items: center; gap: 4px; background: var(--ink); color: var(--foam); font-family: Cond; font-stretch: 62%; font-weight: 700;
-  font-size: var(--fs-caption); padding: 2px 8px 2px 2px; border-radius: 999px; white-space: nowrap; }
-.q .who img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; background: var(--oat); }
-.q .who i { display: inline-block; width: 28px; height: 5px; background: var(--ink-2); position: relative; }
-.q .who i::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 0%); background: var(--matcha); }
-.q.taken { cursor: default; }
-.q.taken .head { opacity: .85; }
-.q.next .pos { outline: var(--line-s) solid var(--ink); outline-offset: 2px; }
-.q.out { opacity: 0; transform: translateY(-20px) scale(.8) !important; }
 
 /* ---------------------------------------------------------------- regulars at the bottom left */
 #regs { left: 10px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4px); display: flex; flex-direction: column-reverse; gap: 6px; pointer-events: none; }
@@ -139,6 +112,11 @@ body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, b
 #read .chips { display: flex; gap: 5px; flex-wrap: wrap; }
 #read .c { font-weight: 700; font-size: var(--fs-body); padding: 4px 10px; border: var(--line-hair) solid var(--ink); border-radius: 999px; background: var(--foam); transition: transform .15s; }
 #read .c.pick { background: var(--matcha); transform: rotate(-4deg); box-shadow: var(--sh-s); font-weight: 900; }
+#read .row.pick2 { grid-template-columns: 1fr; padding: 8px 0 4px; }
+#read .row.pick2 .chips { gap: 10px; }
+#read .c.big { font-size: var(--fs-title, 20px); padding: 10px 18px; font-weight: 900; }
+#read .c.no { opacity: .35; text-decoration: line-through; pointer-events: none; }
+#read .lidbtn.off { filter: grayscale(.8) opacity(.6); }
 #read .note { position: absolute; left: 18px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px); width: 150px; z-index: 11; font-size: var(--fs-body); font-weight: 700; line-height: 1.45; }
 #read .note .tiny { color: var(--matcha-d); display: block; margin-bottom: 3px; }
 #read .back { position: absolute; left: 16px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 18px); z-index: 11; font-weight: 900; font-size: var(--fs-body); background: var(--foam); border: var(--line-s) solid var(--ink); padding: 6px 12px; transform: rotate(-2deg); }
@@ -205,7 +183,7 @@ body.making #hud, body.making #queue, body.making #regs, body.making #makebtn, b
 #toast.on { opacity: 1; }
 #toast b { color: var(--coral); }
 /* the bottom nav: UI v2 D slab (design/ui-explore/v2/kit/navkit.js), live in proto/loop/nav.js */
-#nav { left: 0; right: 0; bottom: max(0px, env(safe-area-inset-bottom)); height: 104px; z-index: 13; }
+#nav { left: 0; right: 0; bottom: max(0px, env(safe-area-inset-bottom)); height: 104px; z-index: 14; }
 #nav .tape { position: absolute; left: -10px; right: -10px; bottom: 90px; height: 9px; background: repeating-linear-gradient(-45deg, var(--ink) 0 8px, var(--matcha) 8px 16px); }
 #nav .sl { position: absolute; left: -8px; right: -8px; bottom: 12px; height: 76px; background: var(--ink); display: flex; align-items: stretch; padding: 8px 16px; gap: 5px; }
 #nav .sl::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 40px; background: var(--ink); }   /* down past the home bar */
@@ -230,8 +208,8 @@ body.making #nav { visibility: hidden; }
 #tabview[hidden] { display: none; }
 #tabview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #tabview .pv { position: absolute; left: 50%; top: max(6px, env(safe-area-inset-top)); transform: translateX(-50%); font-size: var(--fs-micro); padding: 2px 8px; border-radius: 4px; white-space: nowrap; opacity: .85; }
-/* body.tabv = body.tab as drawn: fx.js flips it when the milk wipe covers the screen, not when the tab is tapped */
-body.tabv #hud, body.tabv #queue, body.tabv #regs, body.tabv #makebtn, body.tabv #fixbtn, body.tabv #patrolbar, body.tabv #dev, body.tabv #tap { visibility: hidden; }
+/* body.tabv = body.tab as drawn: fx.js flips it when the snack tarp covers the screen, not when the tab is tapped */
+body.tabv #hud, body.tabv #cupinfo, body.tabv #regs, body.tabv #makebtn, body.tabv #fixbtn, body.tabv #patrolbar, body.tabv #dev, body.tabv #tap { visibility: hidden; }
 
 /* renovating */
 #fixbtn { right: 14px; top: calc(max(8px, env(safe-area-inset-top)) + 262px); display: flex; align-items: center; gap: 4px; background: var(--kraft); border: var(--line) solid var(--ink);
@@ -382,16 +360,69 @@ body.making #dev { display: none; }
 .layer.fx-held[hidden] { display: block; visibility: hidden; pointer-events: none; }
 #patrolbar.fx-held[hidden] { display: flex; visibility: hidden; }
 .layer.fx-held.fx-out[hidden], #patrolbar.fx-held.fx-out[hidden] { visibility: visible; }
-#menuv.fx-keep[hidden], #tabview.fx-keep[hidden] { display: block; pointer-events: none; }   /* the old tab, until the milk covers it */
+#menuv.fx-keep[hidden], #tabview.fx-keep[hidden] { display: block; pointer-events: none; }   /* the old tab, until the tarp covers it */
 .fx-wait { visibility: hidden !important; }                                                  /* the new tab, until then */
-.wipe { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }    /* over the pages and the HUD, under the nav */
-.wipe[hidden] { display: none; }
-.wipe .milk { position: absolute; left: 0; top: 0; height: 100%; will-change: translate; }
-.wipe .svg, .wipe .svg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.wipe .wd { position: absolute; top: 46%; transform: translate(-50%, -50%) rotate(-6deg); text-align: center; white-space: nowrap; }
-.wipe .wd b { display: block; position: relative; color: var(--ink); line-height: .8; }
-.wipe .wd .brush { position: absolute; left: -6%; top: 38%; width: 112%; }
-.wipe .wd span { position: relative; display: inline-block; margin-top: 10px; background: var(--ink); color: var(--foam); padding: 4px 10px; font-weight: 900; font-size: var(--fs-label); letter-spacing: .14em; transform: rotate(4deg); }
+/* ---- the street-snack transitions (fx.js; motion lab round 2): laid out on a 430 x 932 box scaled to cover the screen */
+.rain { position: fixed; inset: 0; z-index: 13; pointer-events: none; overflow: hidden; }   /* over the pages and the HUD (MAKE is 12), under the nav (14) */
+.rain[hidden] { display: none; }
+.fxov { position: fixed; inset: 0; z-index: 44; pointer-events: none; overflow: hidden; }   /* the iron: over the panels */
+.fxbox { position: absolute; transform-origin: 0 0; pointer-events: none; }
+.fxbox > * { position: absolute; left: 0; top: 0; }
+.fxs img { display: block; width: 100%; height: 100%; }
+.tarp { width: 430px; height: 1010px; background:
+  linear-gradient(180deg, rgba(0,0,0,.22), transparent 18%, transparent 80%, rgba(0,0,0,.18)),
+  repeating-linear-gradient(90deg, #e45a2c 0 52px, #c94a22 52px 56px, #ef6c3b 56px 108px, #d4512a 108px 112px); }
+.tarp::after { content: ''; position: absolute; left: 0; right: 0; bottom: -34px; height: 36px;
+  background: radial-gradient(circle at 27px 0, #d4512a 0 26px, transparent 27px) 0 0 / 54px 36px repeat-x; }
+.tarp > * { position: absolute; left: 0; top: 0; }   /* the light tarp carries its name and snack */
+.word.lite { padding: 14px 22px 8px; border-radius: 14px; box-shadow: 0 0 0 5px #fff, 4px 6px 0 5px rgba(0,0,0,.25); }
+.word.lite span { font-size: 18px; }
+.fxs.lite { filter: drop-shadow(3px 5px 0 rgba(0,0,0,.25)); }
+.fxs.lite.gold { filter: sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.12) drop-shadow(0 0 10px #ffe07a) drop-shadow(3px 5px 0 rgba(0,0,0,.25)); }
+/* ---- each tab's own transition (fx.js ART) */
+.fxbox .full { overflow: hidden; }
+.fxbox .full * { position: absolute; }
+.shutter { background:
+  linear-gradient(180deg, rgba(0,0,0,.35), transparent 12%, transparent 85%, rgba(0,0,0,.3)),
+  repeating-linear-gradient(180deg, #6d7176 0 30px, #4f5358 30px 33px, #8a8e93 33px 36px, #5d6166 36px 46px); }
+.shutter .stencil { left: 0; right: 0; top: 340px; text-align: center; font-size: 116px; color: var(--matcha); opacity: .92;
+  text-shadow: 0 0 6px rgba(168,188,114,.6), 3px 3px 0 rgba(0,0,0,.35); letter-spacing: .02em; }
+.shutter .stencil2 { left: 0; right: 0; top: 480px; text-align: center; font-size: 30px; color: var(--foam); letter-spacing: .2em; }
+.shutter .hz { left: 0; right: 0; bottom: 0; height: 26px; background: repeating-linear-gradient(-45deg, var(--matcha) 0 18px, var(--ink) 18px 36px); border-top: 4px solid var(--ink); }
+.cupsil svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.halftone::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(23,18,15,.2) 2.4px, transparent 2.9px) 0 0 / 13px 13px; }
+.bigout { font-size: 178px; white-space: nowrap; color: transparent; -webkit-text-stroke: 3px var(--ink); transform-origin: 0 0; }
+.regko { background: var(--white); color: var(--ink); font-size: 30px; padding: 6px 14px; border: 4px solid var(--ink); box-shadow: 5px 6px 0 var(--ink); white-space: nowrap; }
+.sil img { width: 100%; height: 100%; filter: brightness(0) drop-shadow(4px 0 0 #fff) drop-shadow(-4px 0 0 #fff) drop-shadow(0 4px 0 #fff) drop-shadow(0 -4px 0 #fff); }
+.maph .lbl { color: var(--order-glow); font-size: 20px; letter-spacing: .12em; white-space: nowrap; }
+.maph { box-shadow: inset 0 0 0 4px var(--order-d); }
+.pin img { width: 100%; height: 100%; filter: drop-shadow(3px 6px 0 rgba(0,0,0,.4)); }
+.exptag, .ftag { background: var(--matcha); color: var(--ink); font-size: 64px; padding: 10px 18px 6px; border-radius: 8px; box-shadow: 0 0 0 5px #fff, 5px 8px 0 5px rgba(0,0,0,.3); white-space: nowrap; }
+.exptag .ko, .ftag .ko { position: static; display: block; font-size: 20px; margin-top: 4px; }
+.ftag { background: var(--ink); color: var(--foam); }
+.dots::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,255,255,.16) 5px, transparent 5.5px) 0 0 / 34px 34px; }
+.strip { background: #fff; padding: 12px 12px 0; box-shadow: 0 0 0 4px var(--ink), 10px 14px 0 rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 10px; }
+.strip .cell { position: relative; flex: 1; overflow: hidden; border: 3px solid var(--ink); }
+.strip .cell img { position: absolute; left: 50%; top: 6%; height: 108%; transform: translateX(-50%); }
+.strip .logo { position: relative; height: 46px; display: grid; place-items: center; font-size: 26px; color: var(--ink); }
+/* the rare moments (level up, all of today's goals): over everything, tappable to send away, on a matcha tarp */
+.rain.party { z-index: 60; pointer-events: auto; }
+.party .tarp { background:
+  linear-gradient(180deg, rgba(0,0,0,.2), transparent 18%, transparent 80%, rgba(0,0,0,.16)),
+  repeating-linear-gradient(90deg, #8fb24a 0 52px, #7a9c3a 52px 56px, #a3c25c 56px 108px, #7f9f3e 108px 112px); }
+.party .tarp::after { background: radial-gradient(circle at 27px 0, #7f9f3e 0 26px, transparent 27px) 0 0 / 54px 36px repeat-x; }
+.wdw { width: 430px; top: 330px !important; display: flex; justify-content: center; }
+.word { display: grid; place-items: center; background: var(--ink); color: var(--foam); padding: 18px 26px 10px; border-radius: 18px; box-shadow: 0 0 0 7px #fff, 5px 9px 0 7px rgba(0,0,0,.3); }
+.word b { font-size: 128px; white-space: nowrap; }
+.word span { font-weight: 900; font-size: 22px; background: var(--matcha); color: var(--ink); padding: 2px 12px; margin-top: 8px; }
+.ko { font-family: 'Noto Sans KR', var(--zh); font-weight: 900; }
+.snd { font-size: 92px; color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; text-shadow: 6px 7px 0 var(--matcha); white-space: nowrap; }
+.iron { width: 430px; height: 470px; border-radius: 26px; overflow: hidden; backface-visibility: hidden;
+  background: radial-gradient(120% 90% at 30% 25%, #57504b 0%, #34302d 45%, #1f1c1a 100%); box-shadow: inset 0 0 0 9px #17120f, inset 0 0 0 13px #4a433e; }
+.iron svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.iron .dim { position: absolute; inset: 0; background: #000; opacity: 0; }
+.iron .edge { position: absolute; left: 0; right: 0; height: 14px; background: linear-gradient(#5d5550, #231f1d); }
+.puff { width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.95) 0 34%, rgba(255,255,255,.55) 52%, rgba(255,255,255,0) 70%); }
 #fxflash { position: fixed; inset: 0; z-index: 45; background: var(--white); opacity: 0; pointer-events: none; }
 
 /* "reduce motion": no iris, no shutter, no pops; fx.js swaps its slides for 120 ms fades */
@@ -403,3 +434,34 @@ body.making #dev { display: none; }
   #tap.off, #tap.off div { transform: none; opacity: 0; }
   #cut.show *, #card.show .cardx, .q.in, #todayl li.got .stamp, .me.up { animation: none !important; }
 }
+
+/* ---------------------------------------------------------------- the 3D MAKE cup (cup3d.js): the button is its hit box */
+#cup3 { position: fixed; z-index: 11; pointer-events: none; display: block; }
+#cup3.go { z-index: 31; }   /* over the counter while the drink drains off it */
+body.tabv #cup3:not(.go) { visibility: hidden; }
+body.cup3 #makebtn { width: 140px; height: 210px; right: 16px; transform: none; filter: none; animation: none; }
+body.cup3 #makebtn > *, body.cup3 #makebtn.hot .lid.hot { display: none; }
+body.cup3 #makebtn:active { transform: none; }
+
+/* ---------------------------------------------------------------- beside the cup: the order it makes next (2026-12-09)
+   The ticket stickers are gone: the line is the people at the window (their tags in proto/shop). This slip names the one
+   drink the cup will make, its options, and how many are in line. A feeling order is matcha, Order's is CRT green. */
+#cupinfo { position: fixed; right: 232px; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 104px); z-index: 12; max-width: 168px; text-align: left;
+  background: var(--white); border: var(--line-hair) solid var(--ink); padding: 5px 9px 6px; box-shadow: var(--sh-s); transform: rotate(-3deg);
+  font-size: var(--fs-micro); line-height: 1.25; }
+body.cup3 #cupinfo { right: 150px; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 118px); }
+#cupinfo small { display: block; font-family: Cond; font-stretch: 62%; font-weight: 700; font-size: var(--fs-caption); }
+#cupinfo b { display: block; font-size: var(--fs-body); font-weight: 900; margin-top: 1px; }
+#cupinfo span { display: block; color: var(--roast-d); font-weight: 700; }
+#cupinfo.feel { background: var(--matcha); }
+#cupinfo.feel span { color: var(--ink); }
+#cupinfo.std { background: var(--ink); border-color: var(--order-glow); }
+#cupinfo.std small, #cupinfo.std b, #cupinfo.std span { color: var(--order-glow); font-family: Ocr, var(--zh); }
+#cupinfo .n { position: absolute; right: -12px; top: -14px; min-width: 30px; height: 30px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: var(--foam);
+  font-style: normal; font-size: 17px; line-height: 30px; text-align: center; transform: rotate(6deg); box-shadow: var(--sh-s); }
+#cupinfo .n em { font-style: normal; font-family: var(--zh); font-size: 10px; margin-left: 1px; }
+#cupinfo:active { transform: rotate(-3deg) translateY(2px); }
+@media (max-width: 520px) {   /* a phone: no room beside the cup (the street sign sits bottom left), so on top of it */
+  body.cup3 #cupinfo, #cupinfo { right: 14px; bottom: calc(max(0px, env(safe-area-inset-bottom)) + 306px); max-width: 176px; }
+}
+.mapw { filter: drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 6px 0 rgba(0,0,0,.35)); }

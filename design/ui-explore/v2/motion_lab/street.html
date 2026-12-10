@@ -1,0 +1,330 @@
+<!doctype html>
+<!-- Motion lab, round 2 (2026-12-09): the user picked A 街頭貼紙 from round 1 (index.html) and liked its lively, solid
+  sticker feel. This round adds Korean street-snack and pour-the-drink shapes in the same die-cut sticker language,
+  one per moment:
+    分頁    小吃雨      a pojangmacha tarp drops, 분식 stickers rain and pile up, MENU slaps, all of it falls away
+    開面板  鯛魚燒模    the two halves of a 붕어빵 iron clamp shut (rotateX), sizzle + steam, swing open on the panel
+    關面板  魚板串      어묵 skewers stab through the panel, then yank it off the screen
+    製作台  空杯→滿杯→灌滿  the MAKE button is an empty iced cup; an order fills it; tapping pours it over the whole
+                        screen, a straw slurps it down onto the counter (the user's idea, 2026-12-09)
+  Stickers: stk/*.png, cut from kit/props/kfood_sheet.png + kbits_sheet.png (gpt-image), white die-cut edge baked in.
+  Only transform / opacity / clip-path move. Tap a phone to skip to the end. -->
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refillit · 轉場實驗 第二輪 · 街頭小吃</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+KR:wght@900&display=swap">
+<link rel="stylesheet" href="../kit/tokens.css">
+<style>
+@font-face { font-family: Cond; src: url('/assets/fonts/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--night); color: var(--foam); font-family: var(--zh); }
+.cond { font-family: Cond, 'Noto Sans KR', var(--zh); font-stretch: 62%; font-weight: 700; font-variation-settings: "wdth" 62, "wght" 700; line-height: .84; letter-spacing: -.01em; }
+.ko { font-family: 'Noto Sans KR', var(--zh); font-weight: 900; }
+header { position: sticky; top: 0; z-index: 50; background: var(--ink); border-bottom: 3px solid var(--matcha); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+header h1 { margin: 0; font-size: 30px; }
+header h1 small { font-family: var(--zh); font-size: 13px; font-weight: 700; color: var(--roast-l); margin-left: 8px; letter-spacing: .06em; }
+header a { color: var(--roast-l); font-size: 13px; font-weight: 700; }
+.grp { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.grp > span { font-size: 12px; color: var(--roast-l); font-weight: 700; margin-right: 2px; }
+button { font: inherit; cursor: pointer; border: 2px solid var(--foam); background: transparent; color: var(--foam); padding: 6px 11px; font-weight: 900; font-size: 14px; }
+button.on, button:active { background: var(--matcha); color: var(--ink); border-color: var(--matcha); }
+button.big { background: var(--matcha); color: var(--ink); border-color: var(--matcha); }
+.only { display: none; }
+main { display: flex; justify-content: center; gap: 18px; padding: 18px 12px 30px; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.col h2 { margin: 0; font-size: 34px; color: var(--foam); text-align: center; }
+.col h2 b { color: var(--matcha); margin-right: 6px; font-size: 22px; }
+.col h2 small { display: block; font-family: var(--zh); font-weight: 700; font-size: 13px; color: var(--roast-l); margin-top: 6px; letter-spacing: .04em; }
+.frame { width: calc(430px * var(--k)); height: calc(932px * var(--k)); position: relative; border-radius: calc(36px * var(--k)); overflow: hidden; box-shadow: 0 0 0 5px #2b2420, 0 14px 30px rgba(0,0,0,.5); cursor: pointer; }
+.ph { position: absolute; left: 0; top: 0; width: 430px; height: 932px; transform: scale(var(--k)); transform-origin: 0 0; overflow: hidden; background: var(--night); }
+.ph > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ph .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.fx > *, .fx .abs { position: absolute; left: 0; top: 0; }
+.fx img { display: block; }
+.log { width: calc(430px * var(--k)); min-width: 240px; font-size: 13px; font-weight: 700; color: var(--roast-l); line-height: 1.6; }
+.log i { font-style: normal; color: var(--matcha); }
+.log p { margin: 4px 0 0; color: var(--oat); font-weight: 500; }
+footer { max-width: 1180px; margin: 0 auto 50px; padding: 0 16px; color: var(--oat); font-size: 14px; line-height: 1.75; }
+footer h3 { color: var(--matcha); margin: 18px 0 4px; font-size: 16px; }
+footer table { border-collapse: collapse; margin-top: 6px; }
+footer td { padding: 3px 14px 3px 0; vertical-align: top; }
+footer td:first-child { color: var(--foam); font-weight: 900; white-space: nowrap; }
+@media (max-width: 1100px) { .only { display: flex; } main .col { display: none; } main .col.show { display: flex; } }
+
+/* ---- pieces ---- */
+.word { display: grid; place-items: center; background: var(--ink); color: var(--foam); padding: 18px 26px 10px; border-radius: 18px; box-shadow: 0 0 0 7px #fff, 5px 9px 0 7px rgba(0,0,0,.3); }
+.word b { font-size: 128px; }
+.word span { font-weight: 900; font-size: 22px; background: var(--matcha); color: var(--ink); padding: 2px 12px; margin-top: 8px; }
+.snd { font-size: 92px; color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; text-shadow: 6px 7px 0 var(--matcha); white-space: nowrap; }
+.tarp { width: 430px; height: 1010px; background:
+  linear-gradient(180deg, rgba(0,0,0,.22), transparent 18%, transparent 80%, rgba(0,0,0,.18)),
+  repeating-linear-gradient(90deg, #e45a2c 0 52px, #c94a22 52px 56px, #ef6c3b 56px 108px, #d4512a 108px 112px); }
+.tarp::after { content: ''; position: absolute; left: 0; right: 0; bottom: -34px; height: 36px;
+  background: radial-gradient(circle at 27px 0, #d4512a 0 26px, transparent 27px) 0 0 / 54px 36px repeat-x; }
+.iron { width: 430px; height: 470px; border-radius: 26px; overflow: hidden; backface-visibility: hidden;
+  background: radial-gradient(120% 90% at 30% 25%, #57504b 0%, #34302d 45%, #1f1c1a 100%); box-shadow: inset 0 0 0 9px #17120f, inset 0 0 0 13px #4a433e; }
+.iron svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.iron .dim { position: absolute; inset: 0; background: #000; opacity: 0; }
+.edge { position: absolute; left: 0; right: 0; height: 14px; background: linear-gradient(#5d5550, #231f1d); }
+.puff { width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.95) 0 34%, rgba(255,255,255,.55) 52%, rgba(255,255,255,0) 70%); }
+.straw { width: 66px; border: 5px solid var(--ink); border-radius: 12px 12px 0 0; background: repeating-linear-gradient(35deg, #fff 0 20px, var(--matcha) 20px 38px); }
+.flood { width: 430px; height: 1040px; }
+.flood .body { position: absolute; left: 0; right: 0; top: 34px; bottom: 0; background: linear-gradient(180deg, #6f9a3c 0%, #7da446 40%, #9cbd62 64%, #d5e2b4 88%, #eef0dc 100%); }
+.flood .body::before { content: ''; position: absolute; inset: 0; background: repeating-radial-gradient(circle at 30% 60%, transparent 0 40px, rgba(255,255,255,.09) 40px 46px, transparent 46px 90px); }
+.flood svg.wave { position: absolute; left: 0; top: 0; width: 860px; height: 40px; }
+.stream { width: 44px; border-radius: 22px; background: linear-gradient(90deg, #5f8a33, #93b95a 45%, #6f9a3c); transform-origin: 50% 0; }
+.ticket { background: #fff; color: var(--ink); border: 4px solid var(--ink); padding: 8px 14px 6px; box-shadow: 4px 6px 0 rgba(0,0,0,.3); font-size: 30px; white-space: nowrap; }
+.ticket small { display: block; font-family: var(--zh); font-size: 15px; font-weight: 900; color: var(--roast); }
+.ring { width: 160px; height: 160px; border-radius: 50%; border: 6px solid #fff; }
+</style></head>
+<body>
+<header>
+  <h1 class="cond">MOTION LAB · ROUND 2<small>街頭貼紙 ＋ 韓國路邊攤小吃 ＋ 倒飲料 · 點手機跳到結尾</small></h1>
+  <div class="grp"><span>播放</span>
+    <button data-m="0">分頁 小吃雨</button><button data-m="1">開面板 鯛魚燒模</button><button data-m="2">關面板 魚板串</button><button data-m="3">製作台 3D 空杯</button><button class="big" data-m="all">全部播一輪</button></div>
+  <div class="grp"><span>速度</span><button data-s="1" class="on">1×</button><button data-s="2">½×</button><button data-s="4">¼×</button></div>
+  <div class="grp only"><span>看哪台</span><button data-d="0" class="on">1</button><button data-d="1">2</button><button data-d="2">3</button><button data-d="3">4</button></div>
+  <a href="index.html">← 第一輪 A/B/C</a>
+</header>
+<main id="main"></main>
+<footer>
+  <h3>用到的韓國路邊攤小吃（분식／포장마차）</h3>
+  <table>
+    <tr><td>떡볶이 辣炒年糕</td><td>紅色辣醬裡的年糕條和三角魚板，紙杯裝、插牙籤，最有代表性</td></tr>
+    <tr><td>어묵 魚板串</td><td>波浪折的魚板串在竹籤上，冬天配熱湯</td></tr>
+    <tr><td>붕어빵 鯛魚燒（鯽魚餅）</td><td>魚形鐵模夾著烤，紅豆餡；冬天路邊必有</td></tr>
+    <tr><td>핫도그 韓式熱狗</td><td>麵衣或麵包粉炸過，滾砂糖再擠番茄醬和芥末</td></tr>
+    <tr><td>탕후루 糖葫蘆</td><td>草莓等水果裹透明糖殼，2023 年起在韓國爆紅</td></tr>
+    <tr><td>호떡 糖餅</td><td>煎得金黃的圓餅，咬開是黑糖和堅果餡</td></tr>
+    <tr><td>김밥 紫菜飯捲</td><td>切片的海苔飯捲，切面五顏六色</td></tr>
+    <tr><td>포장마차 路邊帳篷攤</td><td>橘紅色塑膠布帳篷，小吃雨的底布就是它</td></tr>
+  </table>
+  <p>其他還可以用的：계란빵 雞蛋麵包、순대 血腸、튀김 炸物拼盤、달고나 椪糖。</p>
+  <h3>節奏</h3>
+  分頁約 1 秒、開面板約 1 秒、關面板約 0.6 秒、製作台（點下去之後）約 1.4 秒。每段都有一拍「蓋滿畫面停一下」。真的放進遊戲時，中途點一下就跳到結尾。
+</footer>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const OUT = 'cubic-bezier(.16,1,.3,1)', IN = 'cubic-bezier(.6,0,.8,.3)', BACK = 'cubic-bezier(.3,1.6,.5,1)', FALL = 'cubic-bezier(.55,0,1,.45)';
+const BG = { shop: 'bg_shop.jpg', bare: 'bg_shop_nomake.jpg', menu: 'bg_menu.jpg', fix: 'bg_fix.jpg', make: 'bg_make.jpg' };
+const STK = 'tteokbokki odeng bungeo corndog tanghulu hotteok cup_tilt ice boba tteok fishcake gimbap'.split(' ');
+const SIZE = { tteokbokki: [270, 368], odeng: [180, 369], bungeo: [365, 258], corndog: [144, 367], tanghulu: [106, 369], hotteok: [365, 308], cup_tilt: [330, 369], ice: [366, 343], boba: [365, 249], tteok: [365, 163], fishcake: [366, 276], gimbap: [360, 367] };
+let S = 1;
+
+const PHONES = [
+  { name: '小吃雨', tag: '分頁 · 店面 → 菜單', from: 'shop', run: 'rain',
+    log: '橘色路邊攤帆布先「唰」地拉下來，年糕、魚板、飯捲、熱狗、糖葫蘆一個個翻滾著掉下來堆滿，落地會壓扁再彈回；MENU 大字拍上去，停一拍，帆布往上捲、小吃往下掉，露出菜單。' },
+  { name: '鯛魚燒模', tag: '開面板 · 店面 → 裝修', from: 'shop', run: 'iron',
+    log: '上下兩片鯛魚燒鐵模朝你合起來（真的 3D 翻轉，越斜越暗），「지글지글」冒蒸氣、震一下；打開時面板就在裡面，一隻鯛魚燒彈出來飛走。' },
+  { name: '魚板串', tag: '關面板 · 裝修 → 店面', from: 'fix', run: 'skewer',
+    log: '三支魚板串「쏙!」一支支斜插穿過面板，每插一支面板晃一下；然後整片連串帶面板被往右上拔走。' },
+  { name: '3D 空杯 → 鑽進飲料', tag: '製作台 · 等單 → 來單 → 點下去', from: 'bare', run: 'pour',
+    log: '即時 3D：沒單時 MAKE 是一個只有冰塊的透明塑膠杯，杯壁有冷凝水珠，輕輕晃。客人來了，抹茶拿鐵從上面倒進來（下白上綠），冰塊浮起來，圓頂蓋「啪」地蓋上、吸管戳進去。點下去：杯子轉一圈衝向鏡頭，鏡頭穿過杯壁鑽進飲料裡（冰塊、氣泡、「가득!」），大吸管插下來「쭈욱—」把飲料吸乾，露出製作台。' },
+];
+
+// ---------------------------------------------------------------- phones
+const P = [];
+PHONES.forEach((d, i) => {
+  const col = document.createElement('div'); col.className = 'col' + (i === 0 ? ' show' : ''); col.dataset.d = i;
+  col.innerHTML = `<h2 class="cond"><b>${i + 1}</b>${d.name}<small>${d.tag}</small></h2>
+    <div class="frame"><div class="ph"><img class="scr" src="${BG[d.from]}" alt=""><div class="fx"></div></div></div>
+    <div class="log">轉場長度 <i>—</i><p>${d.log}</p></div>`;
+  $('#main').appendChild(col);
+  const ph = $('.ph', col);
+  const p = { i, d, ph, scr: $('.scr', ph), fx: $('.fx', ph), anims: [], loops: [], timers: [], skip: false, col };
+  P.push(p);
+  $('.frame', col).addEventListener('click', () => skip(p));
+});
+function fit() {
+  const narrow = innerWidth <= 1100, avail = narrow ? innerWidth - 40 : (innerWidth - 24 - 54) / 4;
+  const k = Math.min(0.66, avail / 430, (innerHeight - 160) / 932);
+  document.documentElement.style.setProperty('--k', Math.max(0.4, k).toFixed(3));
+}
+fit(); addEventListener('resize', fit);
+
+// ---------------------------------------------------------------- helpers
+const A = (p, el, kf, o = {}) => {
+  const a = el.animate(kf, { fill: 'both', ...o, duration: (o.duration || 1) * S, delay: (o.delay || 0) * S });
+  p.anims.push(a); if (p.skip) a.finish(); return a;
+};
+const LOOP = (p, el, kf, o = {}) => { const a = el.animate(kf, { iterations: Infinity, ...o, duration: o.duration * S }); p.loops.push(a); return a; };
+const wait = (p, ms) => p.skip ? Promise.resolve() : new Promise((r) => { const t = setTimeout(r, ms * S); p.timers.push([t, r]); });
+function skip(p) { p.skip = true; p.cup3?.finish(); p.anims.forEach((a) => { try { a.finish(); } catch {} }); p.timers.forEach(([t, r]) => { clearTimeout(t); r(); }); p.timers = []; }
+function mk(p, cls = '', style = {}, html = '', parent = p.fx) {
+  const el = document.createElement('div'); el.className = cls; el.innerHTML = html;
+  Object.assign(el.style, Object.fromEntries(Object.entries(style).map(([k, v]) => [k, typeof v === 'number' ? v + 'px' : v])));
+  parent.appendChild(el); return el;
+}
+// a sticker of width w whose centre sits at (x, y)
+function stk(p, n, x, y, w, parent = p.fx) {
+  const [iw, ih] = SIZE[n], h = (w * ih) / iw;
+  const el = mk(p, '', { position: 'absolute', left: x - w / 2, top: y - h / 2, width: w, height: h }, `<img src="stk/${n}.png" style="width:100%;height:100%">`, parent);
+  el.style.transformOrigin = '50% 60%'; return el;
+}
+function reset(p) {
+  p.anims.forEach((a) => a.cancel()); p.loops.forEach((a) => a.cancel()); p.anims = []; p.loops = [];
+  p.timers.forEach(([t]) => clearTimeout(t)); p.timers = [];
+  p.fx.innerHTML = ''; p.scr.src = BG[p.d.from]; p.skip = false; p.ph.style.perspective = ''; p.cup3?.play('idle');
+}
+const swap = (p, to) => { p.scr.src = BG[to]; };
+const shake = (p, el, d = 0, k = 1) => A(p, el, [{ translate: '0 0' }, { translate: `${-7 * k}px ${5 * k}px` }, { translate: `${6 * k}px ${-4 * k}px` }, { translate: `${-3 * k}px ${2 * k}px` }, { translate: '0 0' }], { duration: 120, delay: d, easing: 'steps(4, end)', fill: 'none' });
+const slap = (p, el, r, d, from = 1.8) => A(p, el, [{ opacity: 0, transform: `rotate(${r + 16}deg) scale(${from})` }, { opacity: 1, transform: `rotate(${r}deg) scale(.94)`, offset: 0.7 }, { opacity: 1, transform: `rotate(${r}deg) scale(1)` }], { duration: 150, delay: d, easing: OUT });
+const sound = (p, txt, x, y, r, d, size = 92) => { const e = mk(p, 'snd ko', { left: x, top: y, fontSize: size }, txt); slap(p, e, r, d, 2.2); return e; };
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+// ---------------------------------------------------------------- 1 · 小吃雨  (分頁)
+const RUN = {};
+RUN.rain = async (p) => {
+  seed = 11;
+  const tarp = mk(p, 'tarp');
+  A(p, tarp, [{ transform: 'translateY(-105%)' }, { transform: 'translateY(2%)', offset: 0.75 }, { transform: 'translateY(0)' }], { duration: 230, easing: 'cubic-bezier(.5,0,.6,1)' });
+  const kinds = ['tteok', 'fishcake', 'gimbap', 'corndog', 'tteok', 'bungeo', 'tanghulu', 'hotteok', 'fishcake', 'tteokbokki', 'odeng', 'tteok', 'gimbap'];
+  const items = []; let k = 0;
+  for (let row = 0; row < 7; row++) for (let c = 0; c < 4; c++) {
+    const n = kinds[k++ % kinds.length], long = ['corndog', 'tanghulu', 'odeng'].includes(n);
+    const x = 54 + c * 108 + (row % 2) * 30 + (rnd() - 0.5) * 34, y = 905 - row * 140 + (rnd() - 0.5) * 40;
+    const w = long ? 96 + rnd() * 20 : n === 'tteokbokki' ? 160 : 150 + rnd() * 50, r = long ? (rnd() < 0.5 ? -1 : 1) * (55 + rnd() * 30) : (rnd() - 0.5) * 60;
+    const el = stk(p, n, x, y, w); items.push([el, row, r]);
+    const d = 90 + row * 48 + c * 14 + rnd() * 20;   // bottom rows land first, the pile grows upward
+    A(p, el, [
+      { transform: `translateY(${-y - 260}px) rotate(${r - 140}deg) scale(1.3)`, easing: FALL },
+      { transform: `translateY(0) rotate(${r}deg) scale(1.14,.82)`, offset: 0.7, easing: 'ease-out' },
+      { transform: `translateY(-14px) rotate(${r}deg) scale(.95,1.07)`, offset: 0.86, easing: 'ease-in' },
+      { transform: `translateY(0) rotate(${r}deg) scale(1)` }], { duration: 270, delay: d });
+  }
+  const word = mk(p, 'word', { left: 62, top: 330 }, '<b class="cond">MENU</b><span class="ko">메뉴 · 菜單</span>');
+  slap(p, word, -6, 470);
+  shake(p, p.fx, 500, 1.3);
+  await wait(p, 640); swap(p, 'menu');
+  // tarp rolls up, the pile drops out of the bottom
+  A(p, tarp, [{ translate: '0 0' }, { translate: '0 -110%' }], { duration: 260, easing: IN });
+  A(p, word, [{ translate: '0 0', rotate: '0deg' }, { translate: '0 -70px', rotate: '-4deg', offset: 0.3 }, { translate: '0 1100px', rotate: '12deg' }], { duration: 300, easing: IN });
+  items.forEach(([el, row, r]) => A(p, el, [{ translate: '0 0', rotate: '0deg' }, { translate: `${(rnd() - 0.5) * 80}px ${1150 - row * 40}px`, rotate: `${(rnd() - 0.5) * 120}deg` }], { duration: 280, delay: (6 - row) * 8 + rnd() * 30, easing: FALL }));
+  await wait(p, 330);
+};
+
+// ---------------------------------------------------------------- 2 · 鯛魚燒模  (開面板)
+const FISH = 'M70 236 C 110 150, 230 120, 300 170 L 360 120 C 352 170, 352 205, 360 250 L 300 205 C 230 256, 110 230, 70 236 Z';
+function ironHalf(p, top) {
+  const wrap = mk(p, 'iron', { top: top ? 0 : 462, transformOrigin: top ? '50% 0' : '50% 100%' });
+  wrap.innerHTML = `<svg viewBox="0 0 430 470"><g transform="${top ? '' : 'translate(0 470) scale(1 -1)'}">
+      <path d="${FISH}" transform="translate(0 30) scale(1 1.25) translate(0 -60)" fill="#2a2523" stroke="#120f0e" stroke-width="7"/>
+      <path d="${FISH}" transform="translate(-4 25) scale(1 1.25) translate(0 -60)" fill="none" stroke="#6d645d" stroke-width="3" opacity=".8"/>
+      <circle cx="130" cy="186" r="13" fill="#1a1716" stroke="#6d645d" stroke-width="3"/>
+      ${[0, 1, 2, 3, 4].map((i) => `<path d="M${190 + i * 26} 160 q 14 30 0 70" fill="none" stroke="#17120f" stroke-width="5" opacity=".7"/>`).join('')}
+      ${[[34, 34], [396, 34], [34, 420], [396, 420]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#5a524c" stroke="#17120f" stroke-width="3"/>`).join('')}
+    </g><text x="215" y="${top ? 70 : 430}" text-anchor="middle" font-family="Cond, 'Noto Sans KR'" font-weight="900" font-size="40" fill="#4a433e" letter-spacing="6">REFILLIT · 붕어빵</text></svg><div class="edge" style="${top ? 'bottom:0' : 'top:0'}"></div><div class="dim"></div>`;
+  return wrap;
+}
+RUN.iron = async (p) => {
+  p.ph.style.perspective = '1100px';
+  const persp = 'perspective(1100px) ';
+  const t = ironHalf(p, true), b = ironHalf(p, false);
+  // handles sticking out past the right edge
+  const h1 = mk(p, '', { left: 330, top: 438, width: 160, height: 26, borderRadius: 13, background: 'linear-gradient(#8a5a33,#5b3a1f)', border: '4px solid #17120f' });
+  A(p, t, [{ transform: persp + 'rotateX(-100deg)' }, { transform: persp + 'rotateX(0deg)' }], { duration: 250, easing: 'cubic-bezier(.6,0,.9,.5)' });
+  A(p, b, [{ transform: persp + 'rotateX(100deg)' }, { transform: persp + 'rotateX(0deg)' }], { duration: 250, easing: 'cubic-bezier(.6,0,.9,.5)' });
+  [t, b].forEach((h) => A(p, $('.dim', h), [{ opacity: 0.75 }, { opacity: 0 }], { duration: 250, easing: 'ease-in' }));
+  A(p, h1, [{ opacity: 0, transform: 'translateX(80px)' }, { opacity: 1, transform: 'none' }], { duration: 160, delay: 160, easing: OUT });
+  shake(p, p.fx, 250, 1.6);
+  const puffs = [[-40, 380], [90, 400], [250, 390], [330, 410], [170, 420]].map(([x, y], i) => {
+    const e = mk(p, 'puff', { left: x, top: y });
+    A(p, e, [{ opacity: 0, transform: 'translateY(0) scale(.3)' }, { opacity: 0.95, transform: 'translateY(-50px) scale(1)', offset: 0.35 }, { opacity: 0, transform: `translateY(-190px) scale(${1.5 + (i % 2) * 0.4})` }], { duration: 520, delay: 260 + i * 30, easing: 'ease-out' });
+    return e;
+  });
+  const sz = sound(p, '지글지글!', 40, 300, -8, 280, 84);
+  await wait(p, 500);
+  swap(p, 'fix');
+  A(p, sz, [{ opacity: 1 }, { opacity: 0 }], { duration: 100 });
+  A(p, h1, [{ opacity: 1 }, { opacity: 0 }], { duration: 80 });
+  A(p, t, [{ transform: persp + 'rotateX(0deg)' }, { transform: persp + 'rotateX(-104deg)' }], { duration: 260, easing: OUT });
+  A(p, b, [{ transform: persp + 'rotateX(0deg)' }, { transform: persp + 'rotateX(104deg)' }], { duration: 260, easing: OUT });
+  [t, b].forEach((h) => A(p, $('.dim', h), [{ opacity: 0 }, { opacity: 0.8 }], { duration: 260, easing: 'ease-in' }));
+  // a fresh 붕어빵 pops out of the seam and flies off
+  const fish = stk(p, 'bungeo', 215, 466, 250);
+  A(p, fish, [{ transform: 'scale(.2) rotate(-30deg)', opacity: 0 }, { transform: 'translateY(-60px) scale(1.15) rotate(8deg)', opacity: 1, offset: 0.35 },
+    { transform: 'translateY(-90px) scale(1) rotate(0deg)', opacity: 1, offset: 0.55 }, { transform: 'translate(300px,-700px) scale(.8) rotate(50deg)', opacity: 1 }], { duration: 520, delay: 40, easing: 'cubic-bezier(.3,.7,.6,1)' });
+  await wait(p, 560);
+};
+
+// ---------------------------------------------------------------- 3 · 魚板串  (關面板)
+RUN.skewer = async (p) => {
+  swap(p, 'shop');
+  const g = mk(p, '', { width: 430, height: 932 });
+  g.innerHTML = `<img src="${BG.fix}" style="position:absolute;inset:0;width:100%;height:100%">`;
+  const R = 36, rad = (R * Math.PI) / 180, ux = Math.sin(rad), uy = -Math.cos(rad);
+  const spots = [[120, 640], [250, 470], [360, 300]];
+  const sk = spots.map(([x, y], i) => {
+    const e = stk(p, 'odeng', x, y, 230, g);
+    e.style.transformOrigin = '50% 50%';
+    A(p, e, [{ opacity: 1, transform: `translate(${-ux * 900}px, ${-uy * 900}px) rotate(${R}deg)` }, { opacity: 1, transform: `rotate(${R}deg)` }], { duration: 110, delay: i * 70, easing: 'cubic-bezier(.5,0,.75,0)' });
+    shake(p, g, 110 + i * 70, 1.1);
+    return e;
+  });
+  const sd = sound(p, '쏙!', 210, 180, 10, 120, 110);
+  await wait(p, 330);
+  A(p, sd, [{ opacity: 1 }, { opacity: 0 }], { duration: 90 });
+  await A(p, g, [{ transform: 'none' }, { transform: `translate(${-ux * 30}px, ${-uy * 30}px) rotate(-2deg)`, offset: 0.2 },
+    { transform: `translate(${ux * 1300}px, ${uy * 1300}px) rotate(10deg)` }], { duration: 300, easing: IN }).finished;
+};
+
+// ---------------------------------------------------------------- 4 · 空杯 → 滿杯 → 鑽進飲料  (製作台, real-time 3D in cup3d.js)
+const CUP_X = 330, CUP_Y = 700;
+const cupReady = new Promise((r) => (window.createCup ? r() : addEventListener('cup3d', r, { once: true })));
+RUN.pour = async (p, phase) => {
+  await cupReady;
+  if (!p.cup3) { p.cup3 = await window.createCup(p.ph, { shop: BG.bare, make: BG.make, drink: 'matcha_layers.jpg' }); p.cup3.setScale(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 0.6); }
+  const c = p.cup3;
+  if (phase === 'idle') { c.play('idle'); return; }
+  if (phase === 'order') {
+    const tk = mk(p, 'ticket cond', { left: 210, top: 470 }, 'ORDER!<small>韓先生 · 冰抹茶拿鐵</small>');
+    slap(p, tk, -5, 0);
+    await c.play('order', S);
+    A(p, tk, [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -40px' }], { duration: 200 });
+    return;
+  }
+  const ring = mk(p, 'ring', { left: CUP_X - 80, top: CUP_Y - 80 });
+  A(p, ring, [{ opacity: 1, transform: 'scale(.4)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 300, easing: 'ease-out' });
+  const go = c.play('go', S);
+  await wait(p, 470);
+  const full = sound(p, '가득!', 90, 330, -7, 0, 130);
+  await wait(p, 330);
+  A(p, full, [{ opacity: 1 }, { opacity: 0 }], { duration: 90 });
+  const sl = sound(p, '쭈욱—', 120, 150, 6, 30, 96);
+  await wait(p, 330);
+  A(p, sl, [{ opacity: 1 }, { opacity: 0 }], { duration: 120 });
+  await go; swap(p, 'make');
+};
+
+// ---------------------------------------------------------------- playing
+async function play(i) {
+  const p = P[i], my = p.gen = (p.gen || 0) + 1, live = () => p.gen === my; reset(p);
+  const t = p.col.querySelector('.log i'); t.textContent = '…';
+  if (p.d.run === 'pour') {
+    await RUN.pour(p, 'idle'); await wait(p, 900); if (!live()) return;
+    await RUN.pour(p, 'order'); await wait(p, 500); if (!live()) return;
+    p.skip = false;
+  } else { await new Promise((r) => setTimeout(r, 400)); if (!live()) return; }
+  const t0 = performance.now();
+  try { await RUN[p.d.run](p); } catch (e) { console.warn(e); }
+  if (!live()) return;
+  t.textContent = p.skip ? '（跳過）' : `${Math.round((performance.now() - t0) / S)} ms${p.d.run === 'pour' ? '（從點下去算）' : ''}`;
+  await new Promise((r) => setTimeout(r, 500));
+  if (!live()) return;
+  p.anims.forEach((a) => a.cancel()); p.loops.forEach((a) => a.cancel()); p.anims = []; p.loops = []; p.fx.innerHTML = '';
+}
+window.__cupPhase = (i) => P[i].cup3?.phase;
+const playAll = () => Promise.all(P.map((p) => play(p.i)));
+document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => (b.dataset.m === 'all' ? playAll() : play(+b.dataset.m))));
+document.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { S = +b.dataset.s; document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); }));
+document.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-d]').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.col').forEach((c) => c.classList.toggle('show', c.dataset.d === b.dataset.d));
+}));
+window.__lab = { play, playAll, P, get S() { return S; }, set S(v) { S = v; } };
+Promise.all([...Object.values(BG), ...STK.map((n) => `stk/${n}.png`)].map((src) => { const i = new Image(); i.src = src; return i.decode().catch(() => {}); }))
+  .then(() => document.fonts.ready).then(() => setTimeout(playAll, 400));
+</script>
+<script type="module">import { createCup } from './cup3d.js'; window.createCup = createCup; dispatchEvent(new Event('cup3d'));</script>
+</body></html>
