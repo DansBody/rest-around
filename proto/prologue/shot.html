@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>prologue · shot</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#C3C5C2}iframe{border:0;width:100%;height:100%;display:block}</style></head>
+<body><iframe id="f"></iframe>
+<script>
+// A camera shot of the grey street for a prologue panel. The shop page runs embedded (no HUD); this page drives its
+// camera directly through window.__shop. URL: ?v=<shop view>  &yaw= &pitch= &tx= &ty= &tz= &fw= &fh=  &g=<guests 0..5>
+// &t=day|dusk|night  &a=<awake count>. Used to render panels with headless Chrome.
+const q = new URLSearchParams(location.search);
+const f = document.getElementById('f');
+f.src = `../shop/index.html?embed=1&t=${q.get('t') || 'day'}&a=${q.get('a') || 0}&px=1&dof=0&life=1`;
+addEventListener('message', (e) => {
+  if (e.data?.type !== 'ready') return;
+  const w = f.contentWindow, s = w.__shop;
+  s.setView(q.get('v') || 'full');
+  const g = s.goal;
+  for (const k of ['yaw', 'pitch']) if (q.has(k)) g[k] = +q.get(k);
+  if (q.has('tx')) g.t = [+q.get('tx'), +q.get('ty'), +q.get('tz')];
+  if (q.has('fw')) g.fit = [+q.get('fw'), +q.get('fh')];
+  const n = +(q.get('g') || 0);
+  if (n) w.postMessage({ cmd: 'guests', list: Array.from({ length: n }, (_, i) => ({ no: i + 1, type: 'named' })) }, '*');
+  w.postMessage({ cmd: 'awake', n: +(q.get('a') || 0) }, '*');
+});
+</script></body></html>

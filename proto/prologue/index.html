@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Refillit · 序章分鏡小樣</title>
+<link rel="stylesheet" href="prologue.css">
+</head>
+<body>
+<!-- 序章〈斷電的早晨〉動態漫畫（2026-12-09 v3，完整敘事）。腳本 design/prologue/COMIC_SCRIPT.md：
+     漫畫 1-4 頁 → 格框碎掉 → 第一人稱 3D 刷抹茶 → 顏色暈開 → 醒來拼貼 → 漫畫 6-8 頁 → DAY 1 開店。 -->
+<div id="stage">
+
+  <!-- comic pages c1-c4, c6-c9 are built here by comic.js (v3: the whole story) -->
+
+  <!-- P4 第一人稱：用清潔刷在零件碗裡刷出第一杯（墨線 2D，灰的）→ 顏色從碗裡暈開 -->
+  <section class="pg ink" id="p4">
+    <header class="ctag"><span class="ocr">PROLOGUE · 05</span><b>第一杯</b></header>
+    <div class="tx nar on" style="left:22px;top:64px">零件碗、原料、一支清潔刷。</div>
+    <div class="bowl" id="bowl">
+      <img class="b-col" draggable="false" src="../../design/prologue/comic_v3/bowl.jpg" alt="">
+      <img class="b-grey" draggable="false" id="desat" src="../../design/prologue/comic_v3/bowl.jpg" alt="">
+      <canvas id="foam" width="812" height="812"></canvas>
+      <img class="brush" id="brush" src="../../design/prologue/comic_v3/brush_cut.png" alt="">
+    </div>
+    <div class="ring" id="ring"></div>
+    <span class="sticker hand" id="whiskHint">在碗裡畫 M 字，快快刷</span>
+    <div class="meter"><i id="meter"></i></div>
+    <h1 class="taste cond" id="taste">TASTE</h1>
+  </section>
+
+  <!-- P5 醒來之後：不規則拼貼。倒影第一次是彩色的 → LOOK 00 · YOU（捏角色） -->
+  <section class="pg awake" id="p5">
+    <div class="drip top"></div>
+    <h1 class="mega cond out">ONE OF ONE</h1>
+    <div class="card c-you">
+      <div class="you-fig"><img src="shots/you_sil.png" alt=""><span class="q cond">?</span></div>
+      <div class="cap"><b class="cond">LOOK 00</b><i class="ocr">YOU · 自己做的</i></div>
+    </div>
+    <div class="card c-glass"><img src="../../design/prologue/comic_v3/reflect.jpg" alt=""><span class="ocr">販賣機玻璃上的倒影</span></div>
+    <div class="receipt ocr">
+      <p>DOSE ........ 0/1</p><p>ADDITIVE ..... 0</p><p>HAND MADE .. 100%</p><p class="big">第一個顏色</p><p>MATCHA #A8BC72</p>
+    </div>
+    <div class="pick" id="pick"><span class="hand">捏角色（小樣）· 我是——</span><button class="cond" data-g="m">男生</button><button class="cond" data-g="f">女生</button></div>
+    <span class="next ocr">NEXT · 第一個人</span>
+  </section>
+
+</div>
+<nav class="ctl">
+  <button id="skip" class="ocr">略過 ›</button>
+  <button id="replay" class="ocr" hidden>↺ 重播</button>
+</nav>
+<div class="tapnote ocr" id="tapnote">TAP</div>
+<script type="module" src="prologue.js"></script>
+</body></html>
