@@ -3,7 +3,7 @@
 // name tags and floating numbers on a 2D overlay canvas projected from 3D positions.
 import { THREE, models, TILE } from './models.js';
 import { assets } from './assets.js';
-import { CharacterView, RIM } from './charview.js';
+import { CharacterView, RIM, RIM_COL } from './charview.js';
 import { SpriteView, SPRITE_LIGHT, spriteSheet } from './spriteview.js';
 import { AbilityFx } from './abilityfx.js';
 import { Steam } from './steam.js';
@@ -16,6 +16,13 @@ import { clamp, easeOutBack, lerp, fmtLeft } from './util.js';
 import { OS, PIXEL_FONT, pixFont, plate, tail } from './oscanvas.js';
 import { t } from './i18n.js';
 import { PPU, INK, TOON_RAMP, toonize, pixelLook } from './pixelview.js';
+import { PostFX } from './postfx.js';
+import { CartLights } from './nightlights.js';
+
+// prototype switches (2026-12-07): ?fx=1 the high-quality look (postfx.js + nightlights.js); ?dev&hour=21 holds the light at that hour
+const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const FX = Q.get('fx') === '1';
+const HOUR = Q.has('dev') && Q.get('hour') != null ? Number(Q.get('hour')) : null;
 
 const DIR_YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
 const Y_UP = new THREE.Vector3(0, 1, 0);
@@ -82,7 +89,8 @@ export class Renderer {
     this.abilityFx = new AbilityFx(this.scene);
     this.steam = new Steam(this.scene);
     this.debugGroup = new THREE.Group(); this.scene.add(this.debugGroup);
-    this.pixelArt = pixelLook.on = game.state.settings.pixel !== false;
+    this.fx = FX ? new PostFX(this.gl) : null;
+    this.pixelArt = pixelLook.on = game.state.settings.pixel !== false && !this.fx;   // the high-quality look is the smooth renderer's
     this.shadowDirty = true;
     this.applyPixelArt();
   }
@@ -183,7 +191,7 @@ export class Renderer {
   }
   drawScene() {
     const gl = this.gl;
-    if (!this.pixelArt) { gl.render(this.scene, this.cam); return; }
+    if (!this.pixelArt) { if (this.fx) this.fx.render(this.scene, this.cam); else gl.render(this.scene, this.cam); return; }
     if (this.shadowDirty) { this.quietShadows(); gl.shadowMap.needsUpdate = true; this.shadowDirty = false; }
     const size = gl.getDrawingBufferSize(tmpSize);
     const kit = this.pixelKit(size.x, size.y), u = kit.mat.uniforms;
@@ -540,7 +548,7 @@ export class Renderer {
 
   updateLighting() {
     const g = this.game, n = g.world.size * TILE;
-    const hr = g.day.hour;
+    const hr = HOUR ?? g.day.hour;
     // sun keeps a fixed "top-left" direction for the default view; colour/intensity follow the clock
     // the night runs from 22 on to 32 (08:00 of the next round): dark until it lifts toward dawn
     const dawn = clamp((hr - 29) / 3, 0, 1);
@@ -567,6 +575,20 @@ export class Renderer {
     const sc = this.sun.shadow.camera;
     if (sc.right !== r) { sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 120; sc.updateProjectionMatrix(); }
     this.lampOn = clamp((hr - 17.5) / 1.5, 0, 1) * (1 - dawn);
+    if (this.fx) {
+      // the night-market look: a deeper, cooler night so the lamps carry the scene; bloom only takes what is brighter
+      // than the sunlit paving by day, and opens up as the lamps come on
+      const dark = Math.max(eve * 0.4, night);
+      this.hemi.intensity *= lerp(1, 0.62, night);
+      this.sun.intensity *= lerp(1, 0.55, night);
+      this.scene.background.lerp(new THREE.Color('#0e1630'), night * 0.75); this.scene.fog.color.copy(this.scene.background);
+      this.fx.comp.uniforms.uCon.value = lerp(1.06, 1.16, night);
+      RIM.value = lerp(RIM.value, 0.7, night);   // a cool moonlit edge, so characters away from the lamps still read
+      RIM_COL.value.setRGB(1, 0.92, 0.8).lerp(tmpColor.set('#7cc8ff'), night);
+      this.fx.p.threshold = lerp(2.4, 0.95, dark);
+      this.fx.p.bloom = lerp(0.35, 1.1, dark);
+      this.fx.comp.uniforms.uLift.value.set(lerp(0.01, 0.0, night), lerp(0.02, 0.025, night), lerp(0.04, 0.07, night));
+    }
   }
 
   syncFloors() {
@@ -621,10 +643,12 @@ export class Renderer {
       if (this.cartObj) this.scene.remove(this.cartObj);
       this.cartObj = buildCart(span, TILE, this.signTex);
       this.scene.add(this.cartObj);
+      this.cartLights = this.fx ? new CartLights(this.cartObj) : null;
       this.cartKey = key;
       this.shadowDirty = true;
     }
     if (!this.cartObj) return;
+    if (this.cartLights) this.cartLights.update(1 / 60, this.lampOn);
     const body = this.cartObj.children[0];
     if (!this.cart) {   // the shop is up: the cart folds down and goes
       body.scale.y = Math.max(0, body.scale.y - 0.03);

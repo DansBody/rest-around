@@ -120,5 +120,6 @@ export function buildCart(span, tile, signTex) {
   const cx = ((span.x0 + span.x1 + 1) / 2) * tile, cz = ((span.y0 + span.y1 + 1) / 2) * tile;
   g.position.set(cx, 0, cz);
   g.rotation.y = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[span.back];
+  g.userData.dims = { L, D, back, front, hiY, loY };   // for the night lights (nightlights.js)
   return g;
 }

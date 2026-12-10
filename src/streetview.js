@@ -5,6 +5,7 @@
 // curve (alpha 0.8 grey print, inked softer; 0.7 line-art) and lots that are being recovered tear along a glitch mask.
 import { THREE } from './models.js';
 import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
 import { layout, ROAD } from './street.js';
 import { rand } from './util.js';
 
@@ -89,6 +90,37 @@ class Kit {
   box(key, opts, w, h, d, x, y, z, rx = 0) { this.add(key, opts, new THREE.BoxGeometry(w, h, d), x, y, z, rx); }
 }
 
+// dev only: ?dev&tower[=<lot id>] stands the trial 機能風 building (tools/blender/city_tower.py, design/worldview/)
+// on a lot (default 'n') in place of its shop, in full colour. Its AO lightmap is multiplied into the flat colours
+// as `map`, as the Blender renders do.
+const TOWER = (() => {
+  if (typeof location === 'undefined') return null;
+  const q = new URLSearchParams(location.search);
+  return q.has('dev') && q.has('tower') ? q.get('tower') || 'n' : null;
+})();
+let towerP = null;
+function loadTower() {
+  return (towerP ||= Promise.all([
+    new GLTFLoader().loadAsync('assets/models/street/city_tower_5.gltf'),
+    new THREE.TextureLoader().loadAsync('assets/models/street/city_tower_5_ao.jpg'),
+  ]).then(([g, ao]) => {
+    ao.flipY = false;
+    ao.colorSpace = THREE.SRGBColorSpace;   // the bake was saved display-encoded, as Blender read it back
+    const mats = new Map();
+    g.scene.traverse((m) => {
+      if (!m.isMesh) return;
+      const s = m.material;
+      // lit windows keep their own glow; the rest get the characters' lift (a share of their own colour as emissive),
+      // since the café's sun is behind the lots and their street faces would sink into the shade
+      const glow = s.emissive.getHex() > 0x101010;
+      if (!mats.has(s)) mats.set(s, new THREE.MeshLambertMaterial({ color: s.color, map: ao, emissive: glow ? s.emissive : s.color.clone().multiplyScalar(0.4), emissiveIntensity: glow ? s.emissiveIntensity : 1 }));
+      m.material = mats.get(s);
+      m.castShadow = m.receiveShadow = true;
+    });
+    return g.scene;
+  }));
+}
+
 const HOUSES = [{ body: '#EDE3D3', roof: '#9C6B53', glass: '#FFF1D6' }, { body: '#DCE6EA', roof: '#6D7F99', glass: '#FBFBF4' }];
 
 export class StreetView {
@@ -137,8 +169,33 @@ export class StreetView {
     this.key = '';
   }
 
+  /** ?dev&tower: the lot holds the trial building on a plain grey pavement, always in colour. */
+  buildTower(l, u) {
+    const grp = new THREE.Group();
+    grp.position.set(l.cx, 0, l.cz);
+    grp.rotation.y = Math.atan2(l.face.x, l.face.z);
+    const alongX = l.face.z !== 0, Lw = alongX ? l.w : l.d, Ld = alongX ? l.d : l.w;
+    const pave = new THREE.Mesh(new THREE.BoxGeometry(Lw, 0.25, Ld), new THREE.MeshLambertMaterial({ color: '#C8C9C5' }));
+    pave.position.y = -0.125;
+    pave.receiveShadow = true;
+    grp.add(pave);
+    // modelled to be seen from its front-left; the café camera looks from the front-right, so turn it a quarter:
+    // the matcha "5 >" side then faces the street and the "6" front faces the camera's right. Its forecourt then
+    // reaches 5.6 in front of the origin: line that up a little past the shopfront line
+    loadTower().then((root) => {
+      if (!grp.parent) return;
+      const t = root.clone();
+      t.rotation.y = Math.PI / 2;
+      t.position.z = Ld / 2 - 2.5 - 5.6;
+      grp.add(t);
+    });
+    this.group.add(grp);
+    return { id: l.id, l, group: grp, u, meshes: [pave], glitch: 0, flickT: 1e9, flick: 0 };
+  }
+
   buildLot(l, ramp, pixel) {
     const u = { uState: { value: 0 }, uAnchor: { value: new THREE.Vector2() } };
+    if (TOWER === l.id) return this.buildTower(l, u);
     const look = l.look, kit = new Kit();
     // local frame: +z is where the shop looks; the lot is Lw along its front and Ld deep
     const alongX = l.face.z !== 0, Lw = alongX ? l.w : l.d, Ld = alongX ? l.d : l.w;
