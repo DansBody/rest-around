@@ -1955,19 +1955,26 @@ function castFrame(dt, sec) {
   }
 }
 
-// ---- 2026-12-09 guests at the window: Order's grey citizens, all one Meshy model (design/characters/grey_citizen,
-// tools/cast/build_citizen.py) in the regulation beanie and sweatshirt. They come down the walk from the east, queue
+// ---- 2026-12-09 guests at the window: Order's grey citizens, five Meshy models in the city's greys (the beanie kid in
+// design/characters/grey_citizen, then design/characters/citizens_v1: office worker, student, grandma, delivery man,
+// Seoul street styling off Pinterest; tools/cast/build_citizen.py). Each guest's number picks one and a height. They come down the walk from the east, queue
 // at the walk-up counter (the first faces the counter, the rest line up along the walk behind), and leave west past
-// Order's vending machine. proto/loop sends the queue as {cmd: 'guests', list: [{no, type}]}; tapping one posts
-// {type: 'guest', no} back. Standalone: ?guests=n keeps n in line. The idle pose is the walk clip held at its passing
+// Order's vending machine. proto/loop sends the queue as {cmd: 'guests', list: [{no, type, next, wait, by}]} twice a
+// second; tapping one posts {type: 'guest', no} back. The loop has no ticket stickers (2026-12-09): each tag carries
+// the number, a wait bar, the regular making it (head + progress ring), and a ring on the one the cup makes next.
+// Order's inspector is a robot with no model yet: a CRT-blue tag holding its place in line. Standalone: ?guests=n keeps n in line. The idle pose is the walk clip held at its passing
 // frame (legs together, arms down) with a slow sway and breath written on top (memory: animation-in-code).
 const GUEST_H = 1.4, GUEST_SPEED = 1.15, WALK_Z = 2.55, MAX_LINE = 6;
 const LINE = (i) => (i === 0 ? V(0.15, 0, 1.68) : V(0.25 + 0.78 * i, 0, 1.92));
 const guests = [], guestTpl = {};
+// file, height (x GUEST_H on the 1.2 m Meshy rig)
+// [file, height, pace, cadence]: a short-stepping clip walks slower on quicker steps (the office worker's long coat
+// walks at half stride, tools/cast/build_citizen.py stride=0.5: 0.65 of the speed at 1.3 the cadence, so no skating)
+const CITIZENS = [['Citizen', 1], ['CitizenOffice', 1.07, 0.65, 1.3], ['CitizenStudent', 0.9], ['CitizenGrandma', 0.84], ['CitizenDelivery', 1.14]];
 const tagLayer = document.createElement('div');
 tagLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;font:700 11px/1 system-ui,sans-serif';
 document.body.appendChild(tagLayer);
-if (q.get('guests') !== '0') new GLTFLoader().load('assets/models/characters/Citizen.glb', (g) => {
+function citizenKind(g, h, pace = 1, cad = 1) {   // one model: its walk made in place and the frame it stands in
   const clip = g.animations.find((a) => a.name === 'Walk') || g.animations[0];
   // in place: the clip carries the hips forward; the page moves the guest itself
   const hp = clip.tracks.find((t) => /Hips\.position$/.test(t.name));
@@ -1981,23 +1988,43 @@ if (q.get('guests') !== '0') new GLTFLoader().load('assets/models/characters/Cit
     const d = Math.abs(lf.getWorldPosition(p1).z - rf.getWorldPosition(p2).z);
     if (d < bestD) { bestD = d; bestT = t; }
   }
-  Object.assign(guestTpl, { g, clip, passT: bestT });
-  if (!EMBED) syncGuests(Array.from({ length: +(q.get('guests') ?? 3) }, (_, i) => ({ no: i + 1, type: 'named' })));
-  else if (guestTpl.pending) syncGuests(guestTpl.pending);
-});
+  return { g, clip, passT: bestT, h, pace, cad };
+}
+if (q.get('guests') !== '0') {
+  const loader = new GLTFLoader();
+  const only = q.get('citizen');   // ?citizen=Office shows one kind
+  const list = only ? CITIZENS.filter(([f]) => f === 'Citizen' + only || (only === 'Beanie' && f === 'Citizen')) : CITIZENS;
+  Promise.allSettled(list.map(([f, h, pace, cad]) => loader.loadAsync(`assets/models/characters/${f}.glb`).then((g) => citizenKind(g, h, pace, cad)))).then((rs) => {
+    guestTpl.kinds = rs.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+    if (!guestTpl.kinds.length) return;
+    guestTpl.g = true;
+    if (!EMBED) syncGuests(Array.from({ length: +(q.get('guests') ?? 3) }, (_, i) => ({ no: i + 1, type: 'named' })));
+    else if (guestTpl.pending) syncGuests(guestTpl.pending);
+  });
+}
+function makeTag() {
+  const tag = document.createElement('div');
+  tag.style.cssText = 'position:absolute;transform:translate(-50%,-100%);padding:3px 6px 4px;border-radius:9px;white-space:nowrap;opacity:0;transition:opacity .3s,scale .25s;text-align:center';
+  tagLayer.appendChild(tag); return tag;
+}
 function makeGuest(it) {
-  const { g, clip } = guestTpl, o = SkeletonUtils.clone(g.scene);
-  o.scale.setScalar(GUEST_H * (0.94 + 0.12 * hash1(it.no * 7.3)));   // Order's citizens are alike, not identical
+  if (it.type === 'std') {   // the inspector: its place in line and a tag, no body (yet)
+    const o = new THREE.Group(); scene.add(o);
+    const gu = { no: it.no, type: it.type, marker: true, h: GUEST_H * 0.82, o, tag: makeTag(), path: [], leaving: false, walking: false, sway: 0 };
+    guests.push(gu); return gu;
+  }
+  const kind = guestTpl.kinds[(it.no * 3) % guestTpl.kinds.length];   // in turn (3 is prime to 4 and 5): a line of five is five people
+  const { g, clip } = kind, o = SkeletonUtils.clone(g.scene);
+  const h = GUEST_H * kind.h * (0.96 + 0.08 * hash1(it.no * 7.3));   // and no two quite the same height
+  o.scale.setScalar(h);
   o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.material = charToonMaterial(m.material.map, { glow: 0.1 }); } });
   const from = hash1(it.no) < 0.5 ? 7.4 : 6.9;
   o.position.set(from, 0, WALK_Z + 0.3 * hash1(it.no + 2)); o.rotation.y = -Math.PI / 2;
   scene.add(o);
   const mixer = new THREE.AnimationMixer(o), act = mixer.clipAction(clip).play();
   act.time = hash1(it.no + 5) * clip.duration;
-  const tag = document.createElement('div');
-  tag.style.cssText = 'position:absolute;transform:translate(-50%,-100%);padding:3px 6px;border-radius:9px;background:#17120F;color:#ECE7DE;white-space:nowrap;opacity:0;transition:opacity .3s';
-  tagLayer.appendChild(tag);
-  const gu = { no: it.no, type: it.type, o, mixer, act, tag, path: [], leaving: false, walking: true, sway: hash1(it.no + 9) * 6 };
+  const tag = makeTag();
+  const gu = { no: it.no, type: it.type, kind, h, o, mixer, act, tag, path: [], leaving: false, walking: true, sway: hash1(it.no + 9) * 6 };
   guests.push(gu); return gu;
 }
 function routeTo(gu, dest) {   // along the walk's middle, then in to the spot
@@ -2007,16 +2034,19 @@ function routeTo(gu, dest) {   // along the walk's middle, then in to the spot
 }
 function syncGuests(list) {
   if (!guestTpl.g) { guestTpl.pending = list; return; }
-  const want = list.filter((x) => x.type !== 'std').slice(0, MAX_LINE);   // the inspector is a robot: not a citizen
+  const want = list.slice(0, MAX_LINE);
   for (const gu of guests) if (!gu.leaving && !want.some((x) => x.no === gu.no)) {   // served: off west, past Order's machine
-    gu.leaving = true; const p = gu.o.position; gu.path = [V(p.x, 0, WALK_Z + 0.2), V(-7.6, 0, WALK_Z + 0.2)];
+    gu.leaving = true; const p = gu.o.position; gu.path = gu.marker ? [] : [V(p.x, 0, WALK_Z + 0.2), V(-7.6, 0, WALK_Z + 0.2)];
   }
   want.forEach((it, i) => {
     let gu = guests.find((x) => x.no === it.no && !x.leaving);
     if (!gu) gu = makeGuest(it);
-    gu.type = it.type; gu.slot = i;
+    gu.type = it.type; gu.slot = i; gu.st = it;
     const dest = LINE(i);
-    if (!gu.dest || gu.dest.distanceTo(dest) > 0.01) { gu.dest = dest; routeTo(gu, dest); }
+    if (!gu.dest || gu.dest.distanceTo(dest) > 0.01) {
+      gu.dest = dest;
+      if (gu.marker) gu.o.position.copy(dest); else routeTo(gu, dest);
+    }
   });
 }
 const _hp = V(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler();
@@ -2025,20 +2055,21 @@ function guestFrame(dt, sec) {
   for (let i = guests.length - 1; i >= 0; i--) {
     const gu = guests[i], p = gu.o.position;
     let moving = false;
-    while (gu.path.length) {
+    while (!gu.marker && gu.path.length) {
       const tgt = gu.path[0], d = V(tgt.x - p.x, 0, tgt.z - p.z), L = d.length();
       if (L < 0.02) { gu.path.shift(); continue; }
-      const step = Math.min(L, GUEST_SPEED * dt);
+      const step = Math.min(L, GUEST_SPEED * (gu.kind?.pace || 1) * dt);
       p.addScaledVector(d.normalize(), step);
       const yaw = Math.atan2(d.x, d.z);
       gu.o.rotation.y += Math.atan2(Math.sin(yaw - gu.o.rotation.y), Math.cos(yaw - gu.o.rotation.y)) * Math.min(1, dt * 10);
       moving = true; break;
     }
     if (gu.leaving && !gu.path.length) { scene.remove(gu.o); gu.tag.remove(); guests.splice(i, 1); continue; }
-    if (moving) { gu.idle = null; gu.act.paused = false; gu.act.timeScale = 1.1; gu.mixer.update(dt); }
+    if (gu.marker) { /* no body */ }
+    else if (moving) { gu.idle = null; gu.act.paused = false; gu.act.timeScale = 1.1 * gu.kind.cad; gu.mixer.update(dt); }
     else {   // standing: the passing frame, a slow weight shift and breath; the first faces the counter, the rest the one ahead
       if (!gu.idle) {   // pose it once (a paused action is not re-applied every frame), then keep its spine and head
-        gu.act.time = guestTpl.passT; gu.act.paused = true; gu.mixer.update(0);
+        gu.act.time = gu.kind.passT; gu.act.paused = true; gu.mixer.update(0);
         const sp = gu.o.getObjectByName('Spine'), hd = gu.o.getObjectByName('Head');
         gu.idle = { sp, hd, sq: sp?.quaternion.clone(), hq: hd?.quaternion.clone() };
       }
@@ -2049,21 +2080,41 @@ function guestFrame(dt, sec) {
       if (hd) hd.quaternion.copy(hq).multiply(_gq.setFromEuler(_ge.set(Math.sin(sec * 0.45 + gu.sway * 2) * 0.03, 0, 0)));
     }
     // the tag over the head: its place in line
-    gu.o.getWorldPosition(_hp); _hp.y += GUEST_H * 1.08; _hp.project(cam);
+    gu.o.getWorldPosition(_hp); _hp.y += gu.h * 1.08; _hp.project(cam);
     const show = !gu.leaving && !moving && Math.abs(_hp.x) < 1 && Math.abs(_hp.y) < 1;
     gu.tag.style.opacity = show ? 1 : 0;
     gu.tag.style.left = `${(_hp.x * 0.5 + 0.5) * aw}px`; gu.tag.style.top = `${(-_hp.y * 0.5 + 0.5) * ah}px`;
-    const label = `#${String(gu.no).padStart(2, '0')}${gu.type === 'feel' ? ' ?' : ''}`;
-    if (gu.tag.textContent !== label) gu.tag.textContent = label;
-    gu.tag.style.background = gu.type === 'feel' ? '#A8BC72' : '#17120F'; gu.tag.style.color = gu.type === 'feel' ? '#17120F' : '#ECE7DE';
+    drawTag(gu);
   }
+}
+// a guest's tag: number (a feeling order adds ?), the wait bar, the regular making it, a ring if the cup makes it next
+const TAG = { feel: ['#A8BC72', '#17120F'], std: ['#1E252C', '#BFD3E6'], named: ['#17120F', '#ECE7DE'] };
+function drawTag(gu) {
+  const s = gu.st || {}, [bg, fg] = TAG[gu.type] || TAG.named;
+  const no = `#${String(gu.no).padStart(2, '0')}`;
+  const label = gu.type === 'feel' ? `${no} ?` : gu.type === 'std' ? `${no} 秩序` : no;
+  const key = `${label}|${gu.type}|${s.next ? 1 : 0}|${s.by ? s.by.code : ''}`;
+  const t = gu.tag;
+  if (t._key !== key) {
+    t._key = key;
+    t.style.background = bg; t.style.color = fg;
+    t.style.outline = s.next ? `2px solid ${gu.type === 'feel' ? '#17120F' : '#A8BC72'}` : 'none'; t.style.outlineOffset = '2px';
+    t.style.scale = s.next ? '1.18' : '1';
+    t.style.fontFamily = gu.type === 'std' ? 'ui-monospace,Consolas,monospace' : '';
+    const who = s.by ? `<span data-r style="display:inline-block;vertical-align:middle;margin-left:4px;width:20px;height:20px;border-radius:50%;padding:2px;box-sizing:border-box;background:conic-gradient(#A8BC72 0%,#3A332D 0)"><img src="${s.by.img}" alt="" style="width:16px;height:16px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#ECE7DE;display:block"></span>` : '';
+    t.innerHTML = `<span style="vertical-align:middle">${label}</span>${who}<i data-w style="display:block;height:3px;margin-top:3px;border-radius:2px;background:${gu.type === 'feel' ? 'rgba(23,18,15,.25)' : 'rgba(236,231,222,.22)'}"><u style="display:block;height:100%;width:0;border-radius:2px;background:${fg}"></u></i>`;
+  }
+  const w = Math.round((s.wait || 0) * 20) / 20, bar = t.querySelector('[data-w] u');
+  if (bar && bar._w !== w) { bar._w = w; bar.style.width = `${w * 100}%`; bar.style.background = w >= 1 ? '#FF6B4A' : fg; }
+  const r = s.by && t.querySelector('[data-r]'), p = s.by ? Math.round(s.by.prog * 40) / 40 : 0;
+  if (r && r._p !== p) { r._p = p; r.style.background = `conic-gradient(#A8BC72 ${p * 100}%,#3A332D 0)`; }
 }
 function guestAt(x, y) {   // the guest nearest a tap on screen, within reach of their body
   let best = null, bd = 1e9;
   for (const gu of guests) {
     if (gu.leaving) continue;
     for (const h of [0.35, 0.75, 1.1]) {
-      gu.o.getWorldPosition(_hp); _hp.y += GUEST_H * h; _hp.project(cam);
+      gu.o.getWorldPosition(_hp); _hp.y += gu.h * h; _hp.project(cam);
       const d = Math.hypot((_hp.x * 0.5 + 0.5) * innerWidth - x, (-_hp.y * 0.5 + 0.5) * innerHeight - y);
       if (d < bd) { bd = d; best = gu; }
     }

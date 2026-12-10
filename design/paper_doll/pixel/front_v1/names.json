@@ -1,0 +1,1 @@
+{"full": 1, "head": [2, 2, 0], "torso": [3, 13, 44], "armNear": [4, 9, 50], "armFar": [5, 35, 50], "legNear": [6, 14, 62], "legFar": [7, 29, 63], "legBent": 8, "armFwd": 11, "armBack": 10, "legsStraight": true, "bootFrom": "legBoot", "legBoot": 9}

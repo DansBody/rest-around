@@ -15,6 +15,7 @@ export const GLOW = new THREE.Color('#B8CBF0');   // setGlow: Refillit OS's ice 
 
 /** Strength of the warm rim light on characters; the renderer turns it down in the evening and at night. */
 export const RIM = { value: 0.42 };
+export const RIM_COL = { value: new THREE.Color(1, 0.92, 0.8) };   // the high-quality night turns it cool (renderer.js, ?fx=1)
 /** A soft warm edge where a surface turns away from the camera (fresnel), so the plush characters stand out
  *  from the floor. A few shader instructions per pixel; materials are shared, so each is patched once. */
 function addRim(m) {
@@ -23,9 +24,9 @@ function addRim(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? '' : m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);   // a pattern or top (outfit.js) goes on first
-    sh.uniforms.rimK = RIM;
-    sh.fragmentShader = 'uniform float rimK;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
-      'float rimF = 1.0 - saturate(dot(normal, normalize(vViewPosition)));\n\toutgoingLight += vec3(1.0, 0.92, 0.8) * pow(rimF, 2.6) * rimK;\n#include <opaque_fragment>');
+    sh.uniforms.rimK = RIM; sh.uniforms.rimC = RIM_COL;
+    sh.fragmentShader = 'uniform float rimK;\nuniform vec3 rimC;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+      'float rimF = 1.0 - saturate(dot(normal, normalize(vViewPosition)));\n\toutgoingLight += rimC * pow(rimF, 2.6) * rimK;\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => key + 'rim';
   m.needsUpdate = true;
@@ -98,7 +99,7 @@ export class CharacterView {
     // the paper doll's pattern on the fur and top over the clothes (outfit.js)
     if (look.pat || look.top) applyOutfit(this.inst.root, this.modelId, this.inst, look);
     if (look.ears) addEars(this.inst.root, look.ears, look.fur);
-    if (look.scale) this.inst.root.scale.setScalar(look.scale);
+    if (look.scale) this.inst.root.scale.setScalar(look.scale * (this.def.scale || 1));   // on top of the model's own (manifest) scale
   }
 
   /** Put on the wardrobe accessories (look.wear: slot -> { id, p, r, s }), fitted to this character, and the
@@ -106,7 +107,7 @@ export class CharacterView {
   setWear(wear = {}) {
     for (const o of this.worn) o.parent && o.parent.remove(o);
     this.worn = [];
-    const s = shape(this.modelId, this.inst), sigs = signaturesOf(this.modelId);
+    const s = shape(this.modelId, this.inst), sigs = this.def.noSignature ? [] : signaturesOf(this.modelId);
     for (const slot of WEAR_SLOTS) {
       const own = wear && wear[slot] && wearById(wear[slot].id);
       const item = own || sigs.find((g) => g.slot === slot && models.def(g.model)) || null;

@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- The cast with their signature accessories, as the sprite bake renders them (before pixelizing): the first Idle
+     frame of each direction, big. Open from the repo's http.server: /design/cast/accessories/preview.html -->
+<meta charset="utf-8">
+<title>Signature preview</title>
+<style>
+  body { margin: 0; background: #f4efe6; font: 12px monospace; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; }
+  figure { margin: 0; text-align: center; }
+  img { width: 150px; height: 188px; object-fit: contain; background: #e9e2d6; }
+  iframe { display: none; }
+</style>
+<script type="module">
+const ids = (new URLSearchParams(location.search).get('c') || 'mochalatte,cheetie,heehee,bbaekko,oritokki,chimmy,tata,rj,bboogyuli,bamgeut').split(',');
+for (const id of ids) {
+  const fig = document.createElement('figure');
+  fig.innerHTML = `<div></div><figcaption>${id}</figcaption>`;
+  document.body.appendChild(fig);
+  const f = document.createElement('iframe');
+  f.src = `../../../tools/sprites/bake.html?c=${id}&only=Idle`;
+  document.body.appendChild(f);
+  const wait = setInterval(() => {
+    const imgs = f.contentDocument && [...f.contentDocument.querySelectorAll('img')];
+    if (!imgs || imgs.length < 20) return;
+    clearInterval(wait);
+    // front Idle frame 0 and back Idle frame 0 (every frame is followed by its mask)
+    const half = imgs.length / 2;
+    for (const im of [imgs[0], imgs[half]]) fig.firstChild.appendChild(Object.assign(document.createElement('img'), { src: im.src }));
+    f.remove();
+  }, 300);
+}
+</script>

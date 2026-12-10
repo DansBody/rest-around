@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Accessory check</title>
+<style>body{margin:0;background:#eee;font:12px sans-serif}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:6px}.c{background:#fff}.c b{display:block;padding:2px 4px}canvas{width:100%;display:block}</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
+</head><body><div class="grid" id="g"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '/vendor/three/addons/loaders/GLTFLoader.js';
+const ids = ['hat_beret','hat_cowboy','hat_top','hat_wizard','hat_winter','crown_gold','wreath_laurel','glasses_round','glasses_sun','bowtie','backpack'];
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(600, 200); r.outputColorSpace = THREE.SRGBColorSpace;
+const loader = new GLTFLoader();
+// three views per item: front (camera on +Z), side (camera on +X), top; red = +Z (front), green = +Y
+for (const id of ids) {
+  const g = await loader.loadAsync(`/assets/models/wear/${id}.gltf`);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#f4f4f4');
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2));
+  const d = new THREE.DirectionalLight(0xffffff, 1.5); d.position.set(2, 4, 3); scene.add(d);
+  scene.add(g.scene);
+  const arrow = (dir, col) => scene.add(new THREE.ArrowHelper(dir, new THREE.Vector3(), 0.8, col, 0.12, 0.08));
+  arrow(new THREE.Vector3(0, 0, 1), 0xff0000); arrow(new THREE.Vector3(0, 1, 0), 0x00aa00);
+  const views = [[0, 0.3, 3], [3, 0.3, 0], [0, 3, 0.001]];
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 200;
+  const ctx = cv.getContext('2d');
+  views.forEach((p, i) => {
+    const cam = new THREE.OrthographicCamera(-0.8, 0.8, 0.8, -0.8, 0.01, 20);
+    cam.position.set(...p); cam.lookAt(0, 0.2, 0);
+    r.setSize(200, 200); r.render(scene, cam);
+    ctx.drawImage(r.domElement, i * 200, 0);
+  });
+  const c = document.createElement('div'); c.className = 'c';
+  c.innerHTML = `<b>${id} — front · side (red arrow = front) · top</b>`; c.append(cv);
+  document.getElementById('g').append(c);
+}
+document.title = 'done';
+</script></body></html>

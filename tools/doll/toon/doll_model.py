@@ -21,6 +21,7 @@ ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 OUT = ARGV[ARGV.index("--out") + 1] if "--out" in ARGV else os.path.join(REPO, "design", "paper_doll", "toon", "model")
 # --hair code (swept locks, default) | meshy (a sculpted hair part cut by meshy_hair.py, from --hair-src)
+#        | hairdeck (HairDeck hair cards fitted by hairdeck_hair.py, same format plus its own ahoge)
 HAIR_MODE = ARGV[ARGV.index("--hair") + 1] if "--hair" in ARGV else "code"
 HAIR_SRC = ARGV[ARGV.index("--hair-src") + 1] if "--hair-src" in ARGV else os.path.join(
     REPO, "design", "paper_doll", "toon", "meshy_hair", "hair.blend")
@@ -198,15 +199,22 @@ own("ahoge", sweep("hair_ahoge", M["hair"], bezier((0, -0.02, 3.72), (0.02, -0.1
 def meshy_hair(path):
     """Swap the swept locks for a sculpted hair part (meshy_hair.py output, already placed on this head): the back
     mass below the crown rides hair_back so it still lags the body, the rest rides the head."""
-    for name in [n for n in OWN if n.startswith(("hair_bang", "hair_side", "hair_back"))]:
+    with bpy.data.libraries.load(path) as (src, dst):
+        dst.meshes = [n for n in src.meshes if n.startswith("hair_meshy")]
+    me = bpy.data.meshes["hair_meshy"]
+    ahoge = bpy.data.meshes.get("hair_meshy_ahoge")   # hairdeck_hair.py: its own ahoge replaces the swept curl
+    gone = ("hair_bang", "hair_side", "hair_back")
+    if HAIR_MODE == "hairdeck":      # the cards cover the skull themselves; the cap would poke out at the crown
+        gone += ("hair_cap",)
+    if ahoge:
+        gone += ("hair_ahoge",)
+    for name in [n for n in OWN if n.startswith(gone)]:
         bpy.data.objects.remove(bpy.data.objects[name])
         del OWN[name]
     for k in [k for k in T.STAMP_PTS if k.startswith("strand_")]:
         del T.STAMP_PTS[k], T.STAMP_OWNER[k]
     T.HULLS[:] = [m for m in T.HULLS if m.id_data.name in bpy.data.objects]
-    with bpy.data.libraries.load(path) as (src, dst):
-        dst.meshes = ["hair_meshy"]
-    me = dst.meshes[0]
+    hull = HAIR_MODE != "hairdeck"   # an inverted hull on open, one-sided cards draws ink stripes across them
     parts = {"hair_meshy": bmesh.new(), "hair_meshy_back": bmesh.new()}
     for key, bm in parts.items():
         bm.from_mesh(me)
@@ -214,11 +222,16 @@ def meshy_hair(path):
         drop = [f for f in bm.faces if back(f.calc_center_median()) != (key == "hair_meshy_back")]
         bmesh.ops.delete(bm, geom=drop, context="FACES")
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-        own("hair_back" if key == "hair_meshy_back" else "neck", T.new_obj(key, bm, [M["hair"], M["hair_tip"]]))
+        own("hair_back" if key == "hair_meshy_back" else "neck", T.new_obj(key, bm, [M["hair"], M["hair_tip"]], outline=hull))
     bpy.data.meshes.remove(me)
+    if ahoge:
+        bm = bmesh.new()
+        bm.from_mesh(ahoge)
+        own("ahoge", T.new_obj("hair_meshy_ahoge", bm, [M["hair"], M["hair_tip"]], outline=hull))
+        bpy.data.meshes.remove(ahoge)
 
 
-if HAIR_MODE == "meshy":
+if HAIR_MODE in ("meshy", "hairdeck"):
     meshy_hair(HAIR_SRC)
 
 # face features are stamped as pixel shapes at their projected spots (sheet.py FACE), never rendered

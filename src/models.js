@@ -313,7 +313,13 @@ class ModelStore {
   }
 
   async load(manifest, onProgress) {
-    const list = manifest.models || [];
+    let list = manifest.models || [];
+    // dev only: ?dev&as=<id>:<other id>[,…] plays character <id> with another character's model (try a new look in place)
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+    if (q && q.has('dev') && q.get('as')) {
+      const swap = new Map(q.get('as').split(',').map((s) => s.split(':')));
+      list = list.map((d) => { const o = swap.has(d.id) && list.find((x) => x.id === swap.get(d.id)); return o ? { ...o, id: d.id } : d; });
+    }
     for (const d of list) this.defs.set(d.id, d);
     const files = new Map();
     const fetchGltf = (file) => {

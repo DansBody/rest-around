@@ -1,0 +1,22 @@
+{
+ "f": {
+  "parts": "design/paper_doll/pixel/front_v1",
+  "strips": {
+   "Walk": {
+    "parts": "design/paper_doll/pixel/walk_front_v1",
+    "seconds": 0.8,
+    "frames": 8
+   }
+  }
+ },
+ "b": {
+  "parts": "design/paper_doll/pixel/back_v1",
+  "strips": {
+   "Walk": {
+    "parts": "design/paper_doll/pixel/walk_back_v1",
+    "seconds": 0.8,
+    "frames": 8
+   }
+  }
+ }
+}

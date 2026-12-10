@@ -1,0 +1,11 @@
+Design the mobile game UI for our café-management game "Refillit" in a Y2K (millennium tech, ~1999-2004) style. Output ONE landscape image showing TWO portrait phone screens side by side on a plain light-grey studio backdrop, like a UI design presentation board.
+The FIRST attached image is our current concept for the 3D café scene (isometric café room on a street corner with two chibi animal staff: a white bear barista with a brown cap and headphones, a tan puppy waiter). Use that scene, from the same camera, as the game world behind the UI in both screens, but RECOLOUR the scene to the palette below. The other attached images are Y2K UI mood references only: borrow their component language, never copy their text, logos, brands or people.
+SCREEN 1 (left) — the main play screen: the café scene fills the screen; UI is minimal and icon-only:
+ - top-left: the café name "REFILLIT CAFÉ" with "LV 7" and a tiny barcode, styled as a small window/title tab;
+ - top-right: one compact device-like readout showing coins 1,280, rating 4.2 (as a ✦ star) and the clock 14:25 in segmented LCD digits;
+ - left edge: two small round icon buttons (a checklist with a progress ring, and add-staff);
+ - bottom: an icon-only navigation dock of six icons (hammer, people, fork-and-knife, ribbon badge, shop, gear) styled like a media-player control strip, the active one lit;
+ - a small system toast floating above a guest: "✦ NEW GUEST".
+SCREEN 2 (right) — the same game with the STAFF panel open as a sheet over the lower 65% of the screen, styled as an old-OS application window: a title bar "STAFF.EXE" with window buttons, tabs "TEAM / HIRE / TRAINING", and two staff cards (portrait of the bear "Bbaekko — Barista — Lv3" and the puppy "Mocha Latte — Server — Lv2"), each with a segmented energy bar, a small skill chip, and a pill button "FEED"; a slim scrollbar on the right.
+All text in English, short, spelled correctly. Clean, legible at phone size, modern-minimal layout under the retro skin: generous spacing, consistent 8px grid, no clutter. Flat-ish UI with only small bevels and highlights, no heavy gloss.
+PALETTE AND SKIN:
