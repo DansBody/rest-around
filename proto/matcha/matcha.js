@@ -945,7 +945,7 @@ const STEPS_N = [
   { id: 'ice', label: '冰塊', chip: 'ice', view: 'glass', hint: () => S.order.ice.n ? '從冰桶抓冰，丟進杯口' : '這杯去冰', next: '冰塊好了' },
   { id: 'syrup', label: '甜度', chip: 'sweet', view: 'glass', hint: () => S.order.sweet.n ? '往下拉幫浦，拉到底算一下' : '這杯無糖', next: '甜度好了' },
   { id: 'milk', label: '牛奶', chip: 'milk', view: 'milk', hint: () => { const m = S.order.milk, w = (x) => MILKS[x.i].word; return m.length === 1 ? `點「${w(m[0])}」拿起來` : `「${w(m[0])}」到虛線，再換「${w(m[1])}」`; }, next: '牛奶好了' },
-  { id: 'sift', label: '抹茶粉', chip: 'matcha', view: 'bowl', hint: () => `按住篩子左右甩 · 看秤到 ${S.order.strength.g} g`, next: '粉量好了' },
+  { id: 'sift', label: '抹茶粉', chip: 'matcha', view: 'bowl', hint: () => (S.feel ? '按住篩子左右甩 · 她會說苦不苦' : `按住篩子左右甩 · 看秤到 ${S.order.strength.g} g`), next: '粉量好了' },
   { id: 'whisk', label: '刷茶', chip: 'matcha', view: 'bowl', hint: '在碗裡快速來回刷（M 字）', next: '刷好了' },
   { id: 'layer', label: '分層', chip: null, view: 'glass', hint: '往上拖倒，圓點壓在綠區', next: null },
   { id: 'seal', label: '封杯', chip: null, view: 'glass', hint: '把蓋子往下拖', next: null },
@@ -1852,7 +1852,7 @@ function showNext() {
 function setTicket() {
   const o = S.order;
   const no = String(S.no ?? (S.std ? stats.insp + 1 : stats.n + 1)).padStart(3, '0');
-  $('#tk-no').textContent = S.std ? `INSPECTION No.${no}` : S.feel ? `YOUR GUESS No.${no}` : `ORDER No.${no}`;
+  $('#tk-no').textContent = S.std ? `INSPECTION No.${no}` : S.feel ? `FEELING No.${no} · 邊做邊問` : `ORDER No.${no}`;
   $('#ticket .name').textContent = S.std ? '標準飲料 STD-07' : S.kind === 'berry' ? '草莓牛奶' : '冰抹茶拿鐵';
   $('#chip-matcha small').textContent = S.std ? 'PREMIX' : S.kind === 'berry' ? 'BERRY' : 'MATCHA';
   $('#tk-who').textContent = `${o.guest.who} · ${o.guest.tag}`;
@@ -1864,6 +1864,7 @@ const pips = (got, want) => { let h = ''; for (let i = 0; i < Math.max(got, want
 let tkCache = '';
 function updateTicket() {
   const o = S.order;
+  if (S.feel) { feelTicket(); return; }
   const ice = `${o.ice.k} <b>${o.ice.n}</b><em class="pips">${pips(S.ice, o.ice.n)}</em>`;
   const sweet = `${o.sweet.k} <b>${o.sweet.n}</b><em class="pips">${pips(S.pumps, o.sweet.n)}</em>`;
   let mat;
@@ -1885,17 +1886,62 @@ function updateTicket() {
   $('#chip-milk span').innerHTML = mk;
   $('#chip-ice span').innerHTML = ice; $('#chip-sweet span').innerHTML = sweet; $('#chip-matcha span').innerHTML = mat;
 }
+// ---------------------------------------------------------------- a feeling order: tasted as you go (2026-12-09)
+// A half-awake guest can't name the drink's numbers, only how it should taste. The ticket keeps no targets; at the
+// measured steps the guest tastes and says it: more, nearly, that's it, too much. The real thing it simplifies: a
+// barista adjusting a drink to the customer's taste (memory: handmade-real-but-simplified). Ice and sugar can't come
+// back out, so "nearly" is the cue to slow down. The loop scores the awakening on these same items.
+const TASTE = {
+  ice: { want: () => S.order.ice.n, got: () => S.ice, near: 2, none: '冰塊……不要。',
+    lines: ['還要……再冰一點。', '快了，再一兩顆。', '對……就是這麼冰。', '啊，太冰了……'] },
+  syrup: { want: () => S.order.sweet.n, got: () => S.pumps, near: 1, none: '不要甜的。',
+    lines: ['還不夠甜……', '再一點點。', '嗯，就是這個甜。', '太甜了……'] },
+  sift: { want: () => S.order.strength.g, got: () => S.grams, near: 0.8, tol: 0.2,
+    lines: ['再苦一點……', '快了……', '就是這個苦！', '太苦了……'] },
+  muddle: { band: () => S.order.pulp, got: () => S.crush,
+    lines: ['還要碎一點……', '', '對，就是這種口感。', '啊，太爛了……'] },
+};
+function tasteSay(id) {   // [line, far | near | ok | over] or null before the first move
+  const t = TASTE[id]; if (!t) return null;
+  const g = t.got();
+  if (t.band) { const p = t.band(); return !g ? null : g < p.lo ? [t.lines[0], 'far'] : g <= p.hi ? [t.lines[2], 'ok'] : [t.lines[3], 'over']; }
+  const w = t.want(), tol = t.tol ?? 0;
+  if (!w) return g > tol ? [t.lines[3], 'over'] : [t.none, 'ok'];
+  if (g <= (tol ? 0.05 : 0)) return null;
+  const d = w - g;
+  return d > t.near ? [t.lines[0], 'far'] : d > tol ? [t.lines[1], 'near'] : d >= -tol ? [t.lines[2], 'ok'] : [t.lines[3], 'over'];
+}
+function feelTicket() {   // what's in, never what's wanted
+  const o = S.order;
+  const ice = `感覺 <b>${S.ice}</b> 顆`, sweet = `感覺 <b>${S.pumps}</b> 下`;
+  const mat = S.kind === 'berry' ? `<em class="pips">${pips(S.berries, o.berries)}</em> 口感 <b>?</b>${S.crush ? `<em class="live">${S.crush} 下</em>` : ''}`
+    : `苦度 <b>?</b>${S.step >= 3 ? `<em class="live">${S.grams.toFixed(1)}</em>` : ''}`;
+  const mk = `<b>${MILKS[o.milk[0].i].k}</b>`;
+  const key = ice + sweet + mat + mk;
+  if (key === tkCache) return; tkCache = key;
+  $('#chip-milk span').innerHTML = mk;
+  $('#chip-ice span').innerHTML = ice; $('#chip-sweet span').innerHTML = sweet; $('#chip-matcha span').innerHTML = mat;
+}
+
 // the big counter beside the glass: ice, syrup, berries in (of the ticket's), and the presses against the guest's
 // 果肉 band (green cells), so the number to hit is never only in the small print
 const COUNT_AT = V3(8.6, 15.5, 0);
 let countKey = '', countN = -1;
 function updateCount() {
   const el = $('#count'), id = S && $('#result').hidden ? cur().id : null;
-  let html = '', n = 0;
+  let html = '', n = 0, at = COUNT_AT;
   const cells = (N, cls) => Array.from({ length: N }, (_, i) => `<i class="${cls(i)}"></i>`).join('');
   // the counted steps: what's in against what the ticket wants (the player's eyes are on the glass, not the ticket)
   const tally = (word, got, want, unit) => `<div class="n">${word} <b>${got}</b><small>/ ${want} ${unit}</small></div><div class="seg">${cells(Math.max(want, got), (i) => (i < got ? (i < want ? 'on zone' : 'on over') : 'zone'))}</div>`;
-  if (id === 'berry') { n = S.berries; html = tally('草莓', n, S.order.berries, '顆'); }
+  const say = S?.feel && id ? tasteSay(id) : null;
+  if (S?.feel && TASTE[id]) {   // a feeling order: the count without a target, and what the guest says about it
+    n = id === 'ice' ? S.ice : id === 'syrup' ? S.pumps : id === 'muddle' ? S.crush : Math.round(S.grams * 10);
+    const num = id === 'ice' ? `冰 <b>${S.ice}</b><small>顆</small>` : id === 'syrup' ? `糖漿 <b>${S.pumps}</b><small>下</small>` : id === 'muddle' ? `搗 <b>${S.crush}</b><small>下</small>` : '';
+    html = `${num ? `<div class="n">${num}</div>` : ''}<div class="say ${say ? say[1] : 'wait'}">${say ? `「${say[0]}」` : '她在看著你做……'}</div>`;
+    if (id === 'sift') at = null;   // the bowl fills the screen: just above the scale's numbers, where the eyes are
+    if (say && say[1] !== S.sayK) { S.sayK = say[1]; Sound.ping(say[1] === 'ok' ? 1560 : say[1] === 'over' ? 440 : 990, 0.08, 0.08); buzz(8, 'LIGHT'); }
+  }
+  else if (id === 'berry') { n = S.berries; html = tally('草莓', n, S.order.berries, '顆'); }
   else if (id === 'ice' && S.order.ice.n) { n = S.ice; html = tally('冰', n, S.order.ice.n, '顆'); }
   else if (id === 'syrup' && S.order.sweet.n) { n = S.pumps; html = tally('糖漿', n, S.order.sweet.n, '下'); }
   else if (id === 'muddle') {
@@ -1912,8 +1958,8 @@ function updateCount() {
   }
   countN = n;
   if (html) {   // kept whole on screen
-    tmp.copy(COUNT_AT); if (id === 'syrup') tmp.x = -tmp.x;   // the pump stands on the right
-    tmp.project(camera);
+    if (at) { tmp.copy(at); if (id === 'syrup') tmp.x = -tmp.x; tmp.project(camera); }   // the pump stands on the right
+    else tmp.set(0, -0.34, 0);
     const hw = el.offsetWidth / 2 + 10;
     el.style.left = `${clamp((tmp.x * 0.5 + 0.5) * innerWidth, hw, innerWidth - hw)}px`; el.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`;
   }
@@ -1947,7 +1993,7 @@ function renderSteps() {
 }
 function goStep(i) {
   if (S.step < STEPS.length && ST[cur().id].leave && i !== S.step) ST[cur().id].leave();
-  S.step = i; S.holding = false; S.busy = false; S.cue = false; $('#next').classList.remove('go'); $('#edge-next').classList.remove('go'); $('#ghost').classList.remove('on');
+  S.step = i; S.holding = false; S.busy = false; S.cue = false; S.sayK = null; $('#next').classList.remove('go'); $('#edge-next').classList.remove('go'); $('#ghost').classList.remove('on');
   const st = cur(); view = st.view;
   renderSteps(); hint(hintOf(st)); showNext();
   ST[st.id].enter && ST[st.id].enter();
@@ -2151,6 +2197,9 @@ window.__mt = { get S() { return S; }, goStep, ST, finish, scene, pipe, camera, 
   patrol: () => { if (S && !S.scan) { if (S.patrol) S.patrol.fired = true; startScan(); } } };
 resetScene();
 aim(0, true);
+// a feeling guest with a model stands at the window across the counter and reacts as she tastes (proto/matcha/guestface.js);
+// ?face=0 keeps the old line in the count box
+if (q.get('face') !== '0') import('./guestface.js').then((m) => m.init(window.__mt));
 if (q.has('skip') || EMBED) $('#start').hidden = true;
 if (EMBED) {
   paused = true;

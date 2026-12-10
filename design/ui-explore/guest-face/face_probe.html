@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>face probe</title>
+<base href="../../../">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+<body style="margin:0;background:#888">
+<script type="module">
+// Finds the face on a cast model's head and renders it straight on, unlit, in the square the face shell's planar UVs
+// use (proto/matcha/guestface.js faceShell), so an expression sheet can be drawn to line up with the real eyes.
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const R = q.get('rect') ? q.get('rect').split(',').map(Number) : null;   // cx, cy, half (model units)
+new GLTFLoader().load(`assets/models/characters/${q.get('m') || 'Xiaoxing'}.glb`, (g) => {
+  const o = g.scene; o.updateMatrixWorld(true);
+  let body, head;
+  o.traverse((m) => { if (m.isSkinnedMesh) body = m; if (m.isBone && m.name === 'Head') head = m; });
+  const bb = new THREE.Box3().setFromObject(o), hp = head.getWorldPosition(new THREE.Vector3());
+  const info = { bb: [bb.min.toArray(), bb.max.toArray()], head: hp.toArray(), clips: g.animations.map((a) => a.name) };
+  // front-most skin: highest z among vertices above the head bone
+  const p = body.geometry.attributes.position, n = body.geometry.attributes.normal; let zmax = -9, at = null;
+  const v = new THREE.Vector3();
+  // the bind pose is already the world pose (the armature carries the 0.01)
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (v.y > hp.y && v.z > zmax) { zmax = v.z; at = v.clone(); } }
+  info.nose = at && at.toArray(); info.zmax = zmax; info.bodyMW = body.matrixWorld.elements.map((x) => +x.toFixed(3)); body.geometry.computeBoundingBox(); info.geo = [body.geometry.boundingBox.min.toArray(), body.geometry.boundingBox.max.toArray()];
+  window.__info = info; if (!at) return;
+  window.__info = info;
+  const W = 512, rend = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, alpha: true }); rend.setSize(W, W); document.body.appendChild(rend.domElement);
+  const s = new THREE.Scene(); s.add(o);
+  o.traverse((m) => { if (m.isMesh) m.material = new THREE.MeshBasicMaterial({ map: m.material.map }); });
+  const [cx, cy, h] = R || [at.x, at.y + 0.02, 0.12];
+  const cam = new THREE.OrthographicCamera(cx - h, cx + h, cy + h, cy - h, 0.01, 10); cam.position.set(0, 0, 3); cam.lookAt(0, 0, -1);
+  cam.position.x = 0; s.add(cam);
+  rend.render(s, cam);
+  window.__png = rend.domElement.toDataURL('image/png');
+});
+</script>
