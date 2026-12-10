@@ -60,12 +60,12 @@ const EMBED = q.has('embed');
 // the playtest log (proto/playlog): every cup's steps and timings, read on proto/playlog/
 const logEv = (() => { const h = cupLog({ embed: EMBED }); return (k, d) => { try { return h(k, d); } catch (err) { console.warn('playlog', err); return null; } }; })();
 const GUESTS = [
-  { who: '智妍', tag: '熟客', line: '老樣子，但今天想換個口味。' },
-  { who: '隔壁大樓的維修員', tag: '熟客', line: '快一點，休息時間只有十分鐘。' },
-  { who: '戴護目鏡的學生', tag: '新客', line: '朋友說這裡的飲料……有味道？' },
-  { who: '韓先生', tag: '熟客', line: '跟上次一樣細心就好。' },
-  { who: '阿哲', tag: '常客', line: '今天巡邏好多，喝一杯再走。' },
-  { who: '穿灰外套的女生', tag: '新客', line: '我不太會點……就照這樣？' },
+  { who: '智妍', tag: '熟客', line: '今天不要老樣子了，想換個口味！' },
+  { who: '隔壁大樓的維修員', tag: '熟客', line: '可以快一點嗎？我休息只有十分鐘。' },
+  { who: '戴護目鏡的學生', tag: '新客', line: '我朋友說，這裡的飲料喝得出味道？' },
+  { who: '韓先生', tag: '熟客', line: '跟上次一樣就好，你做的我放心。' },
+  { who: '阿哲', tag: '常客', line: '今天巡邏的好多，先喝一杯再走。' },
+  { who: '穿灰外套的女生', tag: '新客', line: '我不太會點耶，這樣可以嗎？' },
 ];
 
 // ---------------------------------------------------------------- sound (all synthesised)
@@ -1943,7 +1943,7 @@ function updateCount() {
   if (S?.feel && TASTE[id]) {   // a feeling order: the count without a target, and what the guest says about it
     n = id === 'ice' ? S.ice : id === 'syrup' ? S.pumps : id === 'muddle' ? S.crush : Math.round(S.grams * 10);
     const num = id === 'ice' ? `冰 <b>${S.ice}</b><small>顆</small>` : id === 'syrup' ? `糖漿 <b>${S.pumps}</b><small>下</small>` : id === 'muddle' ? `搗 <b>${S.crush}</b><small>下</small>` : '';
-    html = `${num ? `<div class="n">${num}</div>` : ''}<div class="say ${say ? say[1] : 'wait'}">${say ? `「${say[0]}」` : '（看著你做）'}</div>`;
+    html = `${num ? `<div class="n">${num}</div>` : ''}<div class="say ${say ? say[1] : 'wait'}">${say ? `「${say[0]}」` : say1(['慢慢來，我在這邊看你做。', '不急，你慢慢做。'])}</div>`;
     if (id === 'sift') at = null;   // the bowl fills the screen: just above the scale's numbers, where the eyes are
     if (say && say[1] !== S.sayK) { S.sayK = say[1]; Sound.ping(say[1] === 'ok' ? 1560 : say[1] === 'over' ? 440 : 990, 0.08, 0.08); buzz(8, 'LIGHT'); }
   }

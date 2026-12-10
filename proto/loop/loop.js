@@ -22,21 +22,21 @@ const CUT = 'design/ui-explore/v2/kit/cut/';
 // words carry a clue for every choice on the receipt. When they wake they see their own colour first.
 const FEELERS = [
   { id: 'c', img: 'tall_girl_c', she: '她', name: '小星', code: 'R-01', col: 'cherry', word: ['CHER', 'RY'], zh: '櫻桃紅', cast: true,
-    say: '很苦，但最後有一點點甜。\n像夏天外婆家院子裡的井水，冰冰涼涼的。',
-    truth: { kind: 'matcha', strength: '濃', sweet: '微糖', ice: '正常冰' }, wake: '……這是，\n味道？' },
+    say: '我想喝苦苦的，但最後有一點點甜的那種。\n要冰冰涼涼的，像夏天外婆家院子裡的井水。',
+    truth: { kind: 'matcha', strength: '濃', sweet: '微糖', ice: '正常冰' }, wake: '……等等，\n這就是味道嗎？' },
   { id: 'a', img: 'tall_girl_a', she: '她', name: '薰', code: 'R-02', col: 'lavender', word: ['LAVEN', 'DER'], zh: '薰衣草紫',
-    say: '粉紅色的……軟軟的，\n像小時候生日蛋糕上那一顆。\n要很甜很甜。不要太冰，我怕冷。',
-    truth: { kind: 'berry', pulp: '綿密', sweet: '全糖', ice: '少冰' }, wake: '我想起來了，\n生日是這個顏色。' },
+    say: '我想要粉紅色、軟軟綿綿的。\n就像小時候生日蛋糕上的那一顆。\n要很甜喔！冰少一點，我怕冷。',
+    truth: { kind: 'berry', pulp: '綿密', sweet: '全糖', ice: '少冰' }, wake: '我想起來了……\n生日就是這個顏色。' },
   { id: 'b', img: 'tall_boy_b', she: '他', name: '阿泰', code: 'R-03', col: 'mustard', word: ['MUST', 'ARD'], zh: '芥末黃',
-    say: '一顆一顆的，咬得到的那種。\n酸酸甜甜，像放學路上偷摘的。\n冰塊不要。',
-    truth: { kind: 'berry', pulp: '多果粒', sweet: '半糖', ice: '去冰' }, wake: '……酸的。\n原來酸是這種感覺。' },
+    say: '我要一顆一顆、咬得到果肉的那種。\n酸酸甜甜的，像放學路上偷摘來吃的。\n冰塊不用喔。',
+    truth: { kind: 'berry', pulp: '多果粒', sweet: '半糖', ice: '去冰' }, wake: '……好酸。\n原來酸是這種感覺。' },
 ];
 // people who are already awake: they found the shop through friends and order by name
 const NAMED = [
-  { who: '智妍', img: 'tall_barista_head', line: '老樣子，但今天想換個口味。' },
-  { who: '隔壁大樓的維修員', img: 'tall_boy_head', line: '快一點，休息時間只有十分鐘。' },
-  { who: '韓先生', img: 'tall_barista_head', line: '跟上次一樣細心就好。' },
-  { who: '戴護目鏡的學生', img: 'tall_boy_head', line: '朋友說這裡的飲料……有味道？' },
+  { who: '智妍', img: 'tall_barista_head', line: '今天不要老樣子了，想換個口味！' },
+  { who: '隔壁大樓的維修員', img: 'tall_boy_head', line: '可以快一點嗎？我休息只有十分鐘。' },
+  { who: '韓先生', img: 'tall_barista_head', line: '跟上次一樣就好，你做的我放心。' },
+  { who: '戴護目鏡的學生', img: 'tall_boy_head', line: '我朋友說，這裡的飲料喝得出味道？' },
 ];
 const INSPECTOR = { who: '巡檢機器人 R-7', tag: '秩序', line: '標準飲料一杯。請依規格製作。' };
 const DRINK = { matcha: '冰抹茶拿鐵', berry: '草莓牛奶', std: '標準飲料 STD-07' };
@@ -505,7 +505,7 @@ function begin(it) {
 }
 // 2026-12-09: no guessing form. The player picks only which drink it is (the guest says when it isn't); how strong,
 // how sweet, how cold is found at the counter, where the guest tastes as you make it (proto/matcha TASTE).
-const NOT_THIS = { matcha: '……不是這個顏色。', berry: '……不是粉紅色的那個。' };
+const NOT_THIS = { matcha: '嗯……好像不是這個顏色。', berry: '不是粉紅色那個啦。' };
 function openRead(it) {
   const f = it.f, L = $('#read');
   L.style.setProperty('--g', `var(--${f.col})`);
@@ -526,7 +526,7 @@ $('#rd-rows').addEventListener('click', (e) => {
   const c = e.target.closest('.c'); if (!c || c.classList.contains('no')) return;
   const it = queue.find((x) => x.no === +$('#read').dataset.no), v = c.dataset.v;
   if (!it) { $('#read').hidden = true; return; }   // she left the line while the card was open
-  if (v === it.f.truth.kind) { guess.kind = v; ping(1900, 0.05, 0.05); $('#rd-say').textContent = '……嗯。是這個。'; }
+  if (v === it.f.truth.kind) { guess.kind = v; ping(1900, 0.05, 0.05); $('#rd-say').textContent = '對，就是這個！'; }
   else { guess.no.push(v); ping(420, 0.12, 0.06); $('#rd-say').textContent = NOT_THIS[v]; }
   drawRows();
 });
