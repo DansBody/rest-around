@@ -1,6 +1,7 @@
 """Cut a gpt-image sticker sheet (3 x 2 die-cut busts of one guest on a flat grey ground, design/characters/stickers/
 <key>_sheet.png) into the atlas the counter shows (proto/matcha/guestface.js): six 512 px cells in the same order
-(calm, blink, doubtful, interested, happy, too much), the grey ground made transparent, every bust at one scale,
+(calm, blink, doubtful, interested, happy, too much), the grey ground and the white die-cut border made
+transparent, every bust at one scale,
 centred, standing on the cell's bottom edge.
 
     python tools/face/stickers.py xiaoxing citizen ...     (no keys: every sheet in the folder)
@@ -29,8 +30,18 @@ def cut(key):
     keep = np.argsort(sizes)[::-1][:6] + 1
     assert len(keep) == 6 and sizes[keep[-1] - 1] > 0.02 * h * w / 6, f'{key}: expected six stickers, found {n} blobs'
     boxes = []
+    lum = a.min(axis=2)
     for i in keep:
         m = ndimage.binary_fill_holes(lab == i)
+        # no die-cut: the white border (and the shadow under it) goes, the character alone is left, a paper standee
+        # in the shop (2026-12-10: a sticker on top of the view clashed with it)
+        d = ndimage.distance_transform_edt(m)
+        m &= ~((lum > 200) & (d < 26))
+        m = ndimage.binary_opening(m, iterations=2)
+        lab2, n2 = ndimage.label(m)
+        if n2 > 1:
+            m = lab2 == (np.argmax(ndimage.sum(m, lab2, range(1, n2 + 1))) + 1)
+        m = ndimage.binary_erosion(ndimage.binary_fill_holes(m), iterations=1)
         ys, xs = np.nonzero(m)
         boxes.append((ys.min(), ys.max() + 1, xs.min(), xs.max() + 1, m))
     # reading order: two rows by the boxes' middles, then left to right

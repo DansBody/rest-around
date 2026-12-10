@@ -1,18 +1,22 @@
-// The guest across the counter while you make the drink: a die-cut sticker at the walk-up window (2026-12-10).
-// Before this a 3D model stood there with a face atlas on a shell (2026-12-09); the user found the face broke up, then
-// that a flat code-drawn face looked too unlike her, and asked for gpt-image stickers of the same character instead,
-// for every guest, not only Xiaoxing. Each guest has one sheet: 3 x 2 busts of the same person, left to right, top row
-// first: calm, blink, doubtful, interested, happy, too much (design/characters/stickers/, cut by tools/face/stickers.py
-// into assets/faces/stickers/<key>.webp).
+// The guest across the counter while you make the drink: a paper standee at the walk-up window (2026-12-10).
+// History: a 3D model with a face atlas on a shell (12-09) broke up at phone size; a flat code-drawn face looked too
+// unlike her; then gpt-image stickers of the same character on top of the view looked pasted on (soft render, white
+// die-cut, out of the pixel look) and covered the glass when they reacted. Now the same art stands IN the shop, like a
+// Paper Mario standee: it goes through the toon pipeline with everything else (pixel mode, outline, the shop's light),
+// stands behind the window frame and the counter, so the glass and your hands are always in front of it.
+// Each guest has one sheet: 3 x 2 busts of the same person, left to right, top row first: calm, blink, doubtful,
+// interested, happy, too much (design/characters/stickers/, cut by tools/face/stickers.py into
+// assets/faces/stickers/<key>.webp, the border taken off). The standee's mesh is its silhouette (a grid of the cell's
+// alpha, one mesh per cell) so the outline pass draws round the figure, not round a square.
 // Who stands there: a feeling guest is herself (by the cut-out name the loop sends, order.guest.img); anyone else is
 // the grey citizen the shop walked up to the window for that number (proto/shop CITIZENS, kind = no * 3 mod 5); the
-// inspector is a robot with no art yet, so the window stays empty.
-// The sticker sits on top of the 3D view (crisp: the pixel mode would crush a face this small), pinned to where the
-// window is on screen, and reacts in code (memory: animation in code): a doubtful tilt, quick nods, a hop, a shake
-// pulling back; it blinks now and then and breathes while it waits. The result card's grade gets a last face.
-// Her say line leaves the count box and hangs by the sticker; when the camera turns away (the bowl, the lid, looked
-// down on) the sticker hides and the line docks top right with the calm face as its icon. ?face=0 turns it all off.
+// inspector is a robot with no art yet, so the window stays as it was.
+// It reacts in code (memory: animation in code), as paper would: a doubtful tilt, a lean in with little bobs, a hop and
+// a spin, a shake and a lean back; it sways and blinks while it waits, and the result's grade gets a last face.
+// Its say line leaves the count box and hangs above its head; when the camera turns away (the bowl, the lid, looked
+// down on) the line docks top right with the calm face as its icon. ?face=0 turns it all off; ?gx ?gy ?gz ?gs move it.
 import * as THREE from 'three';
+import { charToonMaterial } from '../../src/vtoon.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? +q.get(k) : d);
@@ -22,11 +26,43 @@ const CITIZENS = ['citizen', 'office', 'student', 'grandma', 'delivery'];   // p
 const CELL = { calm: 0, blink: 1, doubt: 2, wow: 3, happy: 4, ugh: 5 };
 const MOOD = { wait: 'calm', far: 'doubt', near: 'wow', ok: 'happy', over: 'ugh' };
 const GRADE = { S: 'ok', A: 'ok', B: 'near', C: 'far', D: 'over', PASS: 'ok', WARN: 'far', FLAG: 'over' };
+const GRID = 128;   // silhouette cells across one bust
+
+/** One mesh per atlas cell: the cell's opaque pixels as row runs of quads, bottom-centred, one unit wide. */
+function silhouettes(img) {
+  const cv = document.createElement('canvas'); cv.width = GRID * 3; cv.height = GRID * 2;
+  const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+  const A = cx.getImageData(0, 0, cv.width, cv.height).data;
+  const out = [];
+  for (let c = 0; c < 6; c++) {
+    const ox = (c % 3) * GRID, oy = (c < 3 ? 0 : 1) * GRID;
+    const pos = [], uv = [], idx = [];
+    for (let j = 0; j < GRID; j++) {   // j counts up from the bottom
+      const row = oy + GRID - 1 - j;
+      for (let i = 0; i < GRID;) {
+        if (A[((row * cv.width) + ox + i) * 4 + 3] < 128) { i++; continue; }
+        let e = i; while (e < GRID && A[((row * cv.width) + ox + e) * 4 + 3] >= 128) e++;
+        const n = pos.length / 3, x0 = i / GRID, x1 = e / GRID, y0 = j / GRID, y1 = (j + 1) / GRID;
+        pos.push(x0 - 0.5, y0, 0, x1 - 0.5, y0, 0, x1 - 0.5, y1, 0, x0 - 0.5, y1, 0);
+        uv.push(x0, y0, x1, y0, x1, y1, x0, y1);
+        idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+        i = e;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 2 ? 1 : 0)), 3));
+    g.setIndex(idx);
+    out.push(g);
+  }
+  return out;
+}
 
 export function init(mt) {
-  const { scene, camera, VIEWS } = mt;
-  // the window's middle, where the guest's head is (centimetres, the counter's own space); ?gx ?gy ?gz ?gs to tune
-  const AT = new THREE.Vector3(num('gx', 10), num('gy', 6), num('gz', -120));
+  const { scene, camera, pipe, VIEWS } = mt;
+  // where it stands: the bottom middle of the bust, outside the window strip, a little right of the glass (cm)
+  const G = { x: num('gx', 12), y: num('gy', -10), z: num('gz', -120), s: num('gs', 31) };
   let city = null;
   scene.traverse((o) => { if (o.isMesh && o.geometry?.parameters?.width === 160 && o.geometry.parameters.height === 22) city = o; });
   const cityAt = city && { p: city.position.clone(), s: city.scale.clone() };
@@ -39,14 +75,8 @@ body.face #ticket { right: auto; width: 250px; transform: rotate(-2deg) scale(.8
 body.face #ticket .name { font-size: 18px; margin: 0 0 4px; }
 body.face #ticket .line { display: none; }
 body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
-#gst { position: fixed; z-index: 4; pointer-events: none; width: min(58vw, 290px); aspect-ratio: 1; transform: translate(-50%, -27%); }
-#gst[hidden] { display: none; }
-#gst .face { position: absolute; inset: 0; background-size: 300% 200%; background-repeat: no-repeat; transform-origin: 50% 85%;
-  filter: drop-shadow(0 3px 0 rgba(23,18,15,.25)); }
-#gst.wait .face { animation: gbreath 3.2s ease-in-out infinite; }
-@keyframes gbreath { 50% { transform: translateY(-1.5%) scale(1.01); } }
-#gbub { position: fixed; z-index: 30; pointer-events: none; transform: translate(-50%, -100%); width: max-content; max-width: 176px; font-size: 15px; font-weight: 800; line-height: 1.3;
-  background: var(--foam); color: var(--espresso); border: 2px solid var(--espresso); border-radius: 14px; padding: 6px 10px; box-shadow: 0 3px 0 var(--espresso); transition: background .15s; }
+#gbub { position: fixed; z-index: 30; pointer-events: none; transform: translate(-50%, -100%); width: max-content; max-width: 176px; font-size: 14px; font-weight: 800; line-height: 1.3;
+  background: var(--foam); color: var(--espresso); border: 2px solid var(--espresso); border-radius: 14px; padding: 5px 10px; box-shadow: 0 3px 0 var(--espresso); transition: background .15s; }
 #gbub[hidden] { display: none; }
 #gbub::after { content: ""; position: absolute; left: 22px; bottom: -9px; width: 14px; height: 14px; background: inherit; border: 2px solid var(--espresso); border-top: 0; border-left: 0; transform: rotate(45deg) skew(8deg, 8deg); }
 #gbub.wait { color: var(--roast); font-size: 12px; font-weight: 700; border-style: dashed; box-shadow: none; }
@@ -60,15 +90,30 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
 #gbub.pop { animation: gpop .28s cubic-bezier(.3,1.6,.5,1); }
 @keyframes gpop { 0% { scale: .7; } 100% { scale: 1; } }`;
   document.head.appendChild(css);
-  const st = document.createElement('div'); st.id = 'gst'; st.hidden = true; st.innerHTML = '<div class="face"></div>'; document.body.appendChild(st);
-  const face = st.firstChild;
   const bub = document.createElement('div'); bub.id = 'gbub'; bub.hidden = true; bub.innerHTML = '<i></i><span></span>'; document.body.appendChild(bub);
-  const cellPos = (c) => `${(c % 3) * 50}% ${c < 3 ? 0 : 100}%`;
 
-  let key = null, on = false, lastS = null, seen = 0;
-  const ok = {};   // key -> sheet loaded (a missing sheet leaves the window as it was)
+  // the standee: a pivot at its feet (so it tilts and spins like a cut-out on a stand) holding the silhouette mesh
+  const pivot = new THREE.Group(); pivot.visible = false; scene.add(pivot);
+  const mat = charToonMaterial(null, { glow: 0.28, alphaTest: 0.5 });
+  mat.side = THREE.DoubleSide;
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; pivot.add(mesh);
+  pipe.noShadow.push(pivot);   // casts none: at the window it is at the shadow map's far edge
+
+  const sheets = {};   // key -> Promise of { tex, geo: [6 geometries] }
+  function sheet(k) {
+    return (sheets[k] ||= new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+        res({ tex, geo: silhouettes(img), url: img.src });
+      };
+      img.onerror = rej; img.src = `${DIR}${k}.webp`;
+    }));
+  }
+
+  let key = null, cur = null, on = false, lastS = null, seen = 0, cell = -1;
   function setOn(v) {
-    on = v; document.body.classList.toggle('face', v);
+    on = v; document.body.classList.toggle('face', v); pivot.visible = v;
     if (city) {
       if (v) { city.position.set(cityAt.p.x, 0, -260); city.scale.set(4.5, 7, 1); }   // the window shows the guest, not the painted city
       else { city.position.copy(cityAt.p); city.scale.copy(cityAt.s); }
@@ -76,23 +121,24 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
     // the camera sits lower at the glass and the milk so the window (and the guest) are in frame above the counter
     Object.assign(VIEWS.glass, v ? { t: new THREE.Vector3(1, 13, -4), dir: new THREE.Vector3(0, 0.34, 1) } : views0.glass);
     Object.assign(VIEWS.milk, v ? { t: new THREE.Vector3(5.9, 12, -4), dir: new THREE.Vector3(0, 0.36, 1) } : views0.milk);
-    if (!v) { st.hidden = true; bub.hidden = true; }
+    if (!v) bub.hidden = true;
   }
   function keyOf(S) {
     if (!S || S.std) return null;
-    const img = S.order.guest?.img;
-    if (S.feel) return FEEL[img] || null;
+    if (S.feel) return FEEL[S.order.guest?.img] || null;
     const no = S.no ?? ++seen;   // standalone: guests in turn
     return CITIZENS[(no * 3) % CITIZENS.length];
   }
   function order(S) {
     const k = keyOf(S);
-    key = k; setOn(false);
+    key = k; cur = null; cell = -1; setOn(false);
     if (!k) return;
-    const url = `${DIR}${k}.webp`;
-    const go = () => { if (key !== k) return; face.style.backgroundImage = `url(${url})`; bub.querySelector('i').style.backgroundImage = `url(${url})`; setOn(true); };
-    if (ok[k]) { go(); return; }
-    const im = new Image(); im.onload = () => { ok[k] = true; go(); }; im.src = url;
+    sheet(k).then((sh) => {
+      if (key !== k) return;
+      cur = sh; mat.uniforms.map.value = sh.tex;
+      bub.querySelector('i').style.backgroundImage = `url(${sh.url})`;
+      setOn(true);
+    }, () => {});
   }
 
   // what is said now: the counter's taste line for a feeling guest, or the result card's grade for anyone
@@ -101,51 +147,55 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
     return el && !document.querySelector('#count').hidden ? { k: [...el.classList].find((c) => c !== 'say') || 'wait', t: el.textContent } : null;
   };
   const resultK = () => (document.querySelector('#result').hidden ? null : GRADE[document.querySelector('#rs-grade').textContent.trim()] || null);
-  // a reaction: one short gesture in code, then the held face
-  const MOVES = {
-    far: [{ transform: 'rotate(0)' }, { transform: 'rotate(-7deg) translateX(-2%)' }, { transform: 'rotate(-5deg) translateX(-1%)' }],
-    near: [{ transform: 'translateY(0)' }, { transform: 'translateY(4%)' }, { transform: 'translateY(0)' }, { transform: 'translateY(3%)' }, { transform: 'translateY(0)' }],
-    ok: [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-12%) scale(1.06)', offset: 0.35 }, { transform: 'translateY(1%) scale(.97, 1.03)', offset: 0.7 }, { transform: 'translateY(0) scale(1)' }],
-    over: [{ transform: 'translateX(0)' }, { transform: 'translateX(-5%) rotate(-3deg)' }, { transform: 'translateX(5%) rotate(3deg)' }, { transform: 'translateX(-3%)' }, { transform: 'translateY(3%) scale(.96)' }],
-  };
-  const v = new THREE.Vector3();
-  let k = 'wait', blinkAt = 0, text = '';
+
+  const v = new THREE.Vector3(), v2 = new THREE.Vector3();
+  let k = 'wait', kt = 0, blinkAt = 0, text = '', last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const S = mt.S;
-    if (S !== lastS) { lastS = S; order(S); k = 'wait'; text = ''; }
-    if (!on) return;
+    if (S !== lastS) { lastS = S; order(S); k = 'wait'; kt = 0; text = ''; }
+    if (!on || !cur) return;
     const s = say(), r = resultK(), nk = r || (s ? s.k : 'wait');
-    if (nk !== k) {
-      k = nk; st.className = k;
-      if (MOVES[k]) face.animate(MOVES[k], { duration: k === 'near' ? 520 : k === 'ok' ? 560 : 480, easing: 'ease-out', fill: k === 'far' || k === 'over' ? 'forwards' : 'none' });
-      else face.getAnimations().forEach((a) => a.cancel());
-    }
-    // the face: the mood's cell; a blink now and then, never over a face that already has its eyes shut
+    if (nk !== k) { k = nk; kt = 0; }
+    kt += dt;
     const sec = now / 1000;
-    let cell = CELL[MOOD[k]];
-    if (sec > blinkAt) { if (k === 'wait' || k === 'far' || k === 'near') cell = CELL.blink; if (sec > blinkAt + 0.13) blinkAt = sec + 2.2 + Math.random() * 3; }
-    if (q.has('cell')) cell = +q.get('cell');
-    face.style.backgroundPosition = cellPos(cell);
 
-    // pinned to the window while it is on screen; hidden when the camera looks elsewhere
-    v.copy(AT).project(camera);
-    const x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight;
-    const shown = v.z < 1 && x > 0 && x < innerWidth && y > 40 && y < innerHeight * 0.6;
-    st.hidden = !shown;
-    if (shown) { st.style.left = `${x}px`; st.style.top = `${y}px`; }
+    // the paper's moves, round its feet: strong at first, then a held pose
+    const w = Math.exp(-kt * 1.4) * 0.7 + 0.3;
+    let rz = Math.sin(sec * 1.3) * 0.015, rx = 0, ry = -0.1, y = 0, sq = 1 + Math.sin(sec * 2.1) * 0.008;   // a slow sway and breath
+    if (k === 'far') { rz += 0.13 * w; ry -= 0.25 * w; }                                                // a doubtful tilt, half turned away
+    if (k === 'near') { rx -= 0.16; y = 1.6 * Math.abs(Math.sin(kt * 9)) * Math.exp(-kt * 2); }       // leaning in, little bobs
+    if (k === 'ok') { y = 7 * Math.max(0, Math.sin(Math.min(kt, 0.5) * Math.PI / 0.5)); ry += Math.PI * 2 * Math.min(1, kt / 0.55); sq += 0.04 * Math.sin(kt * 14) * Math.exp(-kt * 3); }   // a hop and a spin
+    if (k === 'over') { rz += 0.2 * Math.sin(kt * 22) * Math.exp(-kt * 2.6); rx += 0.22 * w; }         // a shake, leaning back
+    pivot.position.set(G.x, G.y + y, G.z);
+    pivot.rotation.set(rx, ry, rz);
+    pivot.scale.set(G.s, G.s * sq, G.s);
 
-    const line = s;
-    bub.hidden = !line || !!r;
-    if (bub.hidden) return;
-    if (line.t !== text) { text = line.t; bub.querySelector('span').textContent = text; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
-    bub.classList.remove('wait', 'far', 'near', 'ok', 'over'); bub.classList.add(line.k);
-    if (shown) {
-      const w = st.offsetWidth, hw = bub.offsetWidth / 2 + 8;
-      bub.style.left = `${Math.min(innerWidth - hw, Math.max(hw, x + w * 0.32))}px`; bub.style.top = `${y - w * 0.2}px`;
+    // the face: the mood's cell; a blink now and then, never over a face that already has its eyes shut
+    let c = CELL[MOOD[k]];
+    if (sec > blinkAt) { if (k === 'wait' || k === 'far' || k === 'near') c = CELL.blink; if (sec > blinkAt + 0.13) blinkAt = sec + 2.2 + Math.random() * 3; }
+    if (q.has('cell')) c = +q.get('cell');
+    if (c !== cell) {
+      cell = c; mesh.geometry = cur.geo[c];
+      mat.uniforms.uUvT.value.set(1 / 3, 1 / 2, (c % 3) / 3, c < 3 ? 0.5 : 0);
     }
+
+    // the say line: above the head while the window is in view, docked top right when it is not
+    bub.hidden = !s || !!r;
+    if (bub.hidden) return;
+    if (s.t !== text) { text = s.t; bub.querySelector('span').textContent = text; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
+    bub.classList.remove('wait', 'far', 'near', 'ok', 'over'); bub.classList.add(s.k);
+    v.set(G.x + G.s * 0.12, G.y + G.s * 0.98, G.z).project(camera);
+    v2.set(G.x + G.s * 0.12, G.y + G.s * 0.45, G.z).project(camera);
+    const x = (v.x * 0.5 + 0.5) * innerWidth, top = (-v.y * 0.5 + 0.5) * innerHeight, mid = (-v2.y * 0.5 + 0.5) * innerHeight;
+    const shown = v.z < 1 && x > 0 && x < innerWidth && mid > 60 && mid < innerHeight * 0.62;
     bub.classList.toggle('dock', !shown);
+    if (shown) {
+      const hw = bub.offsetWidth / 2 + 8;
+      bub.style.left = `${Math.min(innerWidth - hw, Math.max(hw, x))}px`; bub.style.top = `${Math.max(bub.offsetHeight + 8, top)}px`;
+    }
   }
   requestAnimationFrame(frame);
-  window.__face = { AT, order, get key() { return key; } };
+  window.__face = { G, pivot, order, get key() { return key; } };
 }
