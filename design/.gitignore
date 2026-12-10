@@ -284,3 +284,16 @@
 # gpt-image sticker sheets (~1.8 MB each; cut into assets/faces/stickers/ by tools/face/stickers.py)
 characters/stickers/*_sheet.png
 characters/stickers/*.log
+
+# 2026-12-10: committed before the 1 MB rule, taken out of the unpushed history before the push (kept on disk)
+characters/grey_citizen/check_raw.png
+characters/grey_citizen/citizen_base_fixed.png
+characters/grey_citizen/turnaround_v1.png
+characters/grey_citizen/turnaround_v2_c01.png
+characters/xiaoxing_v2/check_built.png
+characters/xiaoxing_v2/check_raw.png
+characters/xiaoxing_v2/check_walk.png
+characters/xiaoxing_v2/outfits_abc.png
+characters/xiaoxing_v2/turnaround_v1.png
+characters/xiaoxing_v2/turnaround_v2_lessblue.png
+characters/xiaoxing_v2/turnaround_v3_y2k.png
