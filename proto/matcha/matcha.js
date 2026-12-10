@@ -881,7 +881,7 @@ function orderOf(sp) {
 function newDrink(sp) {
   const std = sp ? sp.kind === 'std' : planInspect(), kind = sp ? sp.kind : std ? 'std' : pickKind(), berry = kind === 'berry';
   return {
-    std, kind, no: sp?.no, feel: !!sp?.feel,
+    std, kind, no: sp?.no, feel: !!sp?.feel, vari: Math.random() * 6 | 0,   // which of the guest's ways of saying it (TASTE)
     order: sp ? orderOf(sp) : std ? { guest: INSPECTOR, ice: { k: '標準', n: 5 }, sweet: { k: '標準', n: 2 }, strength: { k: '預混', g: 2.5 }, milk: [{ i: 0, p: 1 }] }
       : berry ? { guest: pick(GUESTS), ice: pick(ICE), sweet: pick(SWEET), pulp: pick(PULP), berries: BERRY_N, milk: [{ i: pickMilk(), p: 1 }] }
       : { guest: pick(GUESTS), ice: pick(ICE), sweet: pick(SWEET), strength: pick(STRENGTH), milk: pickMilkOrder() },
@@ -948,7 +948,7 @@ const STEPS_N = [
   { id: 'ice', label: '冰塊', chip: 'ice', view: 'glass', hint: () => S.order.ice.n ? '從冰桶抓冰，丟進杯口' : '這杯去冰', next: '冰塊好了' },
   { id: 'syrup', label: '甜度', chip: 'sweet', view: 'glass', hint: () => S.order.sweet.n ? '往下拉幫浦，拉到底算一下' : '這杯無糖', next: '甜度好了' },
   { id: 'milk', label: '牛奶', chip: 'milk', view: 'milk', hint: () => { const m = S.order.milk, w = (x) => MILKS[x.i].word; return m.length === 1 ? `點「${w(m[0])}」拿起來` : `「${w(m[0])}」到虛線，再換「${w(m[1])}」`; }, next: '牛奶好了' },
-  { id: 'sift', label: '抹茶粉', chip: 'matcha', view: 'bowl', hint: () => (S.feel ? '按住篩子左右甩 · 她會說苦不苦' : `按住篩子左右甩 · 看秤到 ${S.order.strength.g} g`), next: '粉量好了' },
+  { id: 'sift', label: '抹茶粉', chip: 'matcha', view: 'bowl', hint: () => (S.feel ? '按住篩子左右甩 · 客人會說苦不苦' : `按住篩子左右甩 · 看秤到 ${S.order.strength.g} g`), next: '粉量好了' },
   { id: 'whisk', label: '刷茶', chip: 'matcha', view: 'bowl', hint: '在碗裡快速來回刷（M 字）', next: '刷好了' },
   { id: 'layer', label: '分層', chip: null, view: 'glass', hint: '往上拖倒，圓點壓在綠區', next: null },
   { id: 'seal', label: '封杯', chip: null, view: 'glass', hint: '封杯中……', next: null },
@@ -1821,17 +1821,17 @@ function finishStd() {
   logEv('done', { grade: r.verdict, total: r.total, items: r.items });
 }
 const LINES = {
-  S: ['……這個顏色，跟我記憶裡的一樣。', '我好像，第一次知道什麼叫好喝。', '每一個細節都對。謝謝你。'],
-  A: ['好喝！明天還要來。', '就是這個味道。', '層次好漂亮，捨不得喝。'],
-  冰塊: ['冰塊……好像跟我說的不太一樣。', '冰的量有點不對耶。'],
-  甜度: ['甜度跟我點的不一樣。', '嗯……這甜度不是我的。'],
-  奶種: ['這個奶……不是我點的那種。', '奶好像拿錯了耶。', '兩種奶的比例好像不太對。'],
-  牛奶: ['奶的比例怪怪的。', '牛奶好像倒太多（還是太少？）了。'],
-  抹茶粉: ['抹茶味跟我想的不太一樣。', '這濃度……不是我點的。'],
-  刷茶: ['喝起來有點顆粒感。', '抹茶好像沒刷開。'],
-  分層: ['味道對了，只是層次糊掉了。', '下次慢慢倒，會更漂亮。'],
-  草莓: ['草莓好像少了幾顆？', '草莓的量跟平常不一樣耶。'],
-  果肉: ['果肉的口感跟我點的不一樣。', '嗯……果粒跟我想的不太一樣。'],
+  S: ['這個味道……跟我記得的一模一樣。', '原來好喝是這種感覺。', '每個細節都對了，謝謝你。'],
+  A: ['好好喝！明天還要來。', '對，就是這個味道！', '層次好漂亮，捨不得喝欸。'],
+  冰塊: ['冰塊好像跟我說的不太一樣。', '冰的量有點不對欸。'],
+  甜度: ['甜度跟我要的不太一樣。', '嗯，這不是我平常喝的甜度。'],
+  奶種: ['這好像不是我點的奶欸。', '奶是不是拿錯了？', '兩種奶的比例好像怪怪的。'],
+  牛奶: ['奶的比例有點怪怪的。', '牛奶好像倒太多了，還是太少？'],
+  抹茶粉: ['抹茶味跟我想的不太一樣。', '這個濃度不是我點的耶。'],
+  刷茶: ['喝起來有點顆粒感欸。', '抹茶好像沒有刷開。'],
+  分層: ['味道是對的，只是層次糊掉了。', '下次慢慢倒，會更漂亮喔。'],
+  草莓: ['草莓好像少了幾顆？', '草莓的量跟平常不一樣欸。'],
+  果肉: ['果肉的口感跟我點的不一樣。', '果粒好像跟我想的不太一樣。'],
 };
 
 // ---------------------------------------------------------------- UI
@@ -1893,25 +1893,29 @@ function updateTicket() {
 // measured steps the guest tastes and says it: more, nearly, that's it, too much. The real thing it simplifies: a
 // barista adjusting a drink to the customer's taste (memory: handmade-real-but-simplified). Ice and sugar can't come
 // back out, so "nearly" is the cue to slow down. The loop scores the awakening on these same items.
+// The lines are said the way someone at a drink stand talks (2026-12-10: the first ones read like a translation, all
+// pauses); each state has two ways to say it and a cup keeps one (S.vari), so the same guest doesn't flip between them.
 const TASTE = {
-  ice: { want: () => S.order.ice.n, got: () => S.ice, near: 2, none: '冰塊……不要。',
-    lines: ['還要……再冰一點。', '快了，再一兩顆。', '對……就是這麼冰。', '啊，太冰了……'] },
-  syrup: { want: () => S.order.sweet.n, got: () => S.pumps, near: 1, none: '不要甜的。',
-    lines: ['還不夠甜……', '再一點點。', '嗯，就是這個甜。', '太甜了……'] },
+  ice: { want: () => S.order.ice.n, got: () => S.ice, near: 2, none: ['我去冰喔。', '冰塊不用喔。'],
+    lines: [['冰塊可以再多一點嗎？', '還不夠冰欸。'], ['差不多了，再一兩顆就好。', '再一顆應該就剛好。'], ['對，這樣剛好！', '這個冰度可以！'], ['啊，冰塊太多了啦。', '有點太冰了……']] },
+  syrup: { want: () => S.order.sweet.n, got: () => S.pumps, near: 1, none: ['我不要加糖喔。', '無糖就好。'],
+    lines: [['可以再甜一點嗎？', '還不太夠甜欸。'], ['再一下下就好。', '快了，再壓一下。'], ['嗯！甜度剛好。', '對，就是這個甜度。'], ['唔，太甜了啦。', '啊，甜過頭了。']] },
   sift: { want: () => S.order.strength.g, got: () => S.grams, near: 0.8, tol: 0.2,
-    lines: ['再苦一點……', '快了……', '就是這個苦！', '太苦了……'] },
+    lines: [['抹茶可以再多一點嗎？', '味道還有點淡欸。'], ['快了，再一點點。', '再撒一點就好。'], ['對，就是這個濃度！', '這個味道剛好！'], ['哇，這樣好苦……', '抹茶有點太多了。']] },
   muddle: { band: () => S.order.pulp, got: () => S.crush,
-    lines: ['還要碎一點……', '', '對，就是這種口感。', '啊，太爛了……'] },
+    lines: [['草莓可以再壓碎一點嗎？', '還有點太大塊欸。'], '', ['對，這個口感剛好！', '我就喜歡這種果肉感！'], ['啊，快壓成果汁了啦。', '壓太碎了……']] },
 };
+const say1 = (x) => (Array.isArray(x) ? x[(S.vari || 0) % x.length] : x);
 function tasteSay(id) {   // [line, far | near | ok | over] or null before the first move
   const t = TASTE[id]; if (!t) return null;
   const g = t.got();
-  if (t.band) { const p = t.band(); return !g ? null : g < p.lo ? [t.lines[0], 'far'] : g <= p.hi ? [t.lines[2], 'ok'] : [t.lines[3], 'over']; }
+  const L = (i) => say1(t.lines[i]);
+  if (t.band) { const p = t.band(); return !g ? null : g < p.lo ? [L(0), 'far'] : g <= p.hi ? [L(2), 'ok'] : [L(3), 'over']; }
   const w = t.want(), tol = t.tol ?? 0;
-  if (!w) return g > tol ? [t.lines[3], 'over'] : [t.none, 'ok'];
+  if (!w) return g > tol ? [L(3), 'over'] : [say1(t.none), 'ok'];
   if (g <= (tol ? 0.05 : 0)) return null;
   const d = w - g;
-  return d > t.near ? [t.lines[0], 'far'] : d > tol ? [t.lines[1], 'near'] : d >= -tol ? [t.lines[2], 'ok'] : [t.lines[3], 'over'];
+  return d > t.near ? [L(0), 'far'] : d > tol ? [L(1), 'near'] : d >= -tol ? [L(2), 'ok'] : [L(3), 'over'];
 }
 function feelTicket() {   // what's in, never what's wanted
   const o = S.order;
@@ -1939,7 +1943,7 @@ function updateCount() {
   if (S?.feel && TASTE[id]) {   // a feeling order: the count without a target, and what the guest says about it
     n = id === 'ice' ? S.ice : id === 'syrup' ? S.pumps : id === 'muddle' ? S.crush : Math.round(S.grams * 10);
     const num = id === 'ice' ? `冰 <b>${S.ice}</b><small>顆</small>` : id === 'syrup' ? `糖漿 <b>${S.pumps}</b><small>下</small>` : id === 'muddle' ? `搗 <b>${S.crush}</b><small>下</small>` : '';
-    html = `${num ? `<div class="n">${num}</div>` : ''}<div class="say ${say ? say[1] : 'wait'}">${say ? `「${say[0]}」` : '她在看著你做……'}</div>`;
+    html = `${num ? `<div class="n">${num}</div>` : ''}<div class="say ${say ? say[1] : 'wait'}">${say ? `「${say[0]}」` : '（看著你做）'}</div>`;
     if (id === 'sift') at = null;   // the bowl fills the screen: just above the scale's numbers, where the eyes are
     if (say && say[1] !== S.sayK) { S.sayK = say[1]; Sound.ping(say[1] === 'ok' ? 1560 : say[1] === 'over' ? 440 : 990, 0.08, 0.08); buzz(8, 'LIGHT'); }
   }

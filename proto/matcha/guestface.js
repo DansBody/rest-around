@@ -90,7 +90,7 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
 #gbub.dock { transform: none; right: 12px; left: auto !important; top: calc(max(10px, env(safe-area-inset-top)) + 8px) !important; padding-left: 50px; min-height: 44px; display: flex; align-items: center; }
 #gbub.dock::after { display: none; }
 #gbub i { display: none; }
-#gbub.dock i { display: block; position: absolute; left: -16px; top: -16px; width: 60px; height: 60px; background-size: 300% 200%; background-position: 0 0; transform: rotate(-8deg); }
+#gbub.dock i { display: block; position: absolute; left: -8px; top: -14px; width: 60px; height: 60px; background-size: 300% 200%; background-position: 0 0; transform: rotate(-8deg); }
 #gbub.pop { animation: gpop .28s cubic-bezier(.3,1.6,.5,1); }
 @keyframes gpop { 0% { scale: .7; } 100% { scale: 1; } }`;
   document.head.appendChild(css);
@@ -193,13 +193,17 @@ body.face #ticket .chip { font-size: 11.5px; padding: 3px 8px 4px; }
     // the say line: above the head while the window is in view, docked top right when it is not
     bub.hidden = !s || !!r;
     if (bub.hidden) return;
-    if (s.t !== text) { text = s.t; bub.querySelector('span').textContent = text; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
+    if (s.t !== text) { text = s.t; bub.querySelector('span').textContent = text.replace(/^「|」$/g, '');   // a speech bubble needs no quote marks
+      bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); }
     bub.classList.remove('wait', 'far', 'near', 'ok', 'over'); bub.classList.add(s.k);
     v.set(G.x + G.s * 0.12, G.y + G.s * 0.98, G.z).project(camera);
     v2.set(G.x + G.s * 0.12, G.y + G.s * 0.45, G.z).project(camera);
     const x = (v.x * 0.5 + 0.5) * innerWidth, top = (-v.y * 0.5 + 0.5) * innerHeight, mid = (-v2.y * 0.5 + 0.5) * innerHeight;
     const shown = v.z < 1 && x > 0 && x < innerWidth && mid > 60 && mid < innerHeight * 0.62;
     bub.classList.toggle('dock', !shown);
+    // docked, it keeps clear of the order ticket on its left (the head sticker hangs 8 px out of the bubble)
+    const tk = document.querySelector('#ticket')?.getBoundingClientRect();
+    bub.style.maxWidth = !shown && tk && tk.width ? `${Math.max(120, innerWidth - 12 - (tk.right + 8 + 8))}px` : '';
     if (!shown) bub.querySelector('i').style.backgroundPosition = `${(cell % 3) * 50}% ${cell < 3 ? 0 : 100}%`;   // the head sticker wears the same face
     if (shown) {
       const hw = bub.offsetWidth / 2 + 8;
