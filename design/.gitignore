@@ -280,3 +280,7 @@
 /worldview/world_A_offline_cafe.png
 /worldview/world_B_future_never_came.png
 /worldview/world_C_twin_city.png
+
+# gpt-image sticker sheets (~1.8 MB each; cut into assets/faces/stickers/ by tools/face/stickers.py)
+characters/stickers/*_sheet.png
+characters/stickers/*.log
