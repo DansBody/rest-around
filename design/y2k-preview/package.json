@@ -1,0 +1,23 @@
+{
+  "name": "refillit-y2k-preview",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "studio": "remotion studio",
+    "draft": "remotion render Preview out/draft.mp4 --scale=0.5 --jpeg-quality=70",
+    "render": "remotion render Preview out/y2k-preview.mp4 --crf=16 --jpeg-quality=92"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.534",
+    "@remotion/google-fonts": "4.0.534",
+    "@remotion/three": "4.0.534",
+    "@react-three/fiber": "9.3.0",
+    "@types/react": "19.1.8",
+    "@types/three": "0.179.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.534",
+    "three": "0.179.1",
+    "typescript": "5.8.3"
+  }
+}

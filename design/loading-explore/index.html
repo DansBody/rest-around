@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loading screen directions</title>
+<style>
+@font-face { font-family: 'Refillit Pixel'; src: url('../../assets/fonts/pixel.woff2') format('woff2'); }
+@font-face { font-family: 'Refillit LCD'; src: url('../../assets/fonts/lcd.woff2') format('woff2'); }
+@font-face { font-family: 'Refillit Grotesk'; src: url('../../assets/fonts/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: 'Refillit Type'; src: url('../../assets/fonts/mono.woff2') format('woff2'); }
+:root {
+  --denim: #3F5DAA; --denim-deep: #2A3F7A; --denim-2: #6A84C8; --peach: #F6CDBF; --paper: #F4EFE6; --ink: #1F2A4A;
+  --grey: #9A9590; --frame: #E6ECF5; --lo: #9AABC9; --stripe: #C9D4E8;
+  --pixel: 'Refillit Pixel', 'PingFang TC', 'Noto Sans TC', monospace; --lcd: 'Refillit LCD', 'Refillit Pixel', monospace;
+  --sticker: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #d9d6d0; font-family: var(--pixel); color: var(--ink); }
+.board { display: flex; gap: 36px; padding: 28px 36px 10px; justify-content: center; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.label { font-family: 'Refillit Grotesk'; font-weight: 800; font-size: 20px; letter-spacing: -.01em; }
+.label small { display: block; font-weight: 500; font-size: 13px; color: #5b5853; margin-top: 2px; }
+.phone { position: relative; width: 390px; height: 844px; overflow: hidden; border-radius: 44px; box-shadow: 0 0 0 10px #111, 0 18px 40px rgba(0,0,0,.25); }
+.icons { display: flex; gap: 36px; justify-content: center; padding: 26px 0 34px; }
+.icons .col { width: 390px; flex-direction: row; justify-content: center; gap: 22px; align-items: flex-end; }
+.ico { position: relative; width: 180px; height: 180px; border-radius: 40px; overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.ico.sm { width: 60px; height: 60px; border-radius: 13.5px; }
+.ico.sm > .inner { transform: scale(.3333); transform-origin: 0 0; }
+.ico > .inner { position: absolute; inset: 0; width: 180px; height: 180px; }
+.ico-name { font: 12px -apple-system, 'Segoe UI', sans-serif; text-align: center; margin-top: 6px; color: #222; }
+/* status bar */
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0; font: 600 16px -apple-system, 'Segoe UI', sans-serif; z-index: 20; }
+.sb.light { color: #fff; }
+.pixcup { image-rendering: pixelated; display: block; }
+
+/* ================= A: Refillit OS boot ================= */
+.A { background: var(--paper); }
+.A .dots { position: absolute; inset: 0; background: radial-gradient(circle, rgba(63,93,170,.16) 1.2px, transparent 1.6px) 0 0 / 9px 9px;
+  -webkit-mask: linear-gradient(170deg, transparent 30%, #000 85%); mask: linear-gradient(170deg, transparent 30%, #000 85%); }
+.A .orbit { position: absolute; inset: 0; }
+.A .strip { position: absolute; width: 120px; height: 560px; left: 18px; top: 240px; transform: rotate(-24deg); background: url('../../assets/ui/collage/paper_denim.webp') center / 100% 100%; opacity: .95; }
+.A .hand { position: absolute; width: 200px; right: -48px; top: 6px; transform: rotate(-8deg); filter: var(--sticker); z-index: 4; }
+.A .win { position: absolute; left: 34px; right: 34px; top: 268px; background: var(--frame); border: 2px solid var(--ink); border-radius: 3px;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 var(--lo), 6px 7px 0 rgba(31,42,74,.26); z-index: 3; }
+.A .title { height: 26px; margin: 4px 4px 0; display: flex; align-items: center; gap: 8px; padding: 0 6px;
+  background: repeating-linear-gradient(0deg, #fff 0 2px, var(--stripe) 2px 4px); }
+.A .title .box { width: 14px; height: 14px; border: 2px solid var(--ink); background: var(--frame); flex: none; }
+.A .title b { font-weight: 400; font-size: 15px; background: var(--frame); padding: 0 8px; margin: 0 auto; }
+.A .body { margin: 4px; background: #F6F8FC; border: 2px solid var(--ink); box-shadow: inset 2px 2px 0 var(--lo); padding: 26px 22px 20px; text-align: center; }
+.A .word { font-size: 46px; line-height: 1; margin-top: 12px; letter-spacing: 1px; }
+.A .word span { color: var(--denim); }
+.A .tag { font-family: var(--lcd); font-size: 15px; letter-spacing: 3px; color: #4A5677; margin-top: 8px; }
+.A .bar { height: 22px; margin: 22px 6px 10px; border: 2px solid var(--ink); background: #fff; padding: 2px; display: flex; gap: 2px; }
+.A .bar i { width: 12px; background: var(--denim); }
+.A .msg { font-size: 14px; color: #4A5677; }
+.A .bean { position: absolute; width: 46px; filter: var(--sticker); z-index: 4; }
+.A .foot { position: absolute; bottom: 30px; left: 0; right: 0; text-align: center; font-family: var(--lcd); font-size: 13px; letter-spacing: 2px; color: #7C87A3; }
+
+/* ================= B: denim collage poster ================= */
+.B { background: var(--denim); }
+.B .tone { position: absolute; inset: 0; background: radial-gradient(circle, rgba(20,30,70,.5) 1.4px, transparent 1.9px) 0 0 / 7px 7px;
+  -webkit-mask: linear-gradient(180deg, transparent 35%, #000 100%); mask: linear-gradient(180deg, transparent 35%, #000 100%); }
+.B .orbit { position: absolute; inset: 0; }
+.B .latte { position: absolute; width: 300px; height: 300px; left: 44px; top: 112px; border-radius: 50%; overflow: hidden; border: 6px solid #fff; transform: rotate(-6deg); box-shadow: 8px 10px 0 rgba(15,25,60,.35); }
+.B .latte img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05); }
+.B .disc { position: absolute; border-radius: 50%; display: grid; place-items: center; }
+.B .plate { position: absolute; transform: skewX(-12deg) rotate(-5deg); }
+.B .plate > * { display: block; transform: skewX(12deg); }
+.B .w1 { left: 18px; top: 420px; background: var(--ink); padding: 6px 22px 8px; z-index: 3; }
+.B .w1 span { font: 900 82px/1 'Refillit Grotesk'; font-stretch: 70%; letter-spacing: -2px; color: #fff; font-style: italic; }
+.B .w1 em { font-style: italic; color: var(--peach); }
+.B .w2 { left: 150px; top: 522px; background: var(--peach); padding: 6px 16px; z-index: 4; }
+.B .w2 span { font-family: var(--pixel); font-size: 15px; letter-spacing: 3px; color: var(--ink); }
+.B .coffee { position: absolute; width: 150px; left: 22px; bottom: 96px; transform: rotate(-9deg); filter: grayscale(1) var(--sticker); z-index: 2; }
+.B .steam { position: absolute; width: 150px; right: 10px; top: 52px; filter: grayscale(1) brightness(1.4); opacity: .7; transform: rotate(8deg); }
+.B .load { position: absolute; right: 18px; bottom: 76px; width: 220px; z-index: 5; }
+.B .load .num { font-family: var(--lcd); font-size: 44px; color: #fff; text-align: right; line-height: 1; }
+.B .load .num small { font-size: 18px; margin-left: 2px; }
+.B .load .blocks { display: flex; gap: 3px; margin-top: 6px; transform: skewX(-12deg); }
+.B .load .blocks i { flex: 1; height: 12px; background: rgba(255,255,255,.25); }
+.B .load .blocks i.on { background: #fff; }
+.B .load .msg { margin-top: 8px; font-size: 13px; color: #fff; text-align: right; }
+.B .slice { position: absolute; left: 0; right: 0; height: 6px; background: var(--denim-2); mix-blend-mode: screen; opacity: .5; }
+
+/* ================= C: pixel café ================= */
+.C { background: var(--paper); }
+.C .floor { position: absolute; left: -60px; right: -60px; bottom: 120px; height: 150px; background:
+  repeating-linear-gradient(90deg, transparent 0 31px, rgba(31,42,74,.10) 31px 32px),
+  repeating-linear-gradient(0deg, transparent 0 31px, rgba(31,42,74,.10) 31px 32px), #EADFCB;
+  transform: perspective(500px) rotateX(55deg); transform-origin: 50% 100%; border-top: 3px solid var(--ink); }
+.C .cupwrap { position: absolute; left: 0; right: 0; top: 168px; display: flex; justify-content: center; }
+.C .word { position: absolute; left: 0; right: 0; top: 400px; text-align: center; font-size: 56px; letter-spacing: 2px; color: var(--ink); text-shadow: 4px 4px 0 var(--peach); }
+.C .word span { color: var(--denim); }
+.C .tag { position: absolute; left: 0; right: 0; top: 472px; text-align: center; font-family: var(--lcd); font-size: 15px; letter-spacing: 4px; color: var(--denim); }
+.C .walker { position: absolute; bottom: 120px; image-rendering: pixelated; }
+.C .msgbox { position: absolute; left: 40px; right: 40px; bottom: 44px; z-index: 3; background: #fff; border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--denim); padding: 12px 14px; font-size: 15px; }
+.C .msgbox .pct { float: right; font-family: var(--lcd); color: var(--denim); }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="col">
+    <div class="label">A｜Refillit OS 開機<small>Mac OS 8 視窗 + 拼貼的手，一格一格的開機條</small></div>
+    <div class="phone A" id="A">
+      <div class="sb"><span>2:37</span><span>4G 81</span></div>
+      <div class="dots"></div>
+      <svg class="orbit" viewBox="0 0 390 844"><ellipse cx="200" cy="420" rx="250" ry="120" transform="rotate(-18 200 420)" fill="none" stroke="#3F5DAA" stroke-width="1.5" opacity=".55"/><ellipse cx="190" cy="430" rx="300" ry="70" transform="rotate(12 190 430)" fill="none" stroke="#1F2A4A" stroke-width="1" opacity=".35"/><circle cx="64" cy="720" r="22" fill="#1F2A4A"/><path d="M56 712l16 16M72 712l-16 16" stroke="#F4EFE6" stroke-width="3"/></svg>
+      <div class="strip"></div>
+      <img class="hand" src="../../assets/ui/collage/hand_cup.webp">
+      <img class="bean" src="../../assets/ui/collage/bean.webp" style="left:44px;top:206px;transform:rotate(-20deg)">
+      <img class="bean" src="../../assets/ui/collage/bean.webp" style="left:300px;top:606px;width:38px;transform:rotate(30deg)">
+      <div class="win">
+        <div class="title"><span class="box"></span><b>Refillit OS</b></div>
+        <div class="body">
+          <canvas class="pixcup" data-cup="A" width="16" height="14" style="width:96px;height:84px;margin:0 auto"></canvas>
+          <div class="word">Re<span>fill</span>it</div>
+          <div class="tag">POUR · SIP · REFILL</div>
+          <div class="bar" id="Abar"></div>
+          <div class="msg">正在暖咖啡機…</div>
+        </div>
+      </div>
+      <div class="foot">REFILLIT OS 8.6 · BV12</div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="label">B｜丹寧拼貼海報<small>整面丹寧藍、網點拿鐵、斜切大標，Persona 感</small></div>
+    <div class="phone B" id="B">
+      <div class="sb light"><span>2:37</span><span>4G 81</span></div>
+      <div class="tone"></div>
+      <svg class="orbit" viewBox="0 0 390 844"><ellipse cx="195" cy="270" rx="230" ry="200" fill="none" stroke="#fff" stroke-width="1.4" opacity=".6"/><ellipse cx="195" cy="270" rx="320" ry="90" transform="rotate(-20 195 270)" fill="none" stroke="#fff" stroke-width="1" opacity=".45"/><path d="M0 640 L390 560" stroke="#fff" stroke-width="1" opacity=".4"/></svg>
+      <img class="steam" src="../../assets/ui/collage/steam.webp">
+      <div class="latte"><img src="../../assets/ui/collage/latte.webp"></div>
+      <div class="disc" style="width:70px;height:70px;left:290px;top:110px;background:#B9B4AE"><svg width="40" height="40" viewBox="-10 -10 20 20"><path d="M0-9L2.6-2.8 9-2.8 3.8 1.2 5.6 8 0 4 -5.6 8 -3.8 1.2 -9-2.8 -2.6-2.8z" fill="#fff"/></svg></div>
+      <div class="disc" style="width:38px;height:38px;left:30px;top:100px;background:#111"><svg width="18" height="18"><path d="M3 3l12 12M15 3L3 15" stroke="#fff" stroke-width="3"/></svg></div>
+      <div class="plate w1"><span>RE<em>FILL</em>IT</span></div>
+      <div class="plate w2"><span>POUR · SIP · REFILL</span></div>
+      <img class="coffee" src="../../assets/ui/collage/moka.webp">
+      <div class="slice" style="top:300px"></div><div class="slice" style="top:318px;height:3px"></div>
+      <div class="load"><div class="num" id="Bnum">064<small>%</small></div><div class="blocks" id="Bblk"></div><div class="msg">正在暖咖啡機…</div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="label">C｜像素咖啡廳<small>杯子隨進度倒滿，Mocha Latte 在下面走</small></div>
+    <div class="phone C" id="C">
+      <div class="sb"><span>2:37</span><span>4G 81</span></div>
+      <div class="floor"></div>
+      <div class="cupwrap"><canvas class="pixcup" data-cup="C" width="16" height="14" style="width:224px;height:196px"></canvas></div>
+      <div class="word">Re<span>fill</span>it</div>
+      <div class="tag">POUR · SIP · REFILL</div>
+      <canvas class="walker" id="walker" width="64" height="80" style="width:192px;height:240px"></canvas>
+      <div class="msgbox">正在暖咖啡機…<span class="pct" id="Cpct">64%</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="icons">
+  <div class="col"><div><div class="ico" id="iA"></div><div class="ico-name">原尺寸 180</div></div><div><div class="ico sm" id="iA2"></div><div class="ico-name">Refillit</div></div></div>
+  <div class="col"><div><div class="ico" id="iB"></div><div class="ico-name">原尺寸 180</div></div><div><div class="ico sm" id="iB2"></div><div class="ico-name">Refillit</div></div></div>
+  <div class="col"><div><div class="ico" id="iC"></div><div class="ico-name">原尺寸 180</div></div><div><div class="ico sm" id="iC2"></div><div class="ico-name">Refillit</div></div></div>
+</div>
+
+<!-- icon art: one inner per direction, cloned into the small preview -->
+<template id="tA">
+  <div class="inner" style="background:#F4EFE6">
+    <div style="position:absolute;inset:0;background:radial-gradient(circle, rgba(63,93,170,.18) 1.3px, transparent 1.7px) 0 0 / 9px 9px"></div>
+    <div style="position:absolute;left:26px;top:30px;width:128px;height:122px;background:#E6ECF5;border:3px solid #1F2A4A;box-shadow:inset 3px 3px 0 #fff, inset -3px -3px 0 #9AABC9, 6px 7px 0 rgba(31,42,74,.3)">
+      <div style="height:20px;margin:4px 4px 0;background:repeating-linear-gradient(0deg,#fff 0 2px,#C9D4E8 2px 4px);display:flex;align-items:center;padding-left:5px"><span style="width:12px;height:12px;border:2px solid #1F2A4A;background:#E6ECF5"></span></div>
+      <canvas class="pixcup" data-cup="iconA" width="16" height="14" style="width:80px;height:70px;margin:10px auto 0"></canvas>
+    </div>
+  </div>
+</template>
+<template id="tB">
+  <div class="inner" style="background:#3F5DAA">
+    <div style="position:absolute;inset:0;background:radial-gradient(circle, rgba(20,30,70,.45) 1.3px, transparent 1.8px) 0 0 / 7px 7px;-webkit-mask:linear-gradient(160deg,transparent 30%,#000)"></div>
+    <svg style="position:absolute;inset:0" viewBox="0 0 180 180"><ellipse cx="90" cy="92" rx="100" ry="34" transform="rotate(-22 90 92)" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/></svg>
+    <div style="position:absolute;width:118px;height:118px;left:22px;top:20px;border-radius:50%;overflow:hidden;border:5px solid #fff;transform:rotate(-6deg);box-shadow:5px 6px 0 rgba(15,25,60,.35)"><img src="../../assets/ui/collage/latte.webp" style="width:100%;height:100%;object-fit:cover;filter:grayscale(1)"></div>
+    <div style="position:absolute;right:16px;top:16px;width:40px;height:40px;border-radius:50%;background:#B9B4AE;display:grid;place-items:center"><svg width="24" height="24" viewBox="-10 -10 20 20"><path d="M0-9L2.6-2.8 9-2.8 3.8 1.2 5.6 8 0 4 -5.6 8 -3.8 1.2 -9-2.8 -2.6-2.8z" fill="#fff"/></svg></div>
+    <div style="position:absolute;left:14px;bottom:18px;background:#1F2A4A;padding:2px 10px 4px;transform:skewX(-12deg) rotate(-5deg)"><span style="display:block;transform:skewX(12deg);font:italic 900 30px/1 'Refillit Grotesk';font-stretch:70%;color:#fff">R<em style="color:#F6CDBF">e</em></span></div>
+  </div>
+</template>
+<template id="tC">
+  <div class="inner" style="background:#F4EFE6">
+    <div style="position:absolute;left:-20px;top:104px;width:240px;height:40px;background:#3F5DAA;transform:rotate(-10deg)"></div>
+    <canvas class="pixcup" data-cup="iconC" width="16" height="14" style="position:absolute;width:144px;height:126px;left:22px;top:22px"></canvas>
+  </div>
+</template>
+
+<script>
+// the pixel cup: # ink, o cup body, s steam, c the coffee inside (rows fill from the bottom)
+const CUP = [
+  '...s..s..s......',
+  '....s..s..s.....',
+  '...s..s..s......',
+  '................',
+  '.##########.....',
+  '.#cccccccc#####.',
+  '.#cccccccc#ooo#.',
+  '.#cccccccc#o.o#.',
+  '.#cccccccc#ooo#.',
+  '.#cccccccc####..',
+  '..#cccccc#......',
+  '...######.......',
+  '..##########....',
+  '.############...',
+];
+const INSIDE = [5, 6, 7, 8, 9, 10];   // rows with coffee, top to bottom
+function drawCup(cv, level, o = {}) {
+  const g = cv.getContext('2d'); g.clearRect(0, 0, 16, 14);
+  const filled = Math.round(level * INSIDE.length);
+  CUP.forEach((row, y) => [...row].forEach((ch, x) => {
+    let col = null;
+    if (ch === '#') col = '#1F2A4A';
+    else if (ch === 'o') col = o.body || '#fff';
+    else if (ch === 's') col = o.steam || '#6A84C8';
+    else if (ch === 'c') { const k = INSIDE.indexOf(y); col = k >= INSIDE.length - filled ? (k === INSIDE.length - filled ? (o.crema || '#6A84C8') : (o.coffee || '#3F5DAA')) : (o.body || '#fff'); }
+    if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+  }));
+}
+for (const id of ['A', 'B', 'C']) {
+  const t = document.getElementById('t' + id);
+  document.getElementById('i' + id).appendChild(t.content.cloneNode(true));
+  document.getElementById('i' + id + '2').appendChild(t.content.cloneNode(true));
+}
+const cups = () => document.querySelectorAll('canvas.pixcup');
+const still = new URLSearchParams(location.search).has('still');
+
+// A: block bar; B: % + blocks; C: the cup fills
+const Abar = document.getElementById('Abar'), Bblk = document.getElementById('Bblk');
+for (let i = 0; i < 20; i++) { Abar.appendChild(document.createElement('i')); Bblk.appendChild(document.createElement('i')); }
+function setProgress(p) {
+  [...Abar.children].forEach((el, i) => { el.style.visibility = i < Math.round(p * 20) ? 'visible' : 'hidden'; });
+  [...Bblk.children].forEach((el, i) => el.classList.toggle('on', i < Math.round(p * 20)));
+  document.getElementById('Bnum').firstChild.textContent = String(Math.round(p * 100)).padStart(3, '0');
+  document.getElementById('Cpct').textContent = Math.round(p * 100) + '%';
+  for (const cv of cups()) {
+    const k = cv.dataset.cup;
+    if (k === 'C') drawCup(cv, p);
+    else if (k === 'A') drawCup(cv, 0.83);
+    else if (k === 'iconA') drawCup(cv, 0.83);
+    else if (k === 'iconC') drawCup(cv, 0.83, { steam: '#3F5DAA' });
+  }
+}
+
+// C: Mocha Latte walking across
+const sheet = new Image(); sheet.src = '../../assets/sprites/mochalatte/mochalatte.png';
+let meta = null;
+fetch('../../assets/sprites/mochalatte/mochalatte.json').then((r) => r.json()).then((d) => { meta = d; });
+const walker = document.getElementById('walker'), wg = walker.getContext('2d');
+function tick(now) {
+  const p = still ? 0.64 : (now / 6000) % 1;
+  setProgress(p);
+  if (meta && sheet.complete) {
+    const clip = meta.clips.Walk, fr = clip.frames.f, i = Math.floor(now / 1000 * clip.fps) % fr.length, [x, y, w, h] = fr[i];
+    wg.clearRect(0, 0, 64, 80); wg.drawImage(sheet, x, y, w, h, 0, 0, w, h);
+    const span = 390 + 192, pos = still ? 0.42 : (now / 7000) % 1;
+    walker.style.left = (-192 + pos * span) + 'px';
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手沖咖啡台</title></head><body>
+<script src="core.js"></script>
+<script>
+/* 手沖咖啡台 — Refillit prototype: the hand-brew screen for the coffee-cart start (design only, not game code).
+   A counter tray with an electric gooseneck kettle on its base, a hand grinder, a pocket scale with a mug on it and
+   a cone dripper on the mug, and a dish to set the dripper down on. The mug starts grey and takes on colour as the
+   coffee rises in it ("Refill it").
+
+   How a pour-over really goes (each button is one step):
+   1. 磨豆  20 g of beans in the grinder's hopper -> crank turns the shaft -> the conical burr turns inside the outer
+            burr ring -> grounds fall into the catch cup.
+   2. 悶蒸  grounds go into the paper filter in the dripper; ~40 g of water from the kettle wets the bed; the gas in the
+            fresh grounds puffs the bed up into a dome with bubbles; wait about 30 s.
+   3. 注水  the kettle pours in slow circles; water stands in the cone and drains through the bed and the hole into
+            the mug. Pulse the pour so the water stays mid-cone; circle so the whole bed is wetted. Stop near 300 g.
+   4. 出杯  once it has drained, lift the dripper onto its dish and hand over the mug.
+   The scale reads the water poured (tared with the grounds) and the brew time.
+   Game time: one real second = 6 brew seconds, so a 2:30 brew takes 25 s.
+
+   Parts (each held by another):
+   COUNTER  tray
+   KETTLE   body . lid . lid knob . handle . gooseneck spout . heating plate (in the floor) . water
+   BASE     base housing . centre contact . base circuit board . power light
+   GRINDER  body . grip knurl . catch cup seam . top cap . hopper beans . main shaft . bearing . conical burr .
+            outer burr ring . grounds in the catch cup . crank arm . crank knob
+   SCALE    case . rubber pad . display . tare button . load cell . main board . battery
+   BREW     dripper (flange + cone) . paper filter . coffee bed . standing water . mug . mug handle . coffee . dish
+   Coordinates: 1 unit = 2 mm. x = depth (front x = W), y = width, z = up; the tray top is z = 4. */
+const W = 175, D = 330, H = 160, BH = 4;
+const PV = { x:105, y:170 };            // the brew station: scale, mug, dripper
+const KB = { x:50, y:60 };              // kettle base (the kettle rests on it, spout toward +x)
+const GR = { x:100, y:280 };            // grinder
+const DISH = { x:40, y:175 };           // where the dripper is set down
+const MUG2 = { x:148, y:240 };          // where the finished mug is handed over
+const SCALE = [70, 135, BH, 140, 205, BH + 12];
+const MUGZ = BH + 12, DRZ = MUGZ + 40;  // mug stands on the scale, dripper flange sits on the mug rim
+const TZ = 112;                         // spout tip height while pouring
+const FLOW = 22, BAND = [25, 75], SPILL = 106, TARGET_G = 300, BLOOM_G = 40;
+const TIME_K = 6;                       // brew seconds per real second
+const ROASTS = [
+  { name:'淺焙', bean:'#b8844e', ground:'#9c6c42', target:165 },
+  { name:'中焙', bean:'#7d4b28', ground:'#6f4527', target:150 },
+  { name:'深焙', bean:'#4a2b18', ground:'#402717', target:135 },
+];
+const GREY = { l:'#dad7d0', m:'#bfbbb2', d:'#8f8b83' };
+const PAPER = { l:'#f7f3e8', m:'#e9e2d0', d:'#cbc2aa' };
+const CREAMW = { l:'#fbf8f0', m:'#e8e3d6', d:'#c5bfae' };
+const COFFEE = '#3b2214', WATER = '#cfe9f0';
+const PCB = { l:'#5fae7a', m:'#3f8c5c', d:'#24583a' };
+
+/* ---------- small helpers ---------- */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a)*t;
+const ringAt = (cx, cy, z, r, n = 24) => on(PZ(z), ellUV(cx, cy, r, r, n));
+const bbOf = (pts, pad = 1) => [[0,1,2].map(i => Math.min(...pts.map(p => p[i])) - pad), [0,1,2].map(i => Math.max(...pts.map(p => p[i])) + pad)];
+const mwS = w => `style="stroke-width:${w.toFixed(2)}"`;   // a stroke in drawing units (not rescaled by inkScale)
+// a round tube along a 3D path, drawn as a stroke (ortho: a tube's outline is a band of constant width)
+function tube(pts, r, m, r1 = r){
+  const n = 3, seg = [];
+  for (let i = 0; i < n; i++){ const a = Math.floor(i*(pts.length - 1)/n), b = Math.floor((i + 1)*(pts.length - 1)/n); seg.push([pts.slice(a, b + 1), lerp(r, r1, (i + .5)/n)]); }
+  const kk = CAM_K, iw = 2.2*INK_K;
+  return seg.map(([p, rr]) => `<path d="${pd(p, false)}" fill="none" stroke="${INK}" ${mwS(2*rr*kk + iw)} stroke-linecap="round" stroke-linejoin="round"/>`).join('')
+    + seg.map(([p, rr]) => `<path d="${pd(p, false)}" fill="none" stroke="${m.m}" ${mwS(2*rr*kk)} stroke-linecap="round" stroke-linejoin="round"/>`).join('')
+    + seg.map(([p, rr]) => `<path d="${pd(p.map(q => [q[0], q[1], q[2] + rr*.45]), false)}" fill="none" stroke="${m.l}" ${mwS(rr*kk*.7)} stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+}
+// smooth a polyline (Catmull-Rom), k points per span
+function smooth(pts, k = 4){
+  const o = [];
+  for (let i = 0; i < pts.length - 1; i++){
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let j = 0; j < k; j++){ const t = j/k, t2 = t*t, t3 = t2*t;
+      o.push([0,1,2].map(c => .5*((2*p1[c]) + (-p0[c] + p2[c])*t + (2*p0[c] - 5*p1[c] + 4*p2[c] - p3[c])*t2 + (-p0[c] + 3*p1[c] - 3*p2[c] + p3[c])*t3))); }
+  }
+  o.push(pts[pts.length - 1]); return o;
+}
+const annulus = (cx, cy, z, r0, r1, col) => `<path d="${pd(ringAt(cx, cy, z, r1, 28))}${pd(ringAt(cx, cy, z, r0, 28).reverse())}" fill="${col}" fill-rule="evenodd"/>`;
+const fmtT = s => `${Math.floor(s/60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/* ---------- labels: pills either side of the object (from xrCallouts, but CJK names are measured wider) ---------- */
+function pvCallouts(items, B){
+  if (!items.length) return '';
+  const pts = []; for (const x of [B[0], B[1]]) for (const y of [B[2], B[3]]) for (const z of [B[4], B[5]]) pts.push(P(x, y, z));
+  const xmin = Math.min(...pts.map(p => p[0])), xmax = Math.max(...pts.map(p => p[0])), cx = (xmin + xmax)/2;
+  const k = INK_K, u = window.LBL_U ? LBL_U() : 0, fs = u ? 10*u : 8.6*k, hgt = u ? 17*u : fs*1.8, gap = hgt + (u ? 3*u : 3*k);
+  const tw = t => [...t].reduce((a, ch) => a + (/[⺀-￿]/.test(ch) ? 1.02 : .62), 0)*fs + fs*1.5;
+  const Lc = [], Rc = [];
+  const svgEl = document.getElementById('fig'), vb = svgEl.viewBox.baseVal, btn = document.getElementById('btns');
+  const wMax = u ? hgt*1.3 + 12*k : Math.max(...items.map(it => tw(it.text))) + 12*k;
+  const roomL = xmin - vb.x >= wMax, roomR = vb.x + vb.width - xmax >= wMax;
+  for (const it of items){ const [X, Y] = P(...it.at); ((X < cx && roomL) || !roomR ? Lc : Rc).push({ ...it, X, Y }); }
+  let s = '';
+  const top = { [-1]: fs, [1]: fs + 30*k };
+  if (btn && svgEl.getScreenCTM()){ const r = btn.getBoundingClientRect(), q = new DOMPoint(r.right, r.bottom + 50).matrixTransform(svgEl.getScreenCTM().inverse());
+    if (q.y > 0) top[-1] = q.y + hgt; }
+  for (const [col, side] of [[Lc, -1], [Rc, 1]]){
+    col.sort((a, b) => a.Y - b.Y);
+    let y = -1e9; for (const c of col){ c.py = Math.max(c.Y, y + gap, top[side]); y = c.py; }
+    const shift = col.length ? Math.max(0, col.reduce((a, c) => a + c.py - c.Y, 0) / col.length) : 0;
+    const room = col.length ? col[0].py - top[side] : 0; for (const c of col) c.py -= Math.min(shift, room);
+    for (const c of col){
+      c.n = ((window.__ln || (window.__ln = {}))[c.text] || (__ln[c.text] = Object.keys(__ln).length + 1)); const w = u ? hgt*(c.n > 9 ? 1.3 : 1) : tw(c.text);
+      let px = side < 0 ? xmin - 10*k - w/2 : xmax + 10*k + w/2; px = Math.max(vb.x + w/2 + 2*k, Math.min(vb.x + vb.width - w/2 - 2*k, px));
+      const ex = px - side*w/2;
+      s += `<g class="tag${c.on ? ' on' : ''}" data-n="${c.n}" data-t="${c.text}"><path d="M${f(c.X)} ${f(c.Y)}L${f(ex + side*-4*k)} ${f(c.py)}L${f(ex)} ${f(c.py)}" fill="none" stroke="${INK}" stroke-width="1"/>`
+        + `<circle cx="${f(c.X)}" cy="${f(c.Y)}" r="${f(1.4*k)}" fill="${INK}"/>`
+        + `<rect x="${f(px - w/2)}" y="${f(c.py - hgt/2)}" width="${f(w)}" height="${f(hgt)}" rx="${f(hgt/2)}" fill="${c.on ? 'var(--accent,#f4b829)' : '#fff4d6'}" stroke="${INK}" stroke-width="1.2"/>`
+        + `<text x="${f(px)}" y="${f(c.py + fs*.36)}" font-size="${f(fs)}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="800" letter-spacing=".04em" fill="${INK}">${u ? c.n : c.text}</text></g>`;
+    }
+  }
+  return s;
+}
+
+/* ---------- the kettle: built in its own frame (u = toward the spout, w = across, h = up from its floor) ---------- */
+const KBODY = [[0, 27], [3, 29.5], [12, 30.5], [38, 29.5], [48, 26.5], [53, 21], [55, 17.5]];
+const KLID = [[55, 17.8], [58.5, 15.5], [61.5, 11], [63.3, 5.5], [63.8, .4]];
+const KSPOUT = [[25, 10], [36, 8], [46, 13], [53, 26], [58, 42], [64, 52], [75, 57], [85, 56], [90, 52]];
+const KHANDLE = [[-28, 48], [-43, 47], [-47.5, 38], [-46.5, 22], [-29, 16]];
+const TIPU = 90, TIPH = 52;
+const KREST = { px:KB.x, py:KB.y, pz:BH + 6, phi:0, th:0 };
+function kPose(st){
+  const e = ease(clamp(st.lift, 0, 1));
+  if (e <= 0) return KREST;
+  const th = (12 + 16*clamp(st.flow/FLOW, 0, 1))*Math.PI/180, phi = Math.PI/2;
+  const u1 = TIPU*Math.cos(th) + TIPH*Math.sin(th), h1 = -TIPU*Math.sin(th) + TIPH*Math.cos(th);
+  const pour = { px:st.tgt[0], py:st.tgt[1] - u1, pz:TZ - h1, phi, th };
+  return { px:lerp(KREST.px, pour.px, e), py:lerp(KREST.py, pour.py, e), pz:lerp(KREST.pz, pour.pz, e), phi:lerp(0, phi, e), th:lerp(0, th, e) };
+}
+const kDir = q => (u, w, h) => { const c = Math.cos(q.th), s2 = Math.sin(q.th), u1 = u*c + h*s2, h1 = -u*s2 + h*c, cp = Math.cos(q.phi), sn = Math.sin(q.phi); return [u1*cp - w*sn, u1*sn + w*cp, h1]; };
+const kX = q => { const d = kDir(q); return (u, w, h) => { const v = d(u, w, h); return [q.px + v[0], q.py + v[1], q.pz + v[2]]; }; };
+const ringK = (T, h, r, n = 24) => Array.from({ length:n }, (_, i) => { const a = i/n*2*Math.PI; return T(r*Math.cos(a), r*Math.sin(a), h); });
+const kTip = st => kX(kPose(st))(TIPU, 0, TIPH);
+
+function kettleItems(st, m, k){
+  const q = kPose(st), T = kX(q), Dn = kDir(q);
+  const rings = KBODY.map(([h, r]) => ringK(T, h, r)), lid = KLID.map(([h, r]) => ringK(T, h, r));
+  let body = '';
+  const nb = Dn(0, 0, -1); if (vis(nb)) body += fill(pd(rings[0]), tone(nb, m));
+  for (let i = 0; i < rings.length - 1; i++) body += loft(rings[i], rings[i + 1], n => tone(n, m));
+  for (let i = 0; i < lid.length - 1; i++) body += loft(lid[i], lid[i + 1], n => tone(n, m));
+  body += ink(pd(lid[0]), 1.1);
+  // the lid knob
+  body += rod(T(0, 0, 63), T(0, 0, 69), 3.4, DARK, toneI, 1);
+  const all = [...rings.flat(), ...lid.flat()];
+  body += hullInk(all, 2.6);
+  // see-through: the heating plate in the floor and the water (its surface stays level as the kettle tips)
+  if (k > 0){
+    let mech = fill(pd(ringK(T, 1.5, 25)), '#b9543a') + ink(pd(ringK(T, 1.5, 25)), .8);
+    if (st.lift > .02 || st.flow > .5) mech += fill(pd(ringK(T, 1.6, 14)), '#ff7a3d', `opacity="${f(.25 + .3*(st.kWater > 0))}"`);
+    const hw = 46*clamp(st.kWater/600, 0, 1), th = q.th;
+    if (hw > .5){
+      const zs = hw*Math.cos(th), n = 24, rr = 27.5;
+      const surf = Array.from({ length:n }, (_, i) => { const a = i/n*2*Math.PI, u = rr*Math.cos(a); return T(u, rr*Math.sin(a), clamp((zs + u*Math.sin(th))/Math.cos(th), 2, 53)); });
+      const base = ringK(T, 2, rr);
+      const WM = { l:'#d6eef4', m:'#b4dbe5', d:'#86b9c6' };
+      mech += `<g opacity=".85">` + loft(base, surf, n2 => toneI(n2, WM)) + fill(pd(surf), WM.l) + ink(pd(surf), .6) + `</g>`;
+    }
+    body = `<g opacity="${f(1 - .75*k)}">${body}</g>` + `<g opacity="${f(k)}">${mech}</g>` + `<g opacity="${f(.6*k)}">${hullInk(all, 2.6)}</g>`;
+  }
+  // handle behind or in front of the body, depending on which side faces the viewer
+  const hp = smooth(KHANDLE.map(([u, h]) => T(u, 0, h)), 3), hs = tube(hp, 3, WOOD);
+  const hFront = vis(Dn(-1, 0, 0));
+  const spout = smooth(KSPOUT.map(([u, h]) => T(u, 0, h)), 4);
+  const tip = spout[spout.length - 1];
+  let ss = tube(spout, 4.2, m, 1.9) + `<circle cx="${f(P(...tip)[0])}" cy="${f(P(...tip)[1])}" r="${f(1.4*CAM_K)}" fill="${INK}"/>`;
+  const bb = bbOf([...all, ...hp], 1), sb = bbOf(spout, 4.5);
+  if (st.lift > .9) sb[0][2] = Math.max(sb[0][2], DRZ + 48);   // over the dripper the spout is above its rim: sort it after
+  return [{ box:bb, svg: hFront ? body + hs : hs + body }, { box:sb, svg:ss }, { all }];
+}
+function kettleBase(st){
+  let s = cyl(KB.x, KB.y, BH, BH + 6, 32, DARK, toneI, 1.6, 28);
+  s += cyl(KB.x, KB.y, BH + 6, BH + 7, 6, METAL, toneI, .8, 16);   // centre contact (shows once the kettle is lifted)
+  const lx =KB.x + 32*Math.cos(.35), ly = KB.y + 32*Math.sin(.35);
+  if (vis([Math.cos(.35), Math.sin(.35), 0])) s += `<circle cx="${f(P(lx, ly, BH + 3.5)[0])}" cy="${f(P(lx, ly, BH + 3.5)[1])}" r="${f(1.3*CAM_K)}" fill="#43c25c"/>`;
+  return { box:[[KB.x - 32, KB.y - 32, BH], [KB.x + 32, KB.y + 32, BH + 7]], svg:s };
+}
+function baseMech(k){
+  if (k <= 0) return null;
+  const s = box(KB.x - 14, KB.y - 9, BH + 1, KB.x + 10, KB.y + 9, BH + 2.4, PCB, toneI, .6)
+    + box(KB.x + 14, KB.y - 4, BH + 1, KB.x + 20, KB.y + 4, BH + 4, matOf('#e8e4da'), toneI, .5);
+  return { box:[[KB.x - 14, KB.y - 9, BH + 1], [KB.x + 20, KB.y + 9, BH + 4.1]], svg:`<g opacity="${f(k)}">${s}</g>` };
+}
+
+/* ---------- grinder ---------- */
+function grinderItems(st, k){
+  const { x, y } = GR, R0 = ROASTS[st.roast];
+  let s = cyl(x, y, BH, 84, 13, METAL, toneI, 2.4, 28);
+  // grip knurl and the catch-cup seam on the half that faces the viewer
+  const [a0, a1] = nearHalf(); let kn = '';
+  for (let a = Math.ceil(a0/12)*12; a <= a1; a += 12){ const r = a*Math.PI/180; kn += pd([[x + 13.05*Math.cos(r), y + 13.05*Math.sin(r), 52], [x + 13.05*Math.cos(r), y + 13.05*Math.sin(r), 74]], false); }
+  s += `<path d="${kn}" fill="none" stroke="${INK}" stroke-width=".7" opacity=".55"/>`;
+  s += line(arcUV(x, y, 13.05, a0, a1, 14).map(([u, v]) => [u, v, 30]), 1.1);
+  s += cyl(x, y, 84, 88, 13.6, DARK, toneI, 1.3, 28);
+  if (k > 0){
+    let mech = '';
+    const g = clamp(st.grind, 0, 1);
+    // grounds in the catch cup
+    if (g > .02) mech += cyl(x, y, BH + 2, BH + 2 + 22*g, 11.5, matOf(R0.ground), toneI, .6, 20);
+    // outer burr ring round the conical burr, the shaft up through the bearing
+    const A = ringAt(x, y, 38, 11.2), B = ringAt(x, y, 50, 11.2);
+    const burr = loft(ringAt(x, y, 38, 9.4), ringAt(x, y, 52, 3.6), n => toneI(n, METAL)) + ink(pd(ringAt(x, y, 38, 9.4)), .5);
+    const tw = st.crank*2; let teeth = '';
+    for (let i = 0; i < 6; i++){ const r = tw + i*Math.PI/3; teeth += pd([[x + 9.2*Math.cos(r), y + 9.2*Math.sin(r), 38.5], [x + 3.8*Math.cos(r + .5), y + 3.8*Math.sin(r + .5), 51.5]], false); }
+    mech += openShell(A, B, n => toneI(n, DARK), burr + `<path d="${teeth}" fill="none" stroke="${INK}" stroke-width=".6"/>`) + ink(pd(B), .6);
+    mech += rod([x, y, 52], [x, y, 88], 1.6, METAL, toneI, .6);
+    mech += cyl(x, y, 78, 81, 6, DARK, toneI, .6, 18);
+    // beans left in the hopper
+    const nb = Math.round(22*(1 - g));
+    for (let i = 0; i < nb; i++){ const a = i*2.39996, r = 3 + (i*37 % 8), z = 56 + (i % 5)*3.6;
+      const c = P(x + r*Math.cos(a), y + r*Math.sin(a), z);
+      mech += `<ellipse cx="${f(c[0])}" cy="${f(c[1])}" rx="${f(2.6*CAM_K)}" ry="${f(1.8*CAM_K)}" fill="${R0.bean}" stroke="${INK}" stroke-width=".6"/>`; }
+    s = `<g opacity="${f(1 - .78*k)}">${s}</g><g opacity="${f(k)}">${mech}</g><g opacity="${f(.6*k)}">${hullInk([...ringAt(x, y, BH, 13), ...ringAt(x, y, 88, 13.6)], 2.4)}</g>`;
+  }
+  // crank: shaft, arm, knob (the arm sits on the shaft, the knob on the arm's end)
+  const a = st.crank, ex = x + 46*Math.cos(a), ey = y + 46*Math.sin(a);
+  let c = rod([x, y, 88], [x, y, 97], 2.4, METAL, toneI, .9);
+  c += rod([x - 3*Math.cos(a), y - 3*Math.sin(a), 97], [ex, ey, 97], 2.2, DARK, toneI, 1);
+  c += cyl(ex, ey, 98.5, 112, 4.6, WOOD, toneI, 1.3, 18);
+  c += rod([ex, ey, 96], [ex, ey, 99], 1.2, METAL, toneI, .6);
+  const cb = bbOf([[x, y, 88], [ex, ey, 97], [ex, ey, 112]], 5);
+  return [{ box:[[x - 13.6, y - 13.6, BH], [x + 13.6, y + 13.6, 88]], svg:s }, { box:[[cb[0][0], cb[0][1], 88], cb[1]], svg:c }];
+}
+
+/* ---------- scale ---------- */
+function scaleItem(st, k){
+  const [x0, y0, z0, x1, y1, z1] = SCALE;
+  let s = box(x0, y0, z0, x1, y1, z1, DARK, toneI, 1.4);
+  s += shape(on(PZ(z1 + .05), rrUV(x0 + 5, y0 + 5, x1 - 5, y1 - 5, 5)), '#4a4540', .8);
+  if (facing([1, 0, 0])){
+    s += shape(on(PX(x1 + .1), rrUV(y0 + 14, z0 + 2.5, y1 - 14, z1 - 2.5, 1.5)), '#1d2a26', .8);
+    const g = st.phase === 'served' ? 0 : Math.round(st.poured);
+    s += tx(x1 + .2, y0 + 50, z0 + 4.6, `${g}g`, 5.2, '#8af0ae', 800) + tx(x1 + .2, y0 + 22, z0 + 4.6, fmtT(st.t), 5.2, '#8af0ae', 800);
+    s += shape(on(PX(x1 + .1), ellUV(y0 + 7, (z0 + z1)/2, 2.6, 2.6, 12)), '#7a746c', .7);
+  }
+  if (k > 0){
+    const cx = (x0 + x1)/2, cy = (y0 + y1)/2;
+    let mech = box(cx - 30, cy - 5, z0 + 1.5, cx + 18, cy + 5, z0 + 7, METAL, toneI, .7);                      // load cell bar
+    mech += box(cx - 30, cy - 9, z0 + 1, cx - 18, cy + 9, z0 + 1.6, DARK, toneI, .5);                         // its foot plate
+    mech += box(x1 - 9, y0 + 12, z0 + 1, x1 - 2, y1 - 12, z0 + 2, PCB, toneI, .6);                            // main board
+    mech += box(x0 + 4, y1 - 24, z0 + 1, x0 + 22, y1 - 6, z0 + 6, matOf('#e2b23a'), toneI, .6);                // battery
+    s = `<g opacity="${f(1 - .75*k)}">${s}</g><g opacity="${f(k)}">${mech}</g>`;
+  }
+  return { box:[[x0, y0, z0], [x1, y1, z1]], svg:s };
+}
+
+/* ---------- mug ---------- */
+function mugPos(st){
+  const e = clamp((st.serveK - .5)*2, 0, 1), ee = ease(e);
+  return { x:lerp(PV.x, MUG2.x, ee), y:lerp(PV.y, MUG2.y, ee), z:lerp(MUGZ, BH, ee) + 22*Math.sin(Math.PI*e) };
+}
+function mugItems(st, m, k){
+  const p = mugPos(st), { x, y, z } = p;
+  const lv = clamp(st.cupG/TARGET_G, 0, 1.15), hf = 2 + 33*Math.min(lv, 1.05);
+  const mc = st.cupG > 1 ? m : GREY;
+  const R0 = ringAt(x, y, z, 18), R1 = ringAt(x, y, z + 3, 20), Rh = ringAt(x, y, z + Math.max(3.2, hf), 20), Rt = ringAt(x, y, z + 40, 20);
+  const Ri = ringAt(x, y, z + 40, 18.6), Rb = ringAt(x, y, z + 3, 18.6);
+  // inside: far wall, then the coffee
+  let inside = loft(Rb, Ri, n => toneI(n, CREAMW), true);
+  if (st.cupG > 1){
+    const cz = z + 2 + 33*Math.min(lv, 1.05);
+    if (k > 0) inside += `<g opacity="${f(k)}">` + loft(ringAt(x, y, z + 3, 18.5), ringAt(x, y, cz, 18.5), n => toneI(n, matOf('#5a3420'))) + `</g>`;
+    inside += fill(pd(ringAt(x, y, cz, 18.5)), COFFEE) + fill(pd(ringAt(x, y, cz + .05, 12)), '#4a2c19');
+  }
+  let outer = loft(R0, R1, n => tone(n, mc));
+  outer += st.cupG > 1 ? loft(R1, Rh, n => tone(n, m)) + loft(Rh, Rt, n => tone(n, GREY)) : loft(R1, Rt, n => tone(n, GREY));
+  if (st.cupG > 1 && hf < 38) outer += line(arcUV(x, y, 20.05, ...nearHalf(), 16).map(([u, v]) => [u, v, z + hf]), .8);
+  if (k > 0) outer = `<g opacity="${f(1 - .7*k)}">${outer}</g>`;
+  let s = inside + outer + annulus(x, y, z + 40, 18.6, 20, mc.l) + ink(pd(Rt), 1.2) + ink(pd(Ri), .8) + hullInk([...R0, ...Rt], 2.4);
+  const hp = smooth([[x, y - 19, z + 33], [x, y - 29, z + 31], [x, y - 31, z + 21], [x, y - 28, z + 11], [x, y - 19, z + 9]], 3);
+  const hs = tube(hp, 2.6, st.cupG > TARGET_G*.6 ? m : GREY);
+  const hF = vis([0, -1, 0]);
+  const items = [{ box:[[x - 20, y - 20, z], [x + 20, y + 20, z + 40]], svg: hF ? s + hs : hs + s }];
+  // steam once it is handed over
+  if (st.phase === 'served'){
+    let sm = '';
+    for (let i = 0; i < 3; i++){ const ph = st.steamT*1.6 + i*2.1, pts = [];
+      for (let j = 0; j <= 10; j++){ const zz = z + 44 + j*3.2; pts.push([x + (i - 1)*6, y + 3*Math.sin(ph + j*.7) - (i - 1)*2, zz]); }
+      const al = clamp(1.2 - st.steamT*.08, .25, .9);
+      sm += `<path d="${pd(pts, false)}" fill="none" stroke="${INK}" stroke-width="2.6" opacity="${f(.25*al)}" stroke-linecap="round"/><path d="${pd(pts, false)}" fill="none" stroke="#ffffff" stroke-width="1.6" opacity="${f(al)}" stroke-linecap="round"/>`; }
+    items.push({ box:[[x - 8, y - 8, z + 42], [x + 8, y + 8, z + 80]], svg:sm });
+  }
+  return items;
+}
+
+/* ---------- dripper (flange + cone, paper filter, coffee bed, standing water, the stream inside) ---------- */
+function dripPos(st){
+  const e = clamp(st.serveK*2, 0, 1), ee = ease(e);
+  return { x:lerp(PV.x, DISH.x, ee), y:lerp(PV.y, DISH.y, ee), z:lerp(DRZ, BH + 4, ee) + 30*Math.sin(Math.PI*e) };
+}
+const paperR = h => 11 + (h - 4)*18/38;          // the filter's radius at height h above the flange
+function bedTop(st){ return 4 + 14*clamp(st.loaded, 0, 1); }
+function waterTop(st){ return Math.min(41.5, bedTop(st) + 3.2*st.dome + st.level*.2); }
+function dripperItems(st, m, k){
+  const { x, y, z } = dripPos(st), R0 = ROASTS[st.roast];
+  const A = ringAt(x, y, z + 2, 13), B = ringAt(x, y, z + 42, 30);
+  const pr = [[4, paperR(4)], [42, 29.2], [47, 31.2]];
+  const pin = pr.map(([h, r]) => ringAt(x, y, z + h, r - .2));
+  let inside = loft(pin[0], pin[1], n => toneI(n, PAPER), true) + loft(pin[1], pin[2], n => toneI(n, PAPER), true);
+  // coffee bed (a dome while it blooms), bubbles, standing water, the stream and its splash
+  if (st.loaded > .01){
+    const hb = bedTop(st), rb = paperR(hb) - .4, dome = 4.5*st.dome;
+    const gc = st.level > 2 || st.wet ? mix(R0.ground, '#000000', .25) : R0.ground;
+    const GM = { l:gc, m:mix(gc, '#000000', .12), d:mix(gc, '#000000', .3) };
+    if (dome > .2){
+      const top = ringAt(x, y, z + hb + dome, rb*.55);
+      inside += loft(ringAt(x, y, z + hb, rb), top, n => toneI(n, GM)) + fill(pd(top), mix(gc, '#ffffff', .1));
+      for (let i = 0; i < 9; i++){ const a = i*2.4 + st.bubT*.3, r = (i % 3)*3.2 + 1.5, zz = z + hb + dome - (r/rb)*dome*.6;
+        const c = P(x + r*Math.cos(a), y + r*Math.sin(a), zz + .2), br = (.8 + .5*Math.sin(st.bubT*3 + i))*CAM_K;
+        if (br > .2) inside += `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${f(br)}" fill="${mix(gc, '#ffffff', .35)}" stroke="${INK}" stroke-width=".4"/>`; }
+    } else inside += fill(pd(ringAt(x, y, z + hb, rb)), GM.l);
+    if (st.level > .5){
+      const hw = waterTop(st), wr = paperR(hw) - .4;
+      inside += fill(pd(ringAt(x, y, z + hw, wr)), '#9a6a3e', 'opacity=".72"') + fill(pd(ringAt(x, y, z + hw + .05, wr*.6)), '#b58658', 'opacity=".35"');
+    }
+  }
+  const pour = streamGeom(st);
+  if (pour){
+    const sw = (.8 + 1.4*clamp(st.flow/FLOW, 0, 1))*CAM_K, bot = [pour.x, pour.y, pour.zs], mid = [pour.x, pour.y, z + 42];
+    inside += `<path d="${pd([mid, bot], false)}" fill="none" stroke="${INK}" ${mwS(sw + 1.4*INK_K)} stroke-linecap="round"/><path d="${pd([mid, bot], false)}" fill="none" stroke="${WATER}" ${mwS(sw)} stroke-linecap="round"/>`;
+    inside += ink(pd(ringAt(pour.x, pour.y, pour.zs + .1, 2.4 + 1.6*Math.sin(st.bubT*9), 12)), .6);
+  }
+  let near = loft(A, B, n => tone(n, m));
+  if (k > 0) near = `<g opacity="${f(1 - .72*k)}">${near}</g>`;
+  let s = cyl(x, y, z, z + 2, 30, m, toneI, 1.4, 28);
+  s += inside + near + annulus(x, y, z + 42, 29.2, 30, m.l) + ink(pd(B), 1.1);
+  s += loft(pin[1], pin[2], n => toneI(n, PAPER)) + ink(pd(pin[2]), 1.1);
+  s += hullInk([...ringAt(x, y, z, 30), ...B, ...pin[2]], 2.4);
+  return [{ box:[[x - 31, y - 31, z], [x + 31, y + 31, z + 47]], svg:s }];
+}
+// where the stream lands (null when not pouring)
+function streamGeom(st){
+  if (st.flow < .6 || st.lift < .98) return null;
+  const tip = kTip(st), d = dripPos(st);
+  const zs = d.z + (st.level > .5 ? waterTop(st) : bedTop(st) + 3.2*st.dome);
+  return { x:tip[0], y:tip[1], zt:tip[2], zs };
+}
+function streamTop(st){
+  const g = streamGeom(st); if (!g) return null;
+  const sw = (.8 + 1.4*clamp(st.flow/FLOW, 0, 1))*CAM_K, a = [g.x, g.y, g.zt], b = [g.x, g.y, DRZ + 42];
+  return { box:[[g.x - 1, g.y - 1, DRZ + 47.5], [g.x + 1, g.y + 1, g.zt]],
+    svg:`<path d="${pd([a, b], false)}" fill="none" stroke="${INK}" ${mwS(sw + 1.4*INK_K)} stroke-linecap="round"/><path d="${pd([a, b], false)}" fill="none" stroke="${WATER}" ${mwS(sw)} stroke-linecap="round"/>` };
+}
+// grounds falling into the filter while it is loaded
+function groundsFall(st){
+  if (!(st.seq && st.seq.kind === 'bloom' && st.seq.t < .7)) return null;
+  const R0 = ROASTS[st.roast], t = st.seq.t; let s = '';
+  for (let i = 0; i < 26; i++){ const ph = ((i*.137 + t*1.8) % 1), a = i*2.4, r = (i % 5)*2;
+    const c = P(PV.x + r*Math.cos(a), PV.y + r*Math.sin(a), DRZ + 50 + 40*(1 - ph));
+    s += `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${f(1.1*CAM_K)}" fill="${R0.ground}" stroke="${INK}" stroke-width=".35"/>`; }
+  return { box:[[PV.x - 10, PV.y - 10, DRZ + 48], [PV.x + 10, PV.y + 10, DRZ + 92]], svg:s };
+}
+
+/* ---------- scene ---------- */
+function scene(st, m){
+  const k = ease(st.xr || 0);
+  let s = board(0, 0, W, D, BH, 8);
+  const top = boardTop(0, 0, W, D, BH, 8);
+  const kit = kettleItems(st, m, k);
+  // shadows: one per object
+  const mp = mugPos(st), dp = dripPos(st);
+  let sh = castShadow([...ringAt(KB.x, KB.y, BH, 32), ...ringAt(KB.x, KB.y, BH + 7, 32)], BH, top);
+  sh += castShadow(kit[2].all, BH, top);
+  sh += castShadow([...ringAt(GR.x, GR.y, BH, 13), ...ringAt(GR.x, GR.y, 88, 13.6)], BH, top);
+  { const [x0, y0, z0, x1, y1, z1] = SCALE; const pts = []; for (const xx of [x0, x1]) for (const yy of [y0, y1]) for (const zz of [z0, z1]) pts.push([xx, yy, zz]); sh += castShadow(pts, BH, top); }
+  sh += castShadow([...ringAt(mp.x, mp.y, mp.z, 20), ...ringAt(mp.x, mp.y, mp.z + 40, 20)], BH, top);
+  sh += castShadow([...ringAt(dp.x, dp.y, dp.z, 30), ...ringAt(dp.x, dp.y, dp.z + 47, 31)], BH, top);
+  sh += castShadow([...ringAt(DISH.x, DISH.y, BH, 24), ...ringAt(DISH.x, DISH.y, BH + 4, 24)], BH, top);
+  s += sh;
+  const items = [
+    kettleBase(st), baseMech(k), kit[0], kit[1],
+    ...grinderItems(st, k), scaleItem(st, k), ...mugItems(st, m, k), ...dripperItems(st, m, k),
+    { box:[[DISH.x - 24, DISH.y - 24, BH], [DISH.x + 24, DISH.y + 24, BH + 4]], svg:cyl(DISH.x, DISH.y, BH, BH + 4, 24, CERAMIC, toneI, 1.4, 28) + ink(pd(ringAt(DISH.x, DISH.y, BH + 4.05, 17)), .7) },
+    streamTop(st), groundsFall(st),
+  ];
+  s += byDepth(items);
+  // touch areas: circle over the dripper to pour, round the grinder to crank
+  if (canPour(st)) s += act('dripper', fill(pd(ringAt(PV.x, PV.y, DRZ + 42, 52)), 'transparent'));
+  if (canGrind(st)) s += act('grinder', fill(pd(ringAt(GR.x, GR.y, 97, 58)), 'transparent'));
+  // labels
+  const B = [0, W, 0, D, 0, 120];
+  if (k > .6) s += pvCallouts([
+    { at:[GR.x, GR.y, 62], text:'豆倉', on: st.grinding },
+    { at:[GR.x, GR.y + 9, 45], text:'錐刀', on: st.grinding },
+    { at:[GR.x, GR.y - 11, 44], text:'外刀盤', on: st.grinding },
+    { at:[GR.x, GR.y, BH + 6 + 18*st.grind], text:'粉杯', on: st.grinding },
+    { at:kX(kPose(st))(0, 0, 1.5), text:'加熱盤', on: st.lift < .05 && st.phase !== 'served' },
+    { at:kX(kPose(st))(0, 0, 30), text:'熱水', on: st.flow > 1 },
+    { at:[(SCALE[0] + SCALE[3])/2 - 6, (SCALE[1] + SCALE[4])/2, BH + 5], text:'荷重元', on: st.flow > 1 },
+    { at:[SCALE[0] + 13, SCALE[4] - 15, BH + 5], text:'電池', on:false },
+    { at:[dp.x, dp.y + 24, dp.z + 30], text:'濾紙', on:false },
+    { at:[dp.x, dp.y, dp.z + bedTop(st)], text:'粉層', on: st.dome > .2 || st.level > 2 },
+    { at:[mp.x, mp.y + 12, mp.z + 2 + 33*Math.min(1, st.cupG/TARGET_G)], text:'咖啡', on: st.cupG > 1 && st.phase !== 'served' },
+  ], B);
+  else s += pvCallouts([
+    { at:[GR.x, GR.y + 13, 60], text:'磨豆機', on: st.grinding },
+    { at:kX(kPose(st))(0, 30, 40), text:'手沖壺', on: st.flow > 1 },
+    { at:[dp.x, dp.y + 30, dp.z + 42], text:'濾杯', on: st.flow > 1 },
+    { at:[mp.x, mp.y + 20, mp.z + 22], text:'馬克杯', on: st.cupG > 1 },
+    { at:[SCALE[3], SCALE[1] + 36, BH + 8], text:'電子秤', on: st.flow > 1 },
+    { at:[DISH.x, DISH.y + 24, BH + 3], text:'濾杯盤', on:false },
+  ], B);
+  return s;
+}
+
+/* ---------- behaviour (one state object, one clock) ---------- */
+let ui, loopOn = false, lastEv = null;
+const canPour = st => (st.phase === 'bloom' || st.phase === 'pour') && !st.seq;
+const canGrind = st => st.phase === 'idle' || st.phase === 'grind' || st.phase === 'served';
+function fresh(st){
+  Object.assign(st, { phase:'idle', grind:0, crank:st.crank == null ? Math.PI*.8 : st.crank,autoGrind:false, grinding:false, grHold:false, grLast:null,
+    loaded:0, lift:0, flow:0, holding:false, auto:false, autoOn:false, autoAng:0, tgt:[PV.x, PV.y], ptr:null, kWater:600,
+    poured:0, level:0, cupG:0, t:0, timing:false, t0Bloom:0, bloomWait:0, dome:0, bubT:0, wet:false,
+    inBand:0, pourT:0, sec:[0, 0, 0, 0, 0, 0], center:0, spills:0, spilling:false, idleT:0, score:null, serveK:0, steamT:0, seq:null });
+}
+function busy(st){
+  return st.autoGrind || st.grHold || !!st.seq || st.holding || st.auto || st.flow > .05 || st.level > .01
+    || (st.timing && st.phase !== 'done' && st.phase !== 'served')
+    || (st.phase === 'bloom') || Math.abs(st.lift - liftGoal(st)) > .001 || (st.phase === 'served' && st.steamT < 8);
+}
+const liftGoal = st => (st.phase === 'bloom' || st.phase === 'pour' || (st.seq && st.seq.kind === 'bloom' && st.seq.t > .6)) ? 1 : 0;
+function ensureLoop(){
+  if (loopOn) return; loopOn = true;
+  ui.animate(dt => { tick(ui.st, dt); const b = busy(ui.st); if (!b) loopOn = false; return b; });
+}
+function tick(st, dt){
+  const R0 = ROASTS[st.roast];
+  // grinding: by hand (the crank follows the finger) or by the button
+  st.grinding = st.autoGrind || st.grHold;
+  if (st.autoGrind){ st.crank += dt*4*Math.PI; st.grind += dt*4*Math.PI/(12*Math.PI); }
+  if (st.grind >= 1 && (st.phase === 'grind' || st.phase === 'idle')){ st.grind = 1; st.autoGrind = false; st.phase = 'ground'; st.grHold = false; ui.flash(`磨好了：20 g ${R0.name}`, 1600); }
+  // the bloom: grounds into the filter, the kettle comes over, 40 g of water wets the bed
+  let seqPour = false;
+  if (st.seq && st.seq.kind === 'bloom'){
+    const q = st.seq; q.t += dt;
+    st.loaded = clamp(q.t/.6, 0, 1);
+    if (q.t > 1.4 && st.poured < BLOOM_G){ seqPour = true; if (!st.timing){ st.timing = true; st.t0Bloom = st.t; }
+      q.a = (q.a || 0) + dt*2*Math.PI/1.6; st.tgt = [PV.x + 6*Math.cos(q.a), PV.y + 6*Math.sin(q.a)]; }
+    if (q.t > 1.4 && st.poured >= BLOOM_G && st.flow < .3){ st.seq = null; st.phase = 'bloom'; st.wet = true; ui.flash('悶蒸中：粉層會鼓起來，等 30 秒', 2200); }
+  }
+  // serving: the dripper goes onto its dish, then the mug is handed over
+  if (st.seq && st.seq.kind === 'serve'){
+    st.serveK = clamp(st.serveK + dt/2.2, 0, 1);
+    if (st.serveK >= 1){ st.seq = null; st.phase = 'served'; st.steamT = 0; scoreCup(st); }
+  }
+  // kettle up or down
+  const lg = liftGoal(st); st.lift += clamp(lg - st.lift, -dt*1.4, dt*1.4);
+  // the pour
+  if (st.auto){
+    st.autoAng += dt*2*Math.PI/2.2;
+    st.tgt = [PV.x + 9*Math.cos(st.autoAng), PV.y + 9*Math.sin(st.autoAng)];
+    // the button's pour is steady but not careful: it lets the water run a little high (a hand-made cup scores more)
+    if (st.level < 34) st.autoOn = true; else if (st.level > 90) st.autoOn = false;
+    if (st.poured >= TARGET_G){ st.auto = false; st.autoOn = false; }
+  }
+  if (st.holding && st.ptr){ const kk = Math.min(1, dt*12); st.tgt = [lerp(st.tgt[0], st.ptr[0], kk), lerp(st.tgt[1], st.ptr[1], kk)]; }
+  const pouring = (st.holding || (st.auto && st.autoOn) || seqPour) && st.lift > .98 && st.kWater > 0;
+  st.flow += ((pouring ? FLOW : 0) - st.flow)*Math.min(1, dt*8);
+  if (st.flow < .02) st.flow = 0;
+  const qd = Math.min(st.kWater, st.flow*dt); st.kWater -= qd; st.poured += qd; st.level += qd;
+  if (st.phase === 'pour' && qd > 0){
+    const dx = st.tgt[0] - PV.x, dy = st.tgt[1] - PV.y, r = Math.hypot(dx, dy);
+    if (r < 3.5) st.center += qd; else st.sec[Math.floor(((Math.atan2(dy, dx) + 2*Math.PI) % (2*Math.PI))/(Math.PI/3)) % 6] += qd;
+  }
+  // draining through the bed into the mug
+  const dr = st.level > 0 ? Math.min(st.level, (6 + .16*st.level)*dt) : 0;
+  st.level -= dr; st.cupG += dr*.88;
+  if (st.level > SPILL){ st.level = SPILL; if (!st.spilling){ st.spilling = true; st.spills++; ui.flash('滿出來了！放慢一點', 1400); } }
+  else if (st.level < SPILL - 15) st.spilling = false;
+  // bloom dome and bubbles
+  st.bubT += dt;
+  st.dome += clamp((st.phase === 'bloom' || (st.seq && st.seq.kind === 'bloom' && st.poured > 15) ? 1 : 0) - st.dome, -dt*1.2, dt*.6);
+  // brew clock
+  if (st.timing && st.phase !== 'done' && st.phase !== 'served') st.t += dt*TIME_K;
+  if (st.phase === 'pour'){
+    st.pourT += dt; if (st.level >= BAND[0] && st.level <= BAND[1]) st.inBand += dt;
+    if (!pouring && st.poured >= 240){ st.idleT += dt; if (st.idleT > 1.5){ st.phase = 'drain'; st.holding = false; st.auto = false; } } else st.idleT = 0;
+    if (st.poured >= 380){ st.phase = 'drain'; st.holding = false; st.auto = false; ui.flash('水太多了，味道會變淡', 1600); }
+    if (st.kWater <= 0 && st.phase === 'pour'){ st.phase = 'drain'; st.holding = false; st.auto = false; }
+  }
+  if (st.phase === 'drain' && st.level < .5 && st.flow === 0){ st.level = 0; st.phase = 'done'; ui.flash('滴濾完成，可以出杯了', 2000); }
+  if (st.phase === 'served') st.steamT += dt;
+}
+function scoreCup(st){
+  const R0 = ROASTS[st.roast];
+  const band = st.pourT > 0 ? st.inBand/st.pourT : 0;
+  const sum = st.sec.reduce((a, b) => a + b, 0), mean = sum/6;
+  let even = 0;
+  if (sum > 0){ const sd = Math.sqrt(st.sec.reduce((a, b) => a + (b - mean)**2, 0)/6); even = clamp(1 - .8*sd/mean, 0, 1); if (st.center/(sum + st.center) > .4) even *= .6; }
+  const dG = Math.abs(st.poured - TARGET_G), ratio = dG <= 12 ? 1 : clamp(1 - (dG - 12)/60, 0, 1);
+  const dT = Math.abs(st.t - R0.target), time = dT <= 15 ? 1 : clamp(1 - (dT - 15)/60, 0, 1);
+  const bloom = clamp(st.bloomWait/30, 0, 1);
+  const parts = { band, even, ratio, time, bloom };
+  st.score = Math.max(0, Math.round(35*band + 25*even + 20*ratio + 10*time + 10*bloom - 5*st.spills));
+  const grade = st.score >= 90 ? '完美的一杯' : st.score >= 75 ? '好喝！' : st.score >= 55 ? '還不錯' : '有點可惜';
+  const TIPS = { band:'注水時讓液面保持在中間', even:'繞大一點的圈，整片粉都要淋到', ratio:'水量抓在 300 g 左右',
+    time:`${R0.name}大約 ${fmtT(R0.target)} 沖完`, bloom:'悶蒸久一點（30 秒）' };
+  const worst = Object.entries(parts).sort((a, b) => a[1] - b[1])[0][0];
+  ui.flash(`${st.score} 分 · ${grade}${st.score < 90 ? ' · ' + TIPS[worst] : ''}`, 4200);
+}
+function grind(st){
+  if (st.phase === 'served') fresh(st);
+  if (st.grind >= 1) return ui.flash('已經磨好了');
+  st.autoGrind = true; st.phase = 'grind'; ensureLoop();
+}
+function bloom(st){
+  if (st.phase === 'idle' || st.phase === 'grind') return ui.flash('先把豆子磨好');
+  if (st.phase !== 'ground') return ui.flash(st.phase === 'served' ? '這杯已經出杯了' : '已經悶蒸過了');
+  st.seq = { kind:'bloom', t:0 }; st.phase = 'blooming'; ensureLoop();
+}
+function beginPour(st){
+  if (st.phase !== 'bloom') return;
+  st.phase = 'pour'; st.bloomWait = st.t - st.t0Bloom;
+}
+function pourBtn(st){
+  if (st.phase === 'idle' || st.phase === 'grind' || st.phase === 'ground') return ui.flash('先悶蒸');
+  if (st.phase === 'blooming') return ui.flash('悶蒸中，等一下');
+  if (st.phase === 'bloom'){ beginPour(st); ensureLoop(); return ui.flash('按住濾杯、繞圈注水（再按一次：自動）', 2600); }
+  if (st.phase === 'pour'){ st.auto = !st.auto; ensureLoop(); return ui.flash(st.auto ? '自動注水' : '改成手動'); }
+  ui.flash(st.phase === 'served' ? '這杯已經出杯了' : '已經注完水了');
+}
+function serve(st){
+  if (st.phase === 'done'){ st.seq = { kind:'serve' }; st.serveK = 0; ensureLoop(); return; }
+  if (st.phase === 'drain') return ui.flash('還在滴濾…');
+  if (st.phase === 'served') return ui.flash('已經出杯了');
+  ui.flash('還沒沖好');
+}
+
+// screen point -> the world point on the horizontal plane z = z0 (the projection is linear in x, y for a fixed z)
+function toWorld(e, z0){
+  const svgEl = document.getElementById('fig'), mtx = svgEl.getScreenCTM(); if (!mtx) return null;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(mtx.inverse());
+  const o = P(0, 0, z0), a = P(1, 0, z0), b = P(0, 1, z0), ax = [a[0] - o[0], a[1] - o[1]], ay = [b[0] - o[0], b[1] - o[1]];
+  const det = ax[0]*ay[1] - ax[1]*ay[0]; if (Math.abs(det) < 1e-6) return null;
+  const dx = p.x - o[0], dy = p.y - o[1];
+  return [(dx*ay[1] - dy*ay[0])/det, (ax[0]*dy - ax[1]*dx)/det];
+}
+function pourPtr(e){
+  const w = toWorld(e, DRZ + 42); if (!w) return null;
+  let dx = w[0] - PV.x, dy = w[1] - PV.y; const r = Math.hypot(dx, dy), rm = 14;
+  if (r > rm){ dx *= rm/r; dy *= rm/r; }
+  return [PV.x + dx, PV.y + dy];
+}
+function crankPtr(st, e){
+  const w = toWorld(e, 97); if (!w) return;
+  const a = Math.atan2(w[1] - GR.y, w[0] - GR.x);
+  if (st.grLast != null){ let d = a - st.grLast; d = ((d + 3*Math.PI) % (2*Math.PI)) - Math.PI; st.crank += d; st.grind = clamp(st.grind + Math.abs(d)/(12*Math.PI), 0, 1); }
+  st.grLast = a;
+}
+
+ui = mountFigure({
+  fig:'01', turn:'full', title:'手沖咖啡台', credit:false,
+  size:[W, D, H], center:[W/2, D/2], palette:'cobalt',
+  state:{ roast:1 },
+  scene,
+  buttons:[
+    { label:'豆子', choices: st => ROASTS.map((r, i) => ({ label:r.name, current: st.roast === i,
+        disabled: st.grind > 0 && st.phase !== 'served', why:'豆子已經磨了',
+        onClick:(st) => { if (st.phase === 'served') fresh(st); st.roast = i; } })) },
+    { label:'磨豆', onClick:(st) => grind(st) },
+    { label:'悶蒸', onClick:(st) => bloom(st) },
+    { label:'注水', onClick:(st) => pourBtn(st) },
+    { label:'出杯', onClick:(st) => serve(st) },
+  ],
+  stats: st => [
+    { label:'時間', value: fmtT(st.t) },
+    { label:'水量', value: `${Math.round(st.poured)} g`, small:true },
+    st.phase === 'pour' && { label:'液面', value: st.level < BAND[0] ? '偏低' : st.level > BAND[1] ? '太高' : '剛好', small:true },
+    st.score != null && { label:'分數', value: st.score },
+  ],
+  acts:{
+    dripper:(st) => { if (!canPour(st)) return; if (st.phase === 'bloom') beginPour(st); st.auto = false; st.holding = true; if (lastEv) st.ptr = pourPtr(lastEv); ensureLoop(); },
+    grinder:(st) => { if (st.phase === 'served') fresh(st); if (st.grind >= 1) return; if (st.phase === 'idle') st.phase = 'grind'; st.autoGrind = false; st.grHold = true; st.grLast = null; if (lastEv) crankPtr(st, lastEv); ensureLoop(); },
+  },
+  params:(st, q) => {
+    fresh(st);
+    if (q.has('roast')) st.roast = clamp(+q.get('roast') | 0, 0, 2);
+    for (const key of ['grind', 'loaded', 'lift', 'flow', 'poured', 'level', 'cupG', 'dome', 'serveK', 't', 'kWater', 'crank']) if (q.has(key)) st[key] = +q.get(key);
+    if (q.has('phase')) st.phase = q.get('phase');
+    if (q.has('tx')) st.tgt = [+q.get('tx'), +q.get('ty') || PV.y];
+    if (q.get('wet') === '1') st.wet = true;
+    if (q.get('hold') === '1'){ st.holding = true; st.ptr = st.tgt.slice(); }   // keep pouring (for screenshots)
+    if (q.has('score')) st.score = +q.get('score');
+  },
+});
+// the finger: where it is over the dripper (pour) or round the grinder (crank), until it lifts
+{
+  const svgEl = document.getElementById('fig');
+  svgEl.addEventListener('pointerdown', e => { lastEv = e; }, true);
+  addEventListener('pointermove', e => { const st = ui.st;
+    if (st.holding){ st.ptr = pourPtr(e) || st.ptr; }
+    if (st.grHold){ crankPtr(st, e); } });
+  const up = () => { const st = ui.st; st.holding = false; st.grHold = false; st.grLast = null; };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+xrMount(() => ui, () => '');
+// the page in Chinese, and no bounce on numbers that change every frame
+{
+  // the figure takes every touch (pour and crank are finger circles; a vertical stroke must not scroll the page)
+  const css = document.createElement('style'); css.textContent = '.stat .v.bump{animation:none}#fig{touch-action:none}';document.head.appendChild(css);
+  const set = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
+  set('label[for=wb]', '手繪抖動'); set('#vreset', '正面'); set('#vspin', '轉盤'); set('#xrb', '透視'); set('#lblb', '標籤');
+  document.querySelectorAll('.ctl > label').forEach(l => { if (l.textContent === 'Colour') l.textContent = '顏色'; if (l.textContent === 'View') l.textContent = '視角'; });
+}
+if (busy(ui.st)) ensureLoop();
+</script></body></html>
